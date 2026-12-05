@@ -49,24 +49,51 @@ return function(H, M)
         p.pad.fire, p.pad.focus, p.key.fire, p.key.focus = nil, nil, nil, nil
         Input.setBindings(p.pad, p.key)
     end
-    for _, row in ipairs({ 2, 3, 4, 5 }) do
-        bootWiped() for _ = 1, row - 1 do H.tap("down") end
+    local Menu2
+    local function pauseToHome()
+        H.tap("escape") H.frame(2)
+        Menu2 = require("src.menu")
+        for _ = 1, 20 do if Menu2.selectedId() == "menu.home" then break end H.tap("down") end
         H.tap("return") H.frame(10)
-        H.tap("escape") H.frame(10)
     end
-    H.check(select(2, Scenes.current()) ~= nil, "every scene entered and left with arrows, Enter, Esc")
-    -- Same walk, checking where each step lands.
+    -- Each row from a fresh boot: where Enter lands, and how the scene is left.
+    local walk = {
+        { row = 2, enter = "home", label = "drills (not there yet)" },
+        { row = 3, enter = "freeplay", label = "free play", leave = pauseToHome },
+        { row = 4, enter = "home", label = "progress (not there yet)" },
+        { row = 5, enter = "settings", label = "settings", leave = function() H.tap("escape") H.frame(10) end },
+    }
+    for _, w in ipairs(walk) do
+        bootWiped() for _ = 1, w.row - 1 do H.tap("down") end
+        H.tap("return") H.frame(10)
+        H.check(scene() == w.enter, "unbound Fire/Focus, Enter on " .. w.label .. ": " .. w.enter)
+        if w.leave then w.leave() else H.tap("escape") H.frame(10) end
+        H.check(scene() == "home", "unbound Fire/Focus, left " .. w.label .. " back to home")
+    end
+    H.check(not Profiles.active().pad.fire and not Profiles.active().key.focus, "the bindings stayed wiped")
+    -- Still unbound: a free-play session starts with Enter, and the dojo is
+    -- reached again from the pause menu with arrows and Enter.
     bootWiped()
     H.tap("escape")
     H.check(scene() == "home", "Esc on the home screen does nothing")
-    for _ = 1, 4 do H.tap("down") end
-    H.tap("return")
-    H.check(scene() == "settings", "fifth row opens the settings")
+    H.tap("down") H.tap("down") H.tap("return")
+    H.tap("return") H.frame(10)
+    H.check(scene() == "freeplay" and H.app().game.phase == "run", "unbound: Enter starts a session")
+    pauseToHome()
+    H.check(scene() == "home", "unbound: back to the dojo mid-session")
+    -- Still unbound: remap and rename from the settings, cancelled with Esc.
+    H.tap("down") H.tap("down") H.tap("return")
+    H.check(scene() == "settings", "unbound: settings")
+    H.tap("down") H.tap("return")
+    H.check(scene() == "freeplay" and H.app().state == "remap", "unbound: remap opened with Enter")
+    H.key("escape") H.frame(2)
+    H.check(scene() == "settings", "unbound: Esc cancels remap back to the settings")
+    H.tap("down") H.tap("return")
+    H.check(scene() == "freeplay" and H.app().state == "rename", "unbound: rename opened with Enter")
+    H.key("escape") H.frame(2)
+    H.check(scene() == "settings", "unbound: Esc cancels rename back to the settings")
     H.tap("escape")
-    H.check(scene() == "home", "Esc leaves the settings")
-    H.tap("up") H.tap("up") H.tap("return") H.tap("escape")
-    H.check(scene() == "freeplay" and H.app().state == "pause", "Esc opens the pause menu in free play")
-    H.check(not Profiles.active().pad.fire, "the bindings stayed wiped")
+    H.check(scene() == "home" and not Profiles.active().pad.fire, "unbound: home again, bindings still wiped")
 
     -- Home rows of scenes that do not exist yet: "soon", and nothing happens.
     H.boot()

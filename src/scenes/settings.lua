@@ -1,8 +1,7 @@
 -- Settings scene: what free play's pause menu offers (profiles, bindings,
--- session options, rotation, language, records) plus fullscreen.
--- The module also holds the setting changes themselves, shared with free
--- play's pause menu and with the global keys in main.lua (F11, F12): each one
--- changes the setting, saves and shows a notice.
+-- session options, rotation, language, records) plus fullscreen. The setting
+-- changes themselves are in src/actions.lua.
+local Actions = require("src.actions")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local I18n = require("src.i18n")
@@ -16,82 +15,6 @@ local T = I18n.t
 local Settings = {}
 
 local function settings() return Profiles.data.settings end
-
-local function saved(text)
-    Profiles.save()
-    if text then Scenes.notify(text) end
-end
-
-----------------------------------------------------------------------------
--- Setting changes (shared)
-----------------------------------------------------------------------------
-
--- Returns true if the active profile changed.
-function Settings.selectProfile(i)
-    if i == Profiles.data.active then return false end
-    Profiles.select(i)
-    local p = Profiles.active()
-    Input.setBindings(p.pad, p.key)
-    saved(T("notice.profile", i, p.name))
-    return true
-end
-
-function Settings.cycleProfile(d)
-    return Settings.selectProfile((Profiles.data.active - 1 + d) % Profiles.COUNT + 1)
-end
-
-function Settings.cycleDifficulty(d)
-    local s = settings()
-    s.difficulty = (s.difficulty - 1 + d) % 3 + 1
-    saved(T("notice.difficulty", T("diff." .. s.difficulty)))
-end
-
-function Settings.toggleDuration()
-    local s = settings()
-    s.duration = (s.duration == 60) and 120 or 60
-    saved(T("notice.duration", s.duration))
-end
-
-function Settings.stepSeed(d)
-    local s = settings()
-    s.seed = (s.seed - 1 + d) % 99999 + 1
-    saved(T("notice.seed", s.seed))
-end
-
-function Settings.newSeed()
-    local s = settings()
-    s.seed = Profiles.randomSeed()
-    saved(T("notice.new_seed", s.seed))
-end
-
-function Settings.cycleRotation(d)
-    local order = { 0, 1, 3 }
-    local s = settings()
-    local at = 1
-    for i, v in ipairs(order) do
-        if v == s.rotation then at = i end
-    end
-    s.rotation = order[(at - 1 + (d or 1)) % #order + 1]
-    saved()
-end
-
--- Next language; Japanese is skipped when its font is missing.
-function Settings.cycleLanguage(d)
-    I18n.cycle(d or 1)
-    settings().lang = I18n.lang
-    local text = T("notice.language", I18n.NAMES[I18n.lang])
-    if not I18n.japaneseAvailable then text = text .. "\n" .. T("notice.no_japanese") end
-    saved(text)
-end
-
-function Settings.toggleFullscreen()
-    love.window.setFullscreen(not love.window.getFullscreen(), "desktop")
-end
-
-function Settings.clearBest()
-    Profiles.clearBest(Profiles.data.active)
-    saved(T("notice.cleared"))
-end
 
 ----------------------------------------------------------------------------
 -- Scene
@@ -114,42 +37,42 @@ Settings.list = Ui.List.new({
     {
         id = "settings.profile", adjust = true,
         value = function() return "F" .. Profiles.data.active .. " - " .. Profiles.active().name end,
-        action = cycle(Settings.cycleProfile),
+        action = cycle(Actions.cycleProfile),
     },
     { id = "settings.remap", action = openInFreeplay("remap") },
     { id = "settings.rename", action = openInFreeplay("rename") },
     {
         id = "settings.difficulty", adjust = true,
         value = function() return T("diff." .. settings().difficulty) end,
-        action = cycle(Settings.cycleDifficulty),
+        action = cycle(Actions.cycleDifficulty),
     },
     {
         id = "settings.duration", adjust = true,
         value = function() return T("menu.seconds", settings().duration) end,
-        action = function() Settings.toggleDuration() end,
+        action = function() Actions.toggleDuration() end,
     },
     {
         id = "settings.seed", adjust = true,
         value = function() return tostring(settings().seed) end,
         -- Left / Right step through seeds, confirm draws a random one.
         action = function(dir)
-            if dir then Settings.stepSeed(dir) else Settings.newSeed() end
+            if dir then Actions.stepSeed(dir) else Actions.newSeed() end
         end,
     },
     {
         id = "settings.rotation", adjust = true,
         value = function() return T("rot." .. settings().rotation) end,
-        action = cycle(Settings.cycleRotation),
+        action = cycle(Actions.cycleRotation),
     },
     {
         id = "settings.language", adjust = true,
         value = function() return I18n.NAMES[I18n.lang] end,
-        action = cycle(Settings.cycleLanguage),
+        action = cycle(Actions.cycleLanguage),
     },
     {
         id = "settings.fullscreen", adjust = true,
         value = function() return T(love.window.getFullscreen() and "settings.on" or "settings.off") end,
-        action = function() Settings.toggleFullscreen() end,
+        action = function() Actions.toggleFullscreen() end,
     },
     {
         id = "settings.clear",
@@ -158,7 +81,7 @@ Settings.list = Ui.List.new({
             if dir then return end
             if armed then
                 armed = false
-                Settings.clearBest()
+                Actions.clearBest()
             else
                 armed = true
             end

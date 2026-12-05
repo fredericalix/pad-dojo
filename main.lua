@@ -8,6 +8,7 @@ local I18n = require("src.i18n")
 local Scenes = require("src.scenes")
 local Home = require("src.scenes.home")
 local Settings = require("src.scenes.settings")
+local Actions = require("src.actions")
 local Freeplay = require("src.scenes.freeplay")
 
 local T = I18n.t
@@ -68,10 +69,10 @@ function love.keypressed(key, scancode, isrepeat)
     local owned = scene and scene.ownsKey and scene:ownsKey(key)
     if not owned and not isrepeat then
         if key == "f11" then
-            Settings.toggleFullscreen()
+            Actions.toggleFullscreen()
             return
         elseif key == "f12" then
-            Settings.cycleLanguage(1)
+            Actions.cycleLanguage(1)
             return
         end
     end

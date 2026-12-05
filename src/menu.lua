@@ -1,5 +1,6 @@
 -- Pause menu: gives access to every setting, from the keyboard or the gamepad.
 local Profiles = require("src.profiles")
+local Actions = require("src.actions")
 local I18n = require("src.i18n")
 
 local T = I18n.t
@@ -51,14 +52,14 @@ function Menu.build(app)
         {
             id = "menu.rotation", hint = "F10",
             value = function() return T("rot." .. settings().rotation) end,
-            left = function() app.cycleRotation(-1) end,
-            right = function() app.cycleRotation(1) end,
+            left = function() Actions.cycleRotation(-1) end,
+            right = function() Actions.cycleRotation(1) end,
         },
         {
             id = "menu.language", hint = "F12",
             value = function() return I18n.NAMES[I18n.lang] end,
-            left = function() app.cycleLanguage(-1) end,
-            right = function() app.cycleLanguage(1) end,
+            left = function() Actions.cycleLanguage(-1) end,
+            right = function() Actions.cycleLanguage(1) end,
         },
         { id = "menu.table", hint = "Tab", confirm = app.openTable },
         {
@@ -67,7 +68,7 @@ function Menu.build(app)
             confirm = function()
                 if Menu.armed then
                     Menu.armed = false
-                    app.clearBest()
+                    Actions.clearBest()
                 else
                     Menu.armed = true
                 end

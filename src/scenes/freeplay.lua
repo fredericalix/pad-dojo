@@ -11,7 +11,7 @@ local Render = require("src.render")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
 local Scenes = require("src.scenes")
-local Settings = require("src.scenes.settings")
+local Actions = require("src.actions")
 local utf8 = require("utf8")
 
 local T = I18n.t
@@ -91,19 +91,19 @@ function app.restart()
     app.state = "game"
 end
 
--- Setting changes live in the settings scene (shared with it and with the
--- global keys); here they also put the session back to standby.
+-- Setting changes live in src/actions.lua; the ones that affect the session
+-- also put it back to standby here.
 
 function app.selectProfile(i)
-    if Settings.selectProfile(i) then resetSession() end
+    if Actions.selectProfile(i) then resetSession() end
 end
 
 function app.cycleProfile(d)
-    if Settings.cycleProfile(d) then resetSession() end
+    if Actions.cycleProfile(d) then resetSession() end
 end
 
 function app.cycleDifficulty(d)
-    Settings.cycleDifficulty(d)
+    Actions.cycleDifficulty(d)
     resetSession()
 end
 
@@ -117,23 +117,19 @@ function app.toggleMode()
 end
 
 function app.toggleDuration()
-    Settings.toggleDuration()
+    Actions.toggleDuration()
     resetSession()
 end
 
 function app.stepSeed(d)
-    Settings.stepSeed(d)
+    Actions.stepSeed(d)
     resetSession()
 end
 
 function app.newSeed()
-    Settings.newSeed()
+    Actions.newSeed()
     resetSession()
 end
-
-app.cycleRotation = Settings.cycleRotation
-app.clearBest = Settings.clearBest
-app.cycleLanguage = Settings.cycleLanguage
 
 -- Back to the home screen; a running session is abandoned, not recorded.
 function app.home()
@@ -349,7 +345,7 @@ function Freeplay:keypressed(key, scancode, isrepeat)
         elseif key == "f7" then app.cycleDifficulty(1)
         elseif key == "f8" then app.toggleDuration()
         elseif key == "f9" then app.newSeed()
-        elseif key == "f10" then app.cycleRotation(1) end
+        elseif key == "f10" then Actions.cycleRotation(1) end
     else
         Input.keypressed(scancode)
     end
