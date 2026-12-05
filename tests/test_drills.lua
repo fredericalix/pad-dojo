@@ -16,6 +16,29 @@ return function(H)
         end
         return g.result
     end
+    -- A pilot with human handicaps: neutral inputs for `reaction` ticks after
+    -- the target (targetOf(state)) changes, then the pilot is consulted only
+    -- every `hold` ticks and its inputs repeated in between.
+    local function humanLike(def, reaction, hold, targetOf)
+        local target, wait, left = {}, 0, 0
+        local saved = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
+        return function(g, state, inp)
+            local t = targetOf(state)
+            if t ~= target then target, wait, left = t, reaction, 0 end
+            if wait > 0 then
+                wait = wait - 1
+                return
+            end
+            if left <= 0 then
+                def.pilot(g, state, inp)
+                saved.dx, saved.dy, saved.fire, saved.focus, saved.bomb = inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb
+                left = hold
+            else
+                inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = saved.dx, saved.dy, saved.fire, saved.focus, saved.bomb
+            end
+            left = left - 1
+        end
+    end
     local function seeds(def, level) return def.randomSeed and { 1, 2, 3, 4, 5 } or { 1 } end
     for _, def in ipairs(Drills.list()) do
         for level = 1, 3 do
@@ -31,6 +54,14 @@ return function(H)
             end
         end
     end
+    -- tap: a human-like player (15-tick reaction, inputs held 3 ticks) scores an A.
+    local tap = Drills.get("tap")
+    for level = 1, 3 do
+        local r = run(tap, level, Drills.seed(tap, level, 1), humanLike(tap, 15, 3, function(st) return st.gate.x end))
+        print(string.format("tap L%d human-like: gates %d overshoots %d score %d", level, r.metrics.gates, r.metrics.overshoots, r.score))
+        H.check(r.score >= 80 and r.score <= 94, "tap L" .. level .. " human-like scores A (got " .. r.score .. ")")
+    end
+
     -- draw (rendering only) runs against the strict love.graphics mock.
     for _, def in ipairs(Drills.list()) do
         if def.draw then

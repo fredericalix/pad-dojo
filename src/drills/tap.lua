@@ -5,7 +5,7 @@ local Pilot = require("src.pilot")
 local Gfx = require("src.gfx")
 
 local HALF = { 14, 9, 5 }           -- gate half-width per level
-local TARGET = { 30, 28, 26 }       -- gates for a score of 100
+local TARGET = { 73, 69, 68 }       -- gates for a score of 100 (a human-like player scores ~88)
 local HOLD = 18                     -- consecutive ticks inside to clear a gate
 local NEAR, FAR = 12, 60            -- distance of the next gate from the ship
 local MIN_X, MAX_X = 40, 440        -- range of the gate centres
