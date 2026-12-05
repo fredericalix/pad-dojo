@@ -129,6 +129,53 @@ function SCENARIOS.glow()
     quit()
 end
 
+-- Drill library, then every phase of the precision tap drill: tutorial card,
+-- demonstration (ghost), countdown, run, pause and result card, in English
+-- and in Japanese. The run is cut short (its clock moved to the last second)
+-- so that the result card comes without waiting 40 s.
+function SCENARIOS.drill()
+    local function lang(code) at(function() require("src.i18n").set(code) end) end
+    local function both(name)
+        freeze()
+        shot(name)
+        lang("ja") wait(0.1) shot(name .. "-ja")
+        lang("en") wait(0.1)
+        unfreeze()
+    end
+    set("rotation", 0)
+    wait(1.0)
+    tap("down") tap("return")                       -- second row: drills
+    wait(0.8) both("library")
+    tap("return")                                   -- the recommended drill
+    wait(0.8) both("tutorial")
+    tap("return")
+    wait(2.5) both("demo")
+    tap("return")
+    wait(0.3) both("countdown")
+    wait(2.0)
+    for _ = 1, 3 do                                 -- a few taps toward the gate
+        press("right") wait(0.08) release("right") wait(0.5)
+        press("left") wait(0.08) release("left") wait(0.5)
+    end
+    both("run")
+    tap("escape")
+    wait(0.3) both("paused")
+    tap("escape")                                   -- resume
+    at(function()
+        local g = require("src.scenes.drill").runGame
+        g.drill.state.gates = 40                    -- an A, to see a grade badge
+        g.tick = g.total - 30
+    end)
+    wait(1.5) both("result")
+    -- Back to the library with sample grades in the level cells (S, B, C).
+    at(function()
+        require("src.scenes.drills").gradeOf = function(_, level) return ({ "S", "B", "C" })[level] end
+    end)
+    tap("escape")
+    wait(0.8) shot("library-grades")
+    quit()
+end
+
 local function known()
     local names = {}
     for name in pairs(SCENARIOS) do names[#names + 1] = name end

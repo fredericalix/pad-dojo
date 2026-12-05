@@ -58,7 +58,7 @@ return function(H, M)
     end
     -- Each row from a fresh boot: where Enter lands, and how the scene is left.
     local walk = {
-        { row = 2, enter = "home", label = "drills (not there yet)" },
+        { row = 2, enter = "drills", label = "drills" },
         { row = 3, enter = "freeplay", label = "free play", leave = pauseToHome },
         { row = 4, enter = "home", label = "progress (not there yet)" },
         { row = 5, enter = "settings", label = "settings", leave = function() H.tap("escape") H.frame(10) end },

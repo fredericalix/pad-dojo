@@ -1,0 +1,179 @@
+-- Drill scene (tutorial, demonstration, countdown, run, result) and the drill
+-- library: the flow, what is reported, and navigation with the pad alone and
+-- the keyboard alone.
+return function(H, M)
+    H.boot()
+    local Scenes, Drill = require("src.scenes"), require("src.scenes.drill")
+    local got = {}
+    Drill.onAttempt = function(a) got[#got + 1] = a end
+    Scenes.switch("drill", { drill = "tap", level = 1, source = "free" })
+    local s = Scenes.current()
+    H.check(s.phase == "tutorial", "starts on the tutorial card")
+    H.tap("return") H.check(s.phase == "demo", "then the demonstration")
+    H.frame(30) H.check(s.game.stats.travel > 0, "the ghost moves by itself")
+    H.tap("return") H.check(s.phase == "countdown", "confirm skips the demonstration")
+    H.frame(125) H.check(s.phase == "run", "countdown lasts 120 ticks")
+    -- Review focus 3: pause paths record nothing.
+    love.focus(false) H.frame(2)
+    H.check(s.phase == "paused" and #got == 0, "focus loss pauses")
+    H.tap("return") H.frame(2) H.check(s.phase == "run", "resume")
+    local pad = H.pad("Pad", true) love.joystickadded(pad) love.joystickremoved(pad) H.frame(2)
+    H.check(s.phase == "paused", "unplugging pauses")
+    H.tap("down") H.tap("down") H.tap("return") H.frame(12)
+    H.check(select(2, Scenes.current()) ~= "drill" and #got == 0, "quitting records nothing")
+    -- A full attempt.
+    Scenes.switch("drill", { drill = "tap", level = 1, source = "free", tutorial = false })
+    s = Scenes.current() H.tap("return") H.frame(125 + 40 * 60 + 5)
+    H.check(s.phase == "result" and #got == 1, "one attempt reported at the end")
+    H.check(got[1].drill == "tap" and got[1].level == 1 and got[1].score == 0, "idle attempt scores 0")
+    love.quit()
+    H.check(#got == 1, "quitting the app adds nothing")
+
+    ------------------------------------------------------------------------
+    -- Beyond the brief's walk: the result card, attempts mode, the library.
+    ------------------------------------------------------------------------
+    local function scene() return select(2, require("src.scenes").current()) end
+    local function rowIds(list)
+        local ids = {}
+        for i, item in ipairs(list.items) do ids[i] = item.id end
+        return table.concat(ids, ",")
+    end
+    H.check(got[1].source == "free" and got[1].ticks == 2400 and got[1].hits == 0
+        and got[1].metrics.gates == 0, "payload: source, run ticks, hits and metrics")
+    H.check(rowIds(s.resultList) == "drill.retry,drill.next_level,drill.replay_tutorial,drill.back",
+        "result rows at level 1")
+    -- The demonstration and the run face the same layout (fixed seed).
+    H.check(s.demoGame.seed == s.runGame.seed and s.runGame.seed == 1001, "demo and run share the seed")
+
+    -- Next level: straight to the countdown at level 2.
+    H.frame(40)
+    H.tap("down") H.tap("return")
+    H.check(s.phase == "countdown" and s.level == 2, "next level starts the countdown at level 2")
+    H.frame(125) H.check(s.phase == "run", "level 2 running")
+    -- Esc pauses; retry from the pause list records nothing and counts down again.
+    H.tap("escape") H.check(s.phase == "paused", "Esc pauses the run")
+    H.tap("down") H.tap("return")
+    H.check(s.phase == "countdown" and #got == 1, "retry from the pause list records nothing")
+    H.tap("return") H.check(s.phase == "countdown", "confirm is ignored during the countdown")
+
+    -- Level 3: no next level; replay tutorial goes back to the card.
+    Scenes.switch("drill", { drill = "tap", level = 3, source = "free", tutorial = false })
+    s = Scenes.current() H.frame(125 + 40 * 60 + 5)
+    H.check(s.phase == "result" and #got == 2 and got[2].level == 3, "level 3 attempt reported")
+    H.check(rowIds(s.resultList) == "drill.retry,drill.replay_tutorial,drill.back", "no next level at level 3")
+    H.frame(40)
+    H.tap("down") H.tap("return")
+    H.check(s.phase == "tutorial" and s.level == 3, "replay tutorial: the card again, same level")
+    H.tap("return") H.check(s.phase == "demo", "then the demonstration")
+    H.frame(900) H.check(s.phase == "countdown", "the demonstration ends by itself after 15 s")
+    -- Back on the result card returns to the scene named in returnTo.
+    Scenes.switch("drill", { drill = "tap", level = 1, tutorial = false, returnTo = "home" })
+    s = Scenes.current() H.frame(125 + 40 * 60 + 5)
+    H.check(s.phase == "result", "result again")
+    H.tap("escape") H.check(s.phase == "result", "the result card ignores input for a moment")
+    H.frame(40) H.tap("escape") H.frame(10)
+    H.check(scene() == "home", "back returns to returnTo")
+
+    -- Attempts mode: next attempt until n, then continue calls onDone once.
+    local done
+    Scenes.switch("drill", { drill = "tap", level = 1, source = "daily", tutorial = false, attempts = 2,
+        onDone = function(results) done = results end })
+    s = Scenes.current() H.frame(125 + 40 * 60 + 5)
+    H.check(rowIds(s.resultList) == "drill.next_attempt,drill.replay_tutorial", "attempt 1 of 2")
+    H.frame(40) H.tap("return")
+    H.check(s.phase == "countdown" and done == nil, "next attempt")
+    H.frame(125 + 40 * 60 + 5)
+    H.check(rowIds(s.resultList) == "drill.continue", "attempt 2 of 2: only continue")
+    H.frame(40) H.tap("return")
+    H.check(done and #done == 2 and done[2].source == "daily", "continue hands over both attempts")
+    -- Without attempts, onDone is never called.
+    local called = false
+    Scenes.switch("drill", { drill = "tap", level = 1, tutorial = false, onDone = function() called = true end })
+    s = Scenes.current() H.frame(125 + 40 * 60 + 5)
+    H.frame(40) H.tap("return")
+    H.check(s.phase == "countdown" and not called, "free loop: retry, onDone untouched")
+
+    -- Programming errors fail loudly.
+    local ok, err = pcall(Scenes.switch, "drill", { drill = "nosuchdrill", level = 1 })
+    H.check(not ok and tostring(err):find("unknown drill: nosuchdrill", 1, true), "unknown drill: clear error")
+
+    -- Library, keyboard alone with Fire and Focus unbound: home row 2, the
+    -- recommended drill selected, level changed, started, tutorial left.
+    H.boot()
+    local Profiles, Input = require("src.profiles"), require("src.input")
+    local p = Profiles.active()
+    p.pad.fire, p.pad.focus, p.key.fire, p.key.focus = nil, nil, nil, nil
+    Input.setBindings(p.pad, p.key)
+    local Library = require("src.scenes.drills")
+    H.tap("down") H.tap("return")
+    H.check(scene() == "drills", "home row 2 opens the drill library")
+    local item = Library.list.items[Library.list.index]
+    H.check(item.drill == "tap" and Library.nextDrill() == "tap", "the recommended drill is selected")
+    H.tap("right") H.tap("right") H.tap("right")
+    H.check(Library.level("tap") == 3, "right raises the level, up to 3")
+    H.tap("left")
+    H.check(Library.level("tap") == 2, "left lowers it")
+    H.tap("return")
+    s = require("src.scenes").current()
+    H.check(scene() == "drill" and s.phase == "tutorial" and s.level == 2, "Enter starts the drill at that level")
+    H.tap("escape") H.frame(10)
+    H.check(scene() == "drills" and Library.level("tap") == 2, "Esc on the card: back, level remembered")
+    -- Header row: left / right change theme; a theme without drills is empty.
+    H.tap("up")
+    H.check(Library.list.index == 1, "theme header selected")
+    H.tap("right")
+    H.check(Library.theme() == "aimed" and #Library.list.items == 1 + #require("src.drills").byTheme("aimed"),
+        "right on the header: next theme")
+    H.tap("left") H.tap("left")
+    H.check(Library.theme() == "attack", "themes wrap around")
+    H.tap("right") H.tap("return")
+    H.check(Library.theme() == "control" and Library.list.items[Library.list.index].drill == "tap",
+        "confirm on the header goes to the first drill")
+    H.tap("escape") H.frame(10)
+    H.check(scene() == "home", "Esc leaves the library")
+
+    -- Pad alone: A opens, B goes back, Start pauses the run.
+    H.boot()
+    local pad2 = H.pad("Pad", true)
+    M.joysticks[1] = pad2
+    love.joystickadded(pad2)
+    local function button(b) love.gamepadpressed(pad2, b) H.frame(1) love.gamepadreleased(pad2, b) H.frame(1) end
+    button("dpdown") button("a")
+    H.check(scene() == "drills", "pad: library")
+    button("a")
+    s = require("src.scenes").current()
+    H.check(scene() == "drill" and s.phase == "tutorial", "pad: tutorial")
+    button("a") H.check(s.phase == "demo", "pad: demonstration")
+    button("a") H.check(s.phase == "countdown", "pad: skipped")
+    H.frame(125) button("start")
+    H.check(s.phase == "paused", "pad: Start pauses")
+    button("b") H.check(s.phase == "run", "pad: B resumes")
+    button("start") button("dpdown") button("dpdown") button("a") H.frame(10)
+    H.check(scene() == "drills", "pad: quit back to the library")
+    button("b") H.frame(10)
+    H.check(scene() == "home", "pad: B leaves the library")
+    love.joystickremoved(pad2)
+    M.joysticks[1] = nil
+
+    -- Drawing every phase in both layouts and in Japanese raises nothing.
+    for _, size in ipairs({ { 900, 720 }, { 600, 1000 } }) do
+        M.window.w, M.window.h = size[1], size[2]
+        for _, lang in ipairs({ "en", "ja" }) do
+            require("src.i18n").set(lang)
+            Scenes = require("src.scenes")
+            Scenes.switch("drills") H.frame(2)
+            local where = " (" .. lang .. ", " .. size[1] .. "x" .. size[2] .. ")"
+            Scenes.switch("drill", { drill = "tap", level = 2, tutorial = false }) s = Scenes.current()
+            H.frame(130)
+            H.tap("escape") H.frame(2) H.tap("escape")
+            H.frame(40 * 60 + 10)
+            H.check(s.phase == "result", "drawn through to the result" .. where)
+            H.frame(40) H.tap("down") H.tap("down") H.tap("return")
+            H.check(s.phase == "tutorial", "tutorial card drawn" .. where)
+            H.tap("return") H.frame(30)
+            H.check(s.phase == "demo", "demonstration drawn" .. where)
+        end
+    end
+    M.window.w, M.window.h = 900, 720
+    require("src.i18n").set("en")
+end

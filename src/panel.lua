@@ -10,6 +10,8 @@
 --              shown in the action list and the cross (default: live Input)
 --   autoFire   boolean: shows the autofire state (free play)
 --   help       one or two help lines (default: the global keys)
+--   note       line under the profile name (default: free play's
+--              difficulty, session length and seed)
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -25,15 +27,19 @@ local function caption(str, x, y)
     Gfx.text(str, x, y, 10)
 end
 
-local function sectionProfile(x, y, w)
+local function sectionProfile(model, x, y, w)
     local d = Profiles.data
     caption(T("panel.profile"), x, y)
     Gfx.color(C.accent)
     Gfx.text("F" .. d.active, x, y + 14, 17)
     Gfx.color(C.text)
     Gfx.text(Gfx.fit(Profiles.active().name, 17, w - 32), x + 30, y + 14, 17)
-    local s = d.settings
     Gfx.color(C.dim)
+    if model.note then
+        Gfx.text(Gfx.fit(model.note, 11, w), x, y + 40, 11)
+        return
+    end
+    local s = d.settings
     -- Short version if the full line does not fit (bottom panel).
     local line = T("panel.settings", T("diff." .. s.difficulty), s.duration, s.seed)
     if Gfx.width(line, 11) > w then
@@ -42,10 +48,10 @@ local function sectionProfile(x, y, w)
     Gfx.text(line, x, y + 40, 11)
 end
 
-local function cell(title, value, color, x, y)
-    caption(title, x, y)
+local function cell(title, value, color, x, y, w)
+    caption(Gfx.fit(title, 10, w), x, y)
     Gfx.color(color or C.text)
-    Gfx.text(tostring(value), x, y + 12, 16)
+    Gfx.text(Gfx.fit(tostring(value), 16, w), x, y + 12, 16)
 end
 
 local function sectionStats(model, x, y, w)
@@ -64,7 +70,7 @@ local function sectionStats(model, x, y, w)
         if i > 4 then break end
         local cx = x + ((i - 1) % 2) * half
         local cy = top + math.floor((i - 1) / 2) * 32
-        cell(line[1], line[2], line[3], cx, cy)
+        cell(line[1], line[2], line[3], cx, cy, half - 8)
         if line[4] and line[4] > 0 then
             Gfx.color(C.warn)
             lg.rectangle("fill", cx, cy + 30, (half - 12) * math.min(1, line[4]), 2)
@@ -193,7 +199,7 @@ function Panel.draw(model, x, y, w, h, mode)
         local px, pw = x + 14, w - 28
         Gfx.color(C.accent)
         Gfx.text(T("title"), px, y + 12, 12)
-        sectionProfile(px, y + 36, pw)
+        sectionProfile(model, px, y + 36, pw)
         separator(px, y + 96, pw)
         sectionStats(model, px, y + 104, pw)
         separator(px, y + 220, pw)
@@ -206,7 +212,7 @@ function Panel.draw(model, x, y, w, h, mode)
         sectionHelp(model, px, y + 610, pw)
     else
         -- Three columns below the playfield.
-        sectionProfile(x + 10, y + 8, 140)
+        sectionProfile(model, x + 10, y + 8, 140)
         sectionStats(model, x + 10, y + 68, 140)
         sectionHelp(model, x + 10, y + 190, 140)
         sectionActions(model, x + 162, y + 8, 174, false)

@@ -11,6 +11,8 @@ local Home = require("src.scenes.home")
 local Settings = require("src.scenes.settings")
 local Actions = require("src.actions")
 local Freeplay = require("src.scenes.freeplay")
+local Drill = require("src.scenes.drill")
+local Library = require("src.scenes.drills")
 
 local T = I18n.t
 
@@ -37,6 +39,8 @@ function love.load()
     Scenes.register("home", Home)
     Scenes.register("settings", Settings)
     Scenes.register("freeplay", Freeplay)
+    Scenes.register("drills", Library)
+    Scenes.register("drill", Drill)
     Scenes.switch("home")
 
     Input.listener = Scenes.press

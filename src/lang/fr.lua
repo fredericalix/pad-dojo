@@ -175,4 +175,40 @@ return {
     ["measure.gates"] = "Portes franchies", ["measure.overshoots"] = "Dépassements",
     ["advice.tap.overshoot"] = "Vous dépassez la porte : tapez plus court, ou focus à l'arrivée.",
     ["advice.tap.slow"] = "Plus vite : un tap bref, puis ne bougez plus.",
+
+    -- Tutoriel des exercices : la technique, quand s'en servir, l'erreur fréquente.
+    ["drill.tap.what"] = "Un appui bref déplace le vaisseau de quelques pixels : arrêtez-vous pile où vous visez.",
+    ["drill.tap.when"] = "Pour se glisser dans un passage étroit, ou esquiver un tir visé de justesse.",
+    ["drill.tap.mistake"] = "Garder la direction trop longtemps et glisser au-delà du point visé.",
+
+    -- Écran d'exercice
+    ["drill.state.tutorial"] = "TUTORIEL", ["drill.state.demo"] = "DÉMONSTRATION",
+    ["drill.state.countdown"] = "PRÉPAREZ-VOUS", ["drill.state.run"] = "À VOUS",
+    ["drill.state.paused"] = "PAUSE", ["drill.state.result"] = "RÉSULTAT",
+    ["drill.resume"] = "Reprendre", ["drill.retry"] = "Recommencer", ["drill.quit"] = "Quitter l'exercice",
+    ["drill.next_level"] = "Niveau suivant", ["drill.next_attempt"] = "Essai suivant",
+    ["drill.continue"] = "Continuer", ["drill.replay_tutorial"] = "Revoir le tutoriel",
+    ["drill.back"] = "Retour",
+    ["drill.level"] = "N%d", ["drill.level_long"] = "Niveau %d",
+    ["drill.level_info"] = "Niveau %d - %d s par essai",
+    ["drill.what_title"] = "LA TECHNIQUE", ["drill.when_title"] = "QUAND S'EN SERVIR",
+    ["drill.mistake_title"] = "L'ERREUR FRÉQUENTE",
+    ["drill.help_tutorial"] = "Tir ou Entrée : voir la démonstration",
+    ["drill.help_back"] = "Secondaire ou Échap : retour",
+    ["drill.help_demo"] = "Tir ou Entrée : passer     Pause ou Échap : pause",
+    ["drill.help_select"] = "Haut / Bas : choisir",
+    ["drill.demo_title"] = "DÉMONSTRATION", ["drill.your_turn"] = "À VOUS",
+    ["drill.score"] = "SCORE", ["drill.grade"] = "NOTE",
+    ["drill.attempt_of"] = "Essai %d sur %d",
+    ["drill.panel_help"] = "Pause ou Échap : pause",
+    ["panel.drill_note"] = "Exercice - %d s - graine %d",
+
+    -- Liste des exercices
+    ["panel.state_drills"] = "EXERCICES",
+    ["drills.title"] = "EXERCICES",
+    ["drills.next"] = "À FAIRE",
+    ["drills.soon"] = "Les exercices de ce thème arrivent bientôt",
+    ["drills.help"] = "Haut / Bas : choisir     Gauche / Droite : thème ou niveau",
+    ["theme.control"] = "Maîtrise de la manette", ["theme.aimed"] = "Tirs visés", ["theme.static"] = "Tirs fixes",
+    ["theme.reading"] = "Lecture", ["theme.attack"] = "Attaque et bombes",
 }

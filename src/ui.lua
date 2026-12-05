@@ -30,23 +30,28 @@ local function tint(o, normal, highlighted)
     else Gfx.color(normal) end
 end
 
--- One menu row. `o` = { label, hint, value, adjust, selected, enabled },
--- texts already translated. A selected row gets a tinted band with an
--- accent edge; a disabled row is dimmed; an adjustable value sits between
--- arrows.
+-- Selection band of a row: a tinted box with an accent edge on the left.
+function Ui.band(x, y, w, h)
+    Gfx.color(C.accent, 0.13)
+    lg.rectangle("fill", x, y + 2, w, h - 4, 4, 4)
+    Gfx.color(C.accent)
+    lg.rectangle("fill", x, y + 2, 3, h - 4)
+end
+
+-- One menu row. `o` = { label, hint, value, adjust, selected, enabled,
+-- reserve }, texts already translated. A selected row gets a tinted band with
+-- an accent edge; a disabled row is dimmed; an adjustable value sits between
+-- arrows. `reserve` keeps that many units free on the right for the caller's
+-- own drawing (the texts and the value stay left of it).
 function Ui.row(x, y, w, h, o)
     local labelSize, valueSize, hintSize = sizes(h)
     local enabled = (o.enabled ~= false)
-    if o.selected then
-        Gfx.color(C.accent, 0.13)
-        lg.rectangle("fill", x, y + 2, w, h - 4, 4, 4)
-        Gfx.color(C.accent)
-        lg.rectangle("fill", x, y + 2, 3, h - 4)
-    end
+    if o.selected then Ui.band(x, y, w, h) end
 
     -- Value on the right first: the texts on the left get the room it leaves.
-    local right = x + w - 14
-    local room = w - 30
+    local reserve = o.reserve or 0
+    local right = x + w - 14 - reserve
+    local room = w - 30 - reserve
     if o.value and o.value ~= "" then
         local value = o.value
         if o.adjust and enabled then value = "<  " .. value .. "  >" end
@@ -180,6 +185,45 @@ function Ui.bar(x, y, w, h, ratio, color)
     lg.rectangle("fill", x, y, w, h)
     Gfx.color(color or C.accent)
     lg.rectangle("fill", x, y, w * ratio, h)
+end
+
+-- Grade badge: a rounded square of side `size`, top-left corner at (x, y).
+-- Each grade has its own colour; S, the brightest, is filled. No grade (nil)
+-- is a neutral outline with a dash. `alpha` (optional) fades the whole badge.
+local GRADE_COLOR = { S = C.warn, A = C.good, B = C.accent, C = C.diamond }
+
+function Ui.grade(grade, x, y, size, alpha)
+    alpha = alpha or 1
+    local r = size * 0.18
+    local c = GRADE_COLOR[grade]
+    local letterSize = size * 0.6
+    local textColor
+    if not c then
+        Gfx.color(C.line, 0.25 * alpha)
+        lg.rectangle("fill", x, y, size, size, r, r)
+        lg.setLineWidth(1)
+        Gfx.color(C.line, alpha)
+        lg.rectangle("line", x, y, size, size, r, r)
+        textColor, grade = C.dim, "-"
+    elseif grade == "S" then
+        Gfx.color(c, 0.95 * alpha)
+        lg.rectangle("fill", x, y, size, size, r, r)
+        lg.setLineWidth(math.max(1, size / 24))
+        Gfx.color(C.core, 0.8 * alpha)
+        lg.rectangle("line", x, y, size, size, r, r)
+        textColor = C.bg
+    else
+        Gfx.color(c, 0.14 * alpha)
+        lg.rectangle("fill", x, y, size, size, r, r)
+        lg.setLineWidth(math.max(1, size / 20))
+        Gfx.color(c, alpha)
+        lg.rectangle("line", x, y, size, size, r, r)
+        textColor = c
+    end
+    lg.setLineWidth(1)
+    Gfx.color(textColor, alpha)
+    local th = Gfx.font(letterSize):getHeight() / Gfx.scale
+    Gfx.text(grade, x, y + (size - th) / 2, letterSize, "center", size)
 end
 
 -- Key help at the bottom of a page, one centred line per entry (texts

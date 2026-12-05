@@ -162,4 +162,40 @@ return {
     ["measure.gates"] = "クリアしたゲート", ["measure.overshoots"] = "行き過ぎ",
     ["advice.tap.overshoot"] = "ゲートを通り過ぎています。短く押すか、手前で低速移動に。",
     ["advice.tap.slow"] = "もっと速く。短く一回押して、すぐ止まる。",
+
+    -- ドリルの説明：どんな技か、使いどころ、よくある失敗
+    ["drill.tap.what"] = "短く一回押せば自機は数ドットだけ動く。狙った位置でぴたりと止まる技。",
+    ["drill.tap.when"] = "狭い隙間に入りこむときや、自機狙い弾をすれすれでかわすときに。",
+    ["drill.tap.mistake"] = "方向を長く押しすぎて、止まりたい位置を通り過ぎてしまう。",
+
+    -- ドリル画面
+    ["drill.state.tutorial"] = "説明", ["drill.state.demo"] = "お手本",
+    ["drill.state.countdown"] = "準備", ["drill.state.run"] = "本番",
+    ["drill.state.paused"] = "ポーズ中", ["drill.state.result"] = "結果",
+    ["drill.resume"] = "再開", ["drill.retry"] = "やり直す", ["drill.quit"] = "ドリルをやめる",
+    ["drill.next_level"] = "次のレベルへ", ["drill.next_attempt"] = "次の挑戦へ",
+    ["drill.continue"] = "続ける", ["drill.replay_tutorial"] = "説明をもう一度見る",
+    ["drill.back"] = "戻る",
+    ["drill.level"] = "L%d", ["drill.level_long"] = "レベル%d",
+    ["drill.level_info"] = "レベル%d - 1回%d秒",
+    ["drill.what_title"] = "どんな技？", ["drill.when_title"] = "使いどころ",
+    ["drill.mistake_title"] = "よくある失敗",
+    ["drill.help_tutorial"] = "ショット か Enter：お手本を見る",
+    ["drill.help_back"] = "低速 か Esc：戻る",
+    ["drill.help_demo"] = "ショット か Enter：スキップ     ポーズ か Esc：一時停止",
+    ["drill.help_select"] = "上 / 下：選択",
+    ["drill.demo_title"] = "お手本", ["drill.your_turn"] = "あなたの番",
+    ["drill.score"] = "スコア", ["drill.grade"] = "評価",
+    ["drill.attempt_of"] = "%d回目（全%d回）",
+    ["drill.panel_help"] = "ポーズ か Esc：一時停止",
+    ["panel.drill_note"] = "ドリル - %d秒 - シード %d",
+
+    -- ドリル一覧
+    ["panel.state_drills"] = "ドリル",
+    ["drills.title"] = "ドリル",
+    ["drills.next"] = "次はこれ",
+    ["drills.soon"] = "このテーマのドリルは準備中です",
+    ["drills.help"] = "上 / 下：選択     左 / 右：テーマ・レベル",
+    ["theme.control"] = "パッド操作", ["theme.aimed"] = "自機狙い弾", ["theme.static"] = "固定弾",
+    ["theme.reading"] = "弾の読み", ["theme.attack"] = "攻撃とボム",
 }

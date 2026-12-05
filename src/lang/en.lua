@@ -162,4 +162,40 @@ return {
     ["measure.gates"] = "Gates cleared", ["measure.overshoots"] = "Overshoots",
     ["advice.tap.overshoot"] = "You pass the gate: tap shorter, or focus as you arrive.",
     ["advice.tap.slow"] = "Faster: one short tap, then hold still.",
+
+    -- Drill tutorial: what the technique is, when to use it, the usual mistake.
+    ["drill.tap.what"] = "One short tap moves the ship a few pixels: stop exactly where you aim.",
+    ["drill.tap.when"] = "To slip into a narrow gap, or to dodge an aimed shot by a hair.",
+    ["drill.tap.mistake"] = "Holding the direction too long and sliding past the spot.",
+
+    -- Drill screen
+    ["drill.state.tutorial"] = "TUTORIAL", ["drill.state.demo"] = "DEMONSTRATION",
+    ["drill.state.countdown"] = "GET READY", ["drill.state.run"] = "YOUR TURN",
+    ["drill.state.paused"] = "PAUSED", ["drill.state.result"] = "RESULT",
+    ["drill.resume"] = "Resume", ["drill.retry"] = "Retry", ["drill.quit"] = "Quit the drill",
+    ["drill.next_level"] = "Next level", ["drill.next_attempt"] = "Next attempt",
+    ["drill.continue"] = "Continue", ["drill.replay_tutorial"] = "Replay the tutorial",
+    ["drill.back"] = "Back",
+    ["drill.level"] = "L%d", ["drill.level_long"] = "Level %d",
+    ["drill.level_info"] = "Level %d - %d s per attempt",
+    ["drill.what_title"] = "WHAT IT IS", ["drill.when_title"] = "WHEN TO USE IT",
+    ["drill.mistake_title"] = "USUAL MISTAKE",
+    ["drill.help_tutorial"] = "Fire or Enter: watch the demonstration",
+    ["drill.help_back"] = "Focus or Esc: back",
+    ["drill.help_demo"] = "Fire or Enter: skip     Pause or Esc: pause",
+    ["drill.help_select"] = "Up / Down: select",
+    ["drill.demo_title"] = "DEMONSTRATION", ["drill.your_turn"] = "YOUR TURN",
+    ["drill.score"] = "SCORE", ["drill.grade"] = "GRADE",
+    ["drill.attempt_of"] = "Attempt %d of %d",
+    ["drill.panel_help"] = "Pause or Esc: pause",
+    ["panel.drill_note"] = "Drill - %d s - seed %d",
+
+    -- Drill library
+    ["panel.state_drills"] = "DRILLS",
+    ["drills.title"] = "DRILLS",
+    ["drills.next"] = "NEXT",
+    ["drills.soon"] = "Drills for this theme are coming soon",
+    ["drills.help"] = "Up / Down: select     Left / Right: theme or level",
+    ["theme.control"] = "Pad control", ["theme.aimed"] = "Aimed shots", ["theme.static"] = "Static shots",
+    ["theme.reading"] = "Reading", ["theme.attack"] = "Attack and bombs",
 }

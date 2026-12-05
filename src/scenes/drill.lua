@@ -1,0 +1,508 @@
+-- Drill scene: one drill at one level, practised in phases:
+--   "tutorial"   card: the technique's name and three short lines
+--   "demo"       the ghost ship plays the drill (autopilot) for up to 15 s
+--   "countdown"  3, 2, 1 over the frozen playfield
+--   "run"        the attempt, from live inputs
+--   "result"     score, grade, measures, advice and what to do next
+--   "paused"     pause list over "demo", "countdown" or "run"
+-- enter args: drill (id), level (1..3), source ("free" or "daily"),
+-- attempts (n or nil), onDone (function(results), attempts mode only),
+-- tutorial (false: never show the card), returnTo (scene to leave to,
+-- default "drills").
+-- The demonstration and the run are two games with the same drill, level and
+-- seed: on a fixed-seed drill the ghost shows the very layout the player is
+-- about to face.
+local Drills = require("src.drills")
+local Game = require("src.game")
+local Grading = require("src.grading")
+local Input = require("src.input")
+local I18n = require("src.i18n")
+local Nav = require("src.nav")
+local Scenes = require("src.scenes")
+local Render = require("src.render")
+local Ui = require("src.ui")
+local Gfx = require("src.gfx")
+
+local T = I18n.t
+local C = Gfx.C
+local lg = love.graphics
+
+local FW, FH = Game.W, Game.H
+local DEMO_TICKS = 900      -- longest demonstration
+local COUNT_FROM, COUNT_STEP = 3, 40
+local RESULT_GUARD = 30     -- ticks during which the result card ignores input
+local GRADE_REVEAL = 18     -- ticks of the grade's reveal animation
+
+local Drill = {
+    -- function(payload), called when an attempt reaches the result card with
+    -- { drill, level, score, metrics, hits, source, ticks }. Set by progress
+    -- tracking; a paused-then-quit or retried attempt never calls it.
+    onAttempt = nil,
+    phase = nil,
+    game = nil,     -- the game on screen: demoGame during the demo, else runGame
+}
+
+local seen = {}     -- drill id -> true once its tutorial card was read
+
+local PAUSABLE = { demo = true, countdown = true, run = true }
+
+local demoInput = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
+local runInput = { dx = 0, dy = 0, fire = false, focus = false }
+local still = { dx = 0, dy = 0, fire = false, focus = false }
+
+----------------------------------------------------------------------------
+-- Phases
+----------------------------------------------------------------------------
+
+local function setPhase(phase)
+    Drill.phase, Drill.phaseTick = phase, 0
+end
+
+-- Fresh demonstration and run games for the current attempt number.
+local function prepare()
+    local def, level = Drill.def, Drill.level
+    local seed = Drills.seed(def, level, Drill.attemptNo)
+    Drill.demoGame = Game.new()
+    Drill.demoGame:configureDrill(def, level, seed)
+    Drill.runGame = Game.new()
+    Drill.runGame:configureDrill(def, level, seed)
+    Drill.runGame.autoFire = Drill.autoFire
+    Drill.game = Drill.runGame
+end
+
+local function startDemo()
+    seen[Drill.def.id] = true
+    Drill.demoGame:start()
+    Drill.game = Drill.demoGame
+    setPhase("demo")
+end
+
+-- The run is started at once so that its first layout shows while counting
+-- down; it is only stepped once the countdown is over.
+local function startCountdown()
+    Drill.runGame:start()
+    Drill.game = Drill.runGame
+    setPhase("countdown")
+end
+
+-- A new attempt (its number may change the seed), from the tutorial card or
+-- straight from the countdown.
+local function newAttempt(tutorial)
+    Drill.attemptNo = Drill.attemptNo + 1
+    prepare()
+    if tutorial then setPhase("tutorial") else startCountdown() end
+end
+
+local function exit()
+    Scenes.switch(Drill.args.returnTo or "drills")
+end
+
+local function pause()
+    if not PAUSABLE[Drill.phase] then return end
+    Drill.pausedFrom, Drill.phase = Drill.phase, "paused"
+    Drill.pauseList.index = 1
+end
+
+-- Back to the paused phase where it was (the countdown keeps its count).
+local function resume()
+    Drill.phase = Drill.pausedFrom
+end
+
+-- Attempts mode: hands every attempt of this visit to the caller.
+local function handOver()
+    if Drill.args.onDone then Drill.args.onDone(Drill.results) else exit() end
+end
+
+----------------------------------------------------------------------------
+-- Lists: pause and result card
+----------------------------------------------------------------------------
+
+Drill.pauseList = Ui.List.new({
+    { id = "drill.resume", action = function() resume() end },
+    { id = "drill.retry", action = function() newAttempt(false) end },
+    { id = "drill.quit", action = function() exit() end },
+})
+
+local ROWS = {
+    retry = { id = "drill.retry", action = function() newAttempt(false) end },
+    nextLevel = {
+        id = "drill.next_level",
+        action = function()
+            Drill.level = Drill.level + 1
+            newAttempt(false)
+        end,
+    },
+    nextAttempt = { id = "drill.next_attempt", action = function() newAttempt(false) end },
+    continue = { id = "drill.continue", action = function() handOver() end },
+    tutorial = { id = "drill.replay_tutorial", action = function() newAttempt(true) end },
+    back = { id = "drill.back", action = function() exit() end },
+}
+
+-- Free mode loops (retry, next level, tutorial, back); attempts mode leads
+-- through the n attempts, then only hands over.
+local function resultList()
+    local items
+    if Drill.attempts then
+        if #Drill.results >= Drill.attempts then
+            items = { ROWS.continue }
+        else
+            items = { ROWS.nextAttempt, ROWS.tutorial }
+        end
+    else
+        items = { ROWS.retry }
+        if Drill.level < 3 then items[#items + 1] = ROWS.nextLevel end
+        items[#items + 1] = ROWS.tutorial
+        items[#items + 1] = ROWS.back
+    end
+    return Ui.List.new(items)
+end
+
+local function finishAttempt()
+    local g = Drill.runGame
+    local r = g.result
+    local payload = {
+        drill = r.drill, level = r.level, score = r.score, metrics = r.metrics, hits = r.hits,
+        source = Drill.source, ticks = g.total,
+    }
+    Drill.results[#Drill.results + 1] = payload
+    Drill.last = {
+        score = r.score, metrics = r.metrics,
+        grade = Grading.grade(r.score),
+        advice = Drill.def.advice(r.metrics, r.level),
+    }
+    Drill.resultList = resultList()
+    setPhase("result")
+    if Drill.onAttempt then Drill.onAttempt(payload) end
+end
+
+----------------------------------------------------------------------------
+-- Input
+----------------------------------------------------------------------------
+
+-- Menu commands from Nav; the running phases only take confirm (skip the
+-- demonstration) and are paused by the caller.
+local function command(cmd)
+    local phase = Drill.phase
+    if not cmd then return end
+    if phase == "tutorial" then
+        if cmd == "confirm" then startDemo()
+        elseif cmd == "back" then exit() end
+    elseif phase == "demo" then
+        if cmd == "confirm" then startCountdown() end
+    elseif phase == "paused" then
+        if cmd == "back" then resume() else Drill.pauseList:nav(cmd) end
+    elseif phase == "result" then
+        -- A press meant for the end of the run must not pick a row.
+        if Drill.phaseTick < RESULT_GUARD then return end
+        if cmd == "back" then
+            if not Drill.attempts then exit() end
+        else
+            Drill.resultList:nav(cmd)
+        end
+    end
+end
+
+function Drill:press(id, actions)
+    local has = {}
+    for _, a in ipairs(actions) do has[a] = true end
+    if PAUSABLE[self.phase] then
+        if has.pause then
+            pause()
+        elseif self.phase == "run" then
+            if has.bomb then self.runGame.bombRequested = true end
+            if has.auto then
+                self.autoFire = not self.autoFire
+                self.runGame.autoFire = self.autoFire
+            end
+        elseif self.phase == "demo" and Nav.fromPress(id, actions) == "confirm" then
+            command("confirm")
+        end
+        return
+    end
+    command(Nav.fromPress(id, actions))
+end
+
+function Drill:keypressed(key, scancode, isrepeat)
+    if isrepeat then return end
+    local cmd = Nav.fromKey(key)
+    if cmd == "back" and PAUSABLE[self.phase] then
+        pause()
+    elseif cmd then
+        command(cmd)
+    else
+        Input.keypressed(scancode)
+    end
+end
+
+-- Unplugging the gamepad or leaving the window pauses (main.lua shows the notice).
+function Drill:padChanged(connected)
+    if not connected then pause() end
+end
+
+function Drill:focusLost()
+    pause()
+end
+
+----------------------------------------------------------------------------
+-- Scene entry and fixed step
+----------------------------------------------------------------------------
+
+function Drill:enter(args)
+    args = args or {}
+    local def = args.drill and Drills.get(args.drill)
+    assert(def, "drill: unknown drill: " .. tostring(args.drill))
+    local level = args.level or 1
+    assert(level == 1 or level == 2 or level == 3, "drill: level must be 1, 2 or 3: " .. tostring(level))
+    self.args, self.def, self.level = args, def, level
+    self.source = args.source or "free"
+    self.attempts = args.attempts
+    self.results = {}
+    self.attemptNo = 0
+    self.clock = 0
+    self.autoFire = false
+    self.pausedFrom, self.last = nil, nil
+    newAttempt(args.tutorial ~= false and not seen[def.id])
+end
+
+function Drill:step()
+    self.clock = self.clock + 1
+    local phase = self.phase
+    if phase == "paused" or phase == "tutorial" then return end
+    self.phaseTick = self.phaseTick + 1
+    if phase == "demo" then
+        local g, inp = self.demoGame, demoInput
+        inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
+        self.def.pilot(g, g.drill.state, inp)
+        if inp.bomb then g.bombRequested = true end
+        g:step(inp)
+        if self.phaseTick >= DEMO_TICKS or g.phase == "done" then startCountdown() end
+    elseif phase == "countdown" then
+        if self.phaseTick >= COUNT_FROM * COUNT_STEP then setPhase("run") end
+    elseif phase == "run" then
+        local g, inp = self.runGame, runInput
+        inp.dx, inp.dy = Input.direction()
+        inp.fire = Input.isDown("fire")
+        inp.focus = Input.isDown("focus")
+        g:step(inp)
+        if g.phase == "done" then finishAttempt() end
+    elseif phase == "result" then
+        self.runGame:step(still)    -- the last effects fade out
+    end
+end
+
+----------------------------------------------------------------------------
+-- Drawing (playfield coordinates)
+----------------------------------------------------------------------------
+
+local function dim(alpha)
+    lg.setColor(0, 0, 0, alpha)
+    lg.rectangle("fill", 0, 0, FW, FH)
+end
+
+local function drillName()
+    return T("drill." .. Drill.def.id .. ".name")
+end
+
+-- Measure value as shown: integers as they are, others with one decimal.
+local function format(v)
+    if type(v) ~= "number" then return tostring(v) end
+    if v == math.floor(v) then return tostring(v) end
+    return string.format("%.1f", v)
+end
+
+-- Ticks left on the game's clock: the demonstration stops at DEMO_TICKS.
+local function ticksLeft(g)
+    local total = g.total
+    if g == Drill.demoGame then total = math.min(total, DEMO_TICKS) end
+    return math.max(0, total - g.tick), total
+end
+
+local function drawField(under)
+    local g, def = Drill.game, Drill.def
+    local opts = { ghost = (g == Drill.demoGame) }
+    local state = g.drill.state
+    if def.draw and state then
+        opts.overlay = function() def.draw(g, state, Drill.clock) end
+    end
+    Render.field(g, Drill.clock, opts)
+    if under == "demo" or under == "run" then
+        local left, total = ticksLeft(g)
+        Gfx.color(C.line)
+        lg.rectangle("fill", 0, 0, FW, 4)
+        Gfx.color(under == "demo" and C.diamond or C.accent)
+        lg.rectangle("fill", 0, 0, FW * (1 - left / total), 4)
+    end
+end
+
+-- One tutorial section: a coloured caption and up to two lines of text.
+local function section(captionKey, text, y, color)
+    Gfx.color(color)
+    Gfx.text(T(captionKey), 64, y, 11)
+    Gfx.color(C.text)
+    Gfx.text(text, 64, y + 17, 14, "left", 352)
+end
+
+-- Key help at the bottom of a card, under a thin rule: the page footer
+-- would sit on the ship.
+local function cardHelp(lines, y, x, w)
+    Gfx.color(C.line, 0.8)
+    lg.rectangle("fill", x + 24, y - 10, w - 48, 1)
+    for i, line in ipairs(lines) do
+        Gfx.color(C.dim)
+        Gfx.text(Gfx.fit(line, 11, w - 16), x, y + (i - 1) * 16, 11, "center", w)
+    end
+end
+
+local function drawTutorial()
+    local id = Drill.def.id
+    dim(0.62)
+    Ui.card(36, 76, 408, 420)
+    Ui.centered(T("theme." .. Drill.def.theme), 94, 12, C.accent)
+    Ui.centered(drillName(), 112, 26, C.text)
+    Ui.centered(T("drill.level_info", Drill.level, Drill.runGame.duration), 150, 12, C.dim)
+    Gfx.color(C.accent)
+    lg.rectangle("fill", FW / 2 - 24, 176, 48, 2)
+    section("drill.what_title", T("drill." .. id .. ".what"), 196, C.accent)
+    section("drill.when_title", T("drill." .. id .. ".when"), 278, C.accent)
+    section("drill.mistake_title", T("drill." .. id .. ".mistake"), 360, C.warn)
+    cardHelp({ T("drill.help_tutorial"), T("drill.help_back") }, 454, 36, 408)
+end
+
+local function drawDemo()
+    lg.setColor(0, 0, 0, 0.6)
+    lg.rectangle("fill", 80, 14, FW - 160, 46, 6, 6)
+    Ui.centered(T("drill.demo_title"), 20, 14, C.diamond)
+    Ui.centered(T("drill.help_demo"), 40, 11, C.dim)
+end
+
+local function drawCountdown()
+    local n = COUNT_FROM - math.floor(Drill.phaseTick / COUNT_STEP)
+    local k = (Drill.phaseTick % COUNT_STEP) / COUNT_STEP
+    lg.setColor(0, 0, 0, 0.45)
+    lg.rectangle("fill", 0, 176, FW, 188)
+    Ui.centered(T("drill.your_turn"), 196, 16, C.accent)
+    -- Each number stays bright, then fades just before the next one.
+    Gfx.color(C.text, 1 - 0.7 * math.max(0, (k - 0.6) / 0.4))
+    Gfx.text(tostring(math.max(1, n)), 0, 222, 96, "center", FW)
+    Ui.centered(drillName() .. "  -  " .. T("drill.level", Drill.level), 336, 12, C.dim)
+end
+
+local function ease(t) return 1 - (1 - t) * (1 - t) end
+
+local function drawResult()
+    local last, def = Drill.last, Drill.def
+    dim(0.66)
+    local shown = def.shown
+    local rows = #Drill.resultList.items
+    local top = 60
+    local measuresY = top + 136
+    local adviceY = measuresY + #shown * 26 + 12
+    local rowsY = adviceY + 46
+    local helpY = rowsY + rows * 34 + 18
+    local help = Drill.attempts and { T("ui.help_home") } or { T("drill.help_select"), T("ui.help_back") }
+    local bottom = helpY + #help * 16 + 8
+    Ui.card(36, top, 408, bottom - top)
+
+    -- Header: drill, level and, in attempts mode, the attempt number.
+    local header = drillName() .. "  -  " .. T("drill.level_long", Drill.level)
+    if Drill.attempts then
+        header = header .. "  -  " .. T("drill.attempt_of", #Drill.results, Drill.attempts)
+    end
+    Ui.centered(Gfx.fit(header, 13, 380), top + 16, 13, C.dim)
+
+    -- Score and grade side by side.
+    Gfx.color(C.dim)
+    Gfx.text(T("drill.score"), 76, top + 44, 11)
+    Gfx.text(T("drill.grade"), 300, top + 44, 11, "center", 96)
+    Gfx.color(C.text)
+    Gfx.text(tostring(last.score), 72, top + 56, 56)
+    local t = ease(math.min(1, Drill.phaseTick / GRADE_REVEAL))
+    local size = 60 * (1.5 - 0.5 * t)
+    Ui.grade(last.grade, 348 - size / 2, top + 92 - size / 2, size, t)
+
+    Gfx.color(C.line, 0.8)
+    lg.rectangle("fill", 64, measuresY - 10, FW - 128, 1)
+    for i, key in ipairs(shown) do
+        local y = measuresY + (i - 1) * 26
+        Gfx.color(C.dim)
+        Gfx.text(Gfx.fit(T("measure." .. key), 14, 250), 72, y, 14)
+        Gfx.color(C.text)
+        Gfx.text(format(last.metrics[key]), 300, y - 1, 16, "right", 108)
+    end
+
+    Gfx.color(C.warn)
+    Gfx.text(T(last.advice), 72, adviceY, 13, "left", 336)
+
+    Drill.resultList:draw(44, rowsY, 392, 34)
+    cardHelp(help, helpY, 36, 408)
+end
+
+local function drawPause()
+    dim(0.72)
+    local rows = #Drill.pauseList.items
+    Ui.card(60, 196, 360, rows * 38 + 116)
+    Ui.centered(T("pause.title"), 212, 22, C.accent)
+    Drill.pauseList:draw(68, 256, 344, 38)
+    cardHelp({ T("drill.help_select"), T("pause.help2") }, 256 + rows * 38 + 18, 60, 360)
+end
+
+----------------------------------------------------------------------------
+-- Panel: phase, drill and level, live measures, the ghost's inputs
+----------------------------------------------------------------------------
+
+local PHASE_COLOR = {
+    tutorial = C.accent, demo = C.diamond, countdown = C.warn, run = C.good, paused = C.warn, result = C.accent,
+}
+
+local function ghostDown(action)
+    local i = demoInput
+    if action == "left" then return i.dx < 0 end
+    if action == "right" then return i.dx > 0 end
+    if action == "up" then return i.dy < 0 end
+    if action == "down" then return i.dy > 0 end
+    return i[action] == true
+end
+
+local function ghostDirection() return demoInput.dx, demoInput.dy end
+
+local function panelModel(under)
+    local g, def = Drill.game, Drill.def
+    local state = g.drill.state
+    local metrics = state and def.metrics(g, state)
+    local lines = { { drillName(), T("drill.level", Drill.level), C.accent } }
+    for _, key in ipairs(def.shown) do
+        if #lines >= 4 then break end
+        lines[#lines + 1] = { T("measure." .. key), metrics and format(metrics[key]) or "-" }
+    end
+    local model = {
+        state = T("drill.state." .. Drill.phase), stateColor = PHASE_COLOR[Drill.phase],
+        note = T("panel.drill_note", g.duration, g.seed),
+        lines = lines,
+    }
+    if PAUSABLE[under] then
+        local ticks = ticksLeft(g)
+        local seconds = math.floor(ticks / 60)
+        model.clock = string.format("%d:%02d.%d", math.floor(seconds / 60), seconds % 60, math.floor(ticks % 60 / 6))
+        model.help = { T("drill.panel_help"), T("panel.help_global") }
+    end
+    if under == "demo" then
+        model.isDown, model.direction = ghostDown, ghostDirection
+    elseif under == "run" or under == "countdown" then
+        model.autoFire = Drill.autoFire
+    end
+    return model
+end
+
+function Drill:draw()
+    local L = Render.begin()
+    local under = (self.phase == "paused") and self.pausedFrom or self.phase
+    drawField(under)
+    if under == "tutorial" then drawTutorial()
+    elseif under == "demo" then drawDemo()
+    elseif under == "countdown" then drawCountdown()
+    elseif under == "result" then drawResult() end
+    if self.phase == "paused" then drawPause() end
+    Render.finish(L, panelModel(under))
+end
+
+return Drill
