@@ -10,6 +10,7 @@ local M = {
     quitCalled = false,
     shadersBroken = false,      -- newShader raises (no shader support)
     canvasesBroken = false,     -- newCanvas raises (no canvas support)
+    bindBroken = false,         -- setCanvas raises for a canvas (lost context)
 }
 
 local FONT = "assets/fonts/NotoSansJP-Regular.otf"
@@ -19,6 +20,7 @@ local drawCalls = 0
 local firstLine = nil   -- arguments of the first `line` call since the frame began
 
 local canvasCount = 0  -- canvases created since the start
+local liveCanvases = 0 -- canvases created and not released
 
 -- Graphics state that push("all") saves and pop restores.
 local state = { canvas = nil, shader = nil, blend = "alpha", alpha = "alphamultiply", scissor = nil, color = "1,1,1,1" }
@@ -26,6 +28,7 @@ local stack = {}       -- one entry per push: a copy of `state`, or false for pu
 
 function M.now() return clock end
 function M.canvasCount() return canvasCount end
+function M.liveCanvases() return liveCanvases end
 -- Current canvas, shader, blend mode, alpha mode, scissor ({x, y, w, h} or
 -- nil) and colour (as the string "r,g,b,a").
 function M.graphicsState() return state.canvas, state.shader, state.blend, state.alpha, state.scissor, state.color end
@@ -66,7 +69,12 @@ local function live(c, name)
 end
 function Canvas:getPixelWidth() live(self, "getPixelWidth") return self.pw end
 function Canvas:getPixelHeight() live(self, "getPixelHeight") return self.ph end
-function Canvas:release() live(self, "release") self.released = true return true end
+function Canvas:release()
+    live(self, "release")
+    self.released = true
+    liveCanvases = liveCanvases - 1
+    return true
+end
 
 -- Uniform types and the number of values `send` expects for each.
 local UNIFORM_SIZES = { float = 1, number = 1, vec2 = 2, vec3 = 3, vec4 = 4 }
@@ -162,6 +170,7 @@ function M.install()
             if saved then state = saved end
         end,
         origin = function() end,
+        getStackDepth = function() return depth end,
         translate = function(x, y) nums("translate", x, y) end,
         rotate = function(a) nums("rotate", a) end,
         scale = function(s) nums("scale", s) assert(s > 0) end,
@@ -182,10 +191,14 @@ function M.install()
                 if opts.dpiscale ~= nil then nums("newCanvas dpiscale", opts.dpiscale) dpi = opts.dpiscale end
             end
             canvasCount = canvasCount + 1
+            liveCanvases = liveCanvases + 1
             return setmetatable({ pw = math.floor(w * dpi + 0.5), ph = math.floor(h * dpi + 0.5) }, Canvas)
         end,
         setCanvas = function(c)
-            if c ~= nil then live(c, "setCanvas") end
+            if c ~= nil then
+                live(c, "setCanvas")
+                if M.bindBroken then error("Cannot bind canvas: context lost", 2) end
+            end
             state.canvas = c
         end,
         getCanvas = function() return state.canvas end,

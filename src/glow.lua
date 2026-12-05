@@ -76,20 +76,6 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 local shaders = nil
 local canvases = nil     -- { key, scene, post, halfA, halfB, quarterA, quarterB }
 
-function Glow.init()
-    local ok, result = pcall(function()
-        return { post = lg.newShader(POST), bright = lg.newShader(BRIGHT), blur = lg.newShader(BLUR) }
-    end)
-    shaders = ok and result or nil
-    canvases = nil
-    Glow.available = ok
-end
-
-function Glow.quality()
-    if not Glow.available then return "off" end
-    return Profiles.data.settings.glow
-end
-
 ----------------------------------------------------------------------------
 -- Canvases
 ----------------------------------------------------------------------------
@@ -125,6 +111,24 @@ local function ensureCanvases(W, H)
 end
 
 ----------------------------------------------------------------------------
+-- Setup and quality
+----------------------------------------------------------------------------
+
+function Glow.init()
+    local ok, result = pcall(function()
+        return { post = lg.newShader(POST), bright = lg.newShader(BRIGHT), blur = lg.newShader(BLUR) }
+    end)
+    shaders = ok and result or nil
+    release()
+    Glow.available = ok
+end
+
+function Glow.quality()
+    if not Glow.available then return "off" end
+    return Profiles.data.settings.glow
+end
+
+----------------------------------------------------------------------------
 -- Rendering
 ----------------------------------------------------------------------------
 
@@ -152,24 +156,10 @@ local function addBloom(src, dst, sx, sy, k)
     lg.draw(src, 0, 0, 0, sx, sy)
 end
 
--- Renders `drawFn` (playfield coordinates, w x h units) at `pixelScale`
--- window units per playfield unit, then shockwave, vignette and bloom.
--- Returns the canvas to draw at the playfield origin scaled by 1 / pixelScale,
--- or nil when glow is off, the window has no area (the caller then draws
--- directly) or a canvas cannot be created.
--- fx: { shock = { x, y, t } } or nil.
-function Glow.render(w, h, pixelScale, drawFn, fx)
-    local quality = Glow.quality()
-    if quality == "off" or not (pixelScale > 0) then return nil end
-    local W, H = math.ceil(w * pixelScale), math.ceil(h * pixelScale)
-    local ok, c = pcall(ensureCanvases, W, H)
-    if not ok then
-        release()
-        Glow.available = false
-        return nil
-    end
-
-    lg.push("all")
+-- Every pass, from the game to the bloom, into the canvases `c`.
+-- `drawGame` draws the game; it never raises (see Glow.render).
+local function passes(c, quality, w, h, pixelScale, drawGame, fx)
+    local W, H = c.W, c.H
     lg.origin()
     lg.setScissor()
     lg.setShader()
@@ -181,7 +171,7 @@ function Glow.render(w, h, pixelScale, drawFn, fx)
     lg.clear(0, 0, 0, 1)
     lg.push()
     lg.scale(pixelScale)
-    drawFn()
+    drawGame()
     lg.pop()
 
     -- 2. Shockwave and vignette. Passes replace the target's pixels.
@@ -206,8 +196,45 @@ function Glow.render(w, h, pixelScale, drawFn, fx)
     lg.setBlendMode("add", "premultiplied")
     addBloom(c.quarterA, c.post, W / c.qw, H / c.qh, BLOOM_QUARTER)
     if quality == "high" then addBloom(c.halfA, c.post, W / c.hw, H / c.hh, BLOOM_HALF) end
+end
 
-    lg.pop()
+-- Renders `drawFn` (playfield coordinates, w x h units) at `pixelScale`
+-- window units per playfield unit, then shockwave, vignette and bloom.
+-- Returns the canvas to draw at the playfield origin scaled by 1 / pixelScale,
+-- or nil when glow is off, the window has no area (the caller then draws
+-- directly) or a canvas or shader call fails (glow is then switched off).
+-- An error raised by `drawFn` itself is a bug in the drawing code: it is
+-- passed on to the caller, glow stays on. Either way the graphics state
+-- (canvas, shader, blend mode, colour, scissor, transform) is left as found.
+-- fx: { shock = { x, y, t } } or nil.
+function Glow.render(w, h, pixelScale, drawFn, fx)
+    local quality = Glow.quality()
+    if quality == "off" or not (pixelScale > 0) then return nil end
+    local W, H = math.ceil(w * pixelScale), math.ceil(h * pixelScale)
+    local ok, c = pcall(ensureCanvases, W, H)
+    if not ok then
+        release()
+        Glow.available = false
+        return nil
+    end
+
+    local drawError = nil
+    local function drawGame()
+        local fine, err = pcall(drawFn)
+        if not fine then drawError = err end
+    end
+    local depth = lg.getStackDepth()
+    lg.push("all")
+    local done = pcall(passes, c, quality, w, h, pixelScale, drawGame, fx)
+    -- Back to the depth found on entry (a failure may leave inner pushes);
+    -- the push("all") entry restores the whole state.
+    while lg.getStackDepth() > depth do lg.pop() end
+    if drawError ~= nil then error(drawError, 0) end
+    if not done then
+        release()
+        Glow.available = false
+        return nil
+    end
     return c.post
 end
 
