@@ -1,0 +1,104 @@
+-- Menu de pause : donne accès à tous les réglages, au clavier comme à la manette.
+local Profiles = require("src.profiles")
+local I18n = require("src.i18n")
+
+local T = I18n.t
+
+local Menu = {
+    items = {},
+    index = 1,
+    armed = false,   -- confirmation en attente pour l'effacement des records
+}
+
+-- « app » fournit les fonctions de l'application (voir main.lua).
+-- Chaque ligne porte la clé de son libellé (« id »), traduit à l'affichage.
+function Menu.build(app)
+    local function settings() return Profiles.data.settings end
+    Menu.items = {
+        { id = "menu.resume", confirm = app.resume },
+        { id = "menu.restart", confirm = app.restart },
+        { id = "menu.remap", hint = "F5", confirm = app.openRemap },
+        {
+            id = "menu.profile", hint = "F1-F4",
+            value = function() return "F" .. Profiles.data.active .. " - " .. Profiles.active().name end,
+            left = function() app.cycleProfile(-1) end,
+            right = function() app.cycleProfile(1) end,
+        },
+        { id = "menu.rename", hint = "F6", confirm = app.openRename },
+        {
+            id = "menu.mode", hintId = "key.backspace",
+            value = function() return T("mode." .. settings().mode) end,
+            left = app.toggleMode, right = app.toggleMode,
+        },
+        {
+            id = "menu.difficulty", hint = "F7",
+            value = function() return T("diff." .. settings().difficulty) end,
+            left = function() app.cycleDifficulty(-1) end,
+            right = function() app.cycleDifficulty(1) end,
+        },
+        {
+            id = "menu.duration", hint = "F8",
+            value = function() return T("menu.seconds", settings().duration) end,
+            left = app.toggleDuration, right = app.toggleDuration,
+        },
+        {
+            id = "menu.seed", hint = "F9",
+            value = function() return tostring(settings().seed) end,
+            left = function() app.stepSeed(-1) end,
+            right = function() app.stepSeed(1) end,
+            confirm = app.newSeed,
+        },
+        {
+            id = "menu.rotation", hint = "F10",
+            value = function() return T("rot." .. settings().rotation) end,
+            left = function() app.cycleRotation(-1) end,
+            right = function() app.cycleRotation(1) end,
+        },
+        {
+            id = "menu.language", hint = "F12",
+            value = function() return I18n.NAMES[I18n.lang] end,
+            left = function() app.cycleLanguage(-1) end,
+            right = function() app.cycleLanguage(1) end,
+        },
+        { id = "menu.table", hint = "Tab", confirm = app.openTable },
+        {
+            id = "menu.clear",
+            value = function() return Menu.armed and T("menu.confirm") or "" end,
+            confirm = function()
+                if Menu.armed then
+                    Menu.armed = false
+                    app.clearBest()
+                else
+                    Menu.armed = true
+                end
+            end,
+            keepArmed = true,
+        },
+        { id = "menu.quit", confirm = app.quit },
+    }
+end
+
+function Menu.open()
+    Menu.index = 1
+    Menu.armed = false
+end
+
+-- Commandes : "up", "down", "left", "right", "confirm", "back".
+function Menu.nav(cmd, app)
+    local item = Menu.items[Menu.index]
+    if cmd == "up" or cmd == "down" then
+        local n = #Menu.items
+        Menu.index = (Menu.index - 1 + (cmd == "up" and -1 or 1)) % n + 1
+        Menu.armed = false
+    elseif cmd == "back" then
+        Menu.armed = false
+        app.resume()
+    else
+        -- Sur une ligne à valeur, valider équivaut à « suivant ».
+        local fn = item[cmd] or (cmd == "confirm" and item.right)
+        if not item.keepArmed then Menu.armed = false end
+        if fn then fn() end
+    end
+end
+
+return Menu
