@@ -5,7 +5,7 @@
 local M = {
     files = {},                 -- virtual save directory: name -> string
     joysticks = {},
-    window = { w = 900, h = 720 },
+    window = { w = 900, h = 720, fullscreen = false },
     fontMissing = false,
     quitCalled = false,
 }
@@ -136,8 +136,12 @@ function M.install()
             newRandomGenerator = function(seed) nums("rng", seed) return setmetatable({ s = seed % 2147483648 }, RNG) end,
         }),
         window = strict("love.window", {
-            getFullscreen = function() return false end,
-            setFullscreen = function() return true end,
+            getFullscreen = function() return M.window.fullscreen end,
+            setFullscreen = function(on, kind)
+                assert(type(on) == "boolean" and (kind == nil or kind == "desktop" or kind == "exclusive"), "setFullscreen")
+                M.window.fullscreen = on
+                return true
+            end,
         }),
         event = strict("love.event", { quit = function() M.quitCalled = true end }),
     })

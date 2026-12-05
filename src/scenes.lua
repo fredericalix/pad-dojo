@@ -2,17 +2,24 @@
 -- input. A scene is a table whose methods are all optional: enter(self, args),
 -- leave(self), step(self), draw(self), press(self, id, actions),
 -- keypressed(self, key, scancode, isrepeat), textinput(self, text),
--- padChanged(self, connected, joystick), focusLost(self), quit(self).
+-- padChanged(self, connected, joystick), focusLost(self), quit(self), and
+-- ownsKey(self, key) -> boolean: true keeps a global key (F11 fullscreen,
+-- F12 language, handled in main.lua) away from the shell, so that the key
+-- reaches the scene's keypressed instead (text entry, remapping...).
 -- A switch starts a short fade from black; input is never blocked by it.
+-- The manager also shows short notices at the bottom of the playfield, for
+-- every scene (drawn by Render.finish).
 local Scenes = {
     fade = 1,   -- 0..1, 1 = fully visible
 }
 
 local FADE_STEPS = 9
+local NOTICE_TICKS = 150
 
 local registry = {}
 local current, currentName
 local fadeTicks = FADE_STEPS
+local noticeText, noticeTicks = nil, 0
 
 -- Calls `scene[method](scene, ...)` on the current scene if it has it.
 local function call(method, ...)
@@ -24,10 +31,14 @@ function Scenes.register(name, scene)
     registry[name] = scene
 end
 
+function Scenes.has(name)
+    return registry[name] ~= nil
+end
+
 -- Leaves the current scene (even when it is the target) and enters `name`.
 function Scenes.switch(name, args)
     local scene = registry[name]
-    assert(scene, "unknown scene: " .. tostring(name))
+    if not scene then error("Scenes.switch: unknown scene: " .. tostring(name), 2) end
     call("leave")
     current, currentName = scene, name
     fadeTicks, Scenes.fade = 0, 0
@@ -38,11 +49,23 @@ function Scenes.current()
     return current, currentName
 end
 
+-- Shows `text` (may hold one line break) for a couple of seconds.
+function Scenes.notify(text)
+    noticeText, noticeTicks = text, NOTICE_TICKS
+end
+
+-- The notice being shown and its opacity (it fades out at the end), or nil.
+function Scenes.notice()
+    if noticeTicks <= 0 or not noticeText then return nil end
+    return noticeText, math.min(1, noticeTicks / 20)
+end
+
 function Scenes.step()
     if fadeTicks < FADE_STEPS then
         fadeTicks = fadeTicks + 1
         Scenes.fade = fadeTicks / FADE_STEPS
     end
+    if noticeTicks > 0 then noticeTicks = noticeTicks - 1 end
     call("step")
 end
 

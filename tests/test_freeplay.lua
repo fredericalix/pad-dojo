@@ -6,14 +6,15 @@ return function(H, M)
 local frame, key, keyup, tap, check, near = H.frame, H.key, H.keyup, H.tap, H.check, H.near
 local files, joysticks, win = M.files, M.joysticks, M.window
 
-local Input, Profiles, Game, Remap, Menu, Patterns, I18n
+local Input, Profiles, Game, Remap, Menu, Patterns, I18n, Scenes
 
--- Fresh start, then refresh the module references (they are reloaded by every boot).
+-- Fresh start in free play, then refresh the module references (they are
+-- reloaded by every boot).
 local function boot()
-    H.boot()
+    H.freeplay()
     Input, Profiles, Game = require("src.input"), require("src.profiles"), require("src.game")
     Remap, Menu, Patterns = require("src.remap"), require("src.menu"), require("src.patterns")
-    I18n = require("src.i18n")
+    I18n, Scenes = require("src.i18n"), require("src.scenes")
 end
 
 local app = H.app
@@ -540,7 +541,7 @@ check(not I18n.japaneseAvailable and I18n.lang == "en", "no font: fall back to E
 key("f12") frame(2)
 check(I18n.lang == "fr", "no font: French")
 key("f12") frame(2)
-check(I18n.lang == "en" and A.notice:find("\n"), "no font: Japanese skipped, message shown")
+check(I18n.lang == "en" and Scenes.notice():find("\n"), "no font: Japanese skipped, message shown")
 
 ----------------------------------------------------------------------------
 -- 10. Enemy waves mode

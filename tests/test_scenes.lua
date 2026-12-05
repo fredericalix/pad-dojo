@@ -1,4 +1,7 @@
-return function(H)
+return function(H, M)
+    -- Start from a fresh save and a window: earlier files leave rebound
+    -- profiles and fullscreen behind.
+    M.files["save.lua"], M.files["sauvegarde.lua"], M.window.fullscreen = nil, nil, false
     H.boot()
     local Scenes, Nav = require("src.scenes"), require("src.nav")
     local log = {}
@@ -19,4 +22,178 @@ return function(H)
     H.check(Nav.fromPress("pad:b", { "focus" }) == "back", "focus goes back")
     H.check(Nav.fromKey("escape") == "back" and Nav.fromKey("return") == "confirm", "keys")
     H.check(Nav.fromPress("pad:x", { "bomb" }) == nil, "other actions ignored")
+
+    -- Every boot reloads the modules: always ask the fresh scene manager.
+    local function scene() return select(2, require("src.scenes").current()) end
+
+    H.boot()
+    Scenes = require("src.scenes")
+    local _, name = Scenes.current()
+    H.check(name == "home", "boots on the home screen")
+    H.tap("down") H.tap("down") H.tap("return")
+    H.check(select(2, Scenes.current()) == "freeplay", "third row opens free play")
+    H.key("escape") H.frame(2)                      -- pause menu
+    local Menu = require("src.menu")
+    for _ = 1, 20 do if Menu.selectedId() == "menu.home" then break end H.tap("down") end
+    H.tap("return") H.frame(10)
+    H.check(select(2, Scenes.current()) == "home", "pause menu returns to the dojo")
+
+    -- Review focus 5: pad useless, keyboard still navigates everything.
+    -- Profiles.load() puts back the default for a missing binding, so the
+    -- wipe is done again after every boot rather than through the save file.
+    local Profiles, Input
+    local function bootWiped()
+        H.boot()
+        Scenes, Profiles, Input = require("src.scenes"), require("src.profiles"), require("src.input")
+        local p = Profiles.active()
+        p.pad.fire, p.pad.focus, p.key.fire, p.key.focus = nil, nil, nil, nil
+        Input.setBindings(p.pad, p.key)
+    end
+    for _, row in ipairs({ 2, 3, 4, 5 }) do
+        bootWiped() for _ = 1, row - 1 do H.tap("down") end
+        H.tap("return") H.frame(10)
+        H.tap("escape") H.frame(10)
+    end
+    H.check(select(2, Scenes.current()) ~= nil, "every scene entered and left with arrows, Enter, Esc")
+    -- Same walk, checking where each step lands.
+    bootWiped()
+    H.tap("escape")
+    H.check(scene() == "home", "Esc on the home screen does nothing")
+    for _ = 1, 4 do H.tap("down") end
+    H.tap("return")
+    H.check(scene() == "settings", "fifth row opens the settings")
+    H.tap("escape")
+    H.check(scene() == "home", "Esc leaves the settings")
+    H.tap("up") H.tap("up") H.tap("return") H.tap("escape")
+    H.check(scene() == "freeplay" and H.app().state == "pause", "Esc opens the pause menu in free play")
+    H.check(not Profiles.active().pad.fire, "the bindings stayed wiped")
+
+    -- Home rows of scenes that do not exist yet: "soon", and nothing happens.
+    H.boot()
+    local I18n, Home = require("src.i18n"), require("src.scenes.home")
+    Scenes = require("src.scenes")
+    H.check(Home.list.items[1].id == "home.daily" and Home.list.items[1].value() == I18n.t("home.soon"),
+        "daily session marked as coming soon")
+    H.tap("return")
+    H.check(scene() == "home", "a row without its scene does nothing")
+    H.tap("up")
+    H.check(Home.list.items[Home.list.index].id == "home.quit", "the list wraps around")
+    H.tap("return")
+    H.check(M.quitCalled, "quit row")
+    M.quitCalled = false
+
+    -- Settings: every row reachable with the gamepad's bound directions.
+    H.boot()
+    Scenes, Profiles, Input, I18n = require("src.scenes"), require("src.profiles"), require("src.input"), require("src.i18n")
+    local Settings = require("src.scenes.settings")
+    local pad = H.pad("Pad", true)
+    M.joysticks[1] = pad
+    love.joystickadded(pad)
+    local function button(b) love.gamepadpressed(pad, b) H.frame(1) love.gamepadreleased(pad, b) H.frame(1) end
+    for _ = 1, 4 do button("dpdown") end
+    button("a")
+    H.check(scene() == "settings", "settings opened with the gamepad")
+    local function row(id)
+        for _ = 1, 12 do
+            if Settings.list.items[Settings.list.index].id == id then return end
+            button("dpdown")
+        end
+        error("row not found: " .. id)
+    end
+    local s = Profiles.data.settings
+    row("settings.difficulty") button("dpright")
+    H.check(s.difficulty == 3, "difficulty: right")
+    button("dpleft") button("dpleft")
+    H.check(s.difficulty == 1, "difficulty: left")
+    row("settings.duration") button("a")
+    H.check(s.duration == 120, "duration toggled")
+    row("settings.seed") button("dpright")
+    H.check(s.seed == 2, "seed + 1")
+    row("settings.rotation") button("dpright")
+    H.check(s.rotation == 1, "rotation")
+    button("dpleft")
+    H.check(s.rotation == 0, "rotation back")
+    row("settings.language") button("dpright")
+    H.check(I18n.lang == "fr" and s.lang == "fr" and Scenes.notice() ~= nil, "language from the settings")
+    button("dpleft")
+    H.check(I18n.lang == "en", "previous language")
+    row("settings.fullscreen") button("a")
+    H.check(M.window.fullscreen, "fullscreen from the settings")
+    H.key("f11") H.frame(1) H.keyup("f11")
+    H.check(not M.window.fullscreen, "F11 shares the fullscreen toggle")
+    row("settings.profile") button("dpright")
+    H.check(Profiles.data.active == 2, "next profile")
+    button("dpleft")
+    H.check(Profiles.data.active == 1, "previous profile")
+    H.check(M.files["save.lua"]:find('%["difficulty"%] = 1') ~= nil, "settings saved")
+    -- Records are cleared only after a second confirmation.
+    Profiles.active().best.d2_60 = { seed = 1, hits = 0, bombs = 0, graze = 0, kills = 0 }
+    row("settings.clear") button("a")
+    H.check(Profiles.active().best.d2_60 ~= nil and Settings.list.items[Settings.list.index].value() ~= nil,
+        "clear: confirmation requested")
+    button("dpdown") button("dpup") button("a")
+    H.check(Profiles.active().best.d2_60 ~= nil, "moving away disarms the confirmation")
+    button("a")
+    H.check(Profiles.active().best.d2_60 == nil, "records cleared")
+    button("b")
+    H.check(scene() == "home", "Focus leaves the settings")
+    love.joystickremoved(pad)
+    M.joysticks[1] = nil
+
+    -- Settings opens remap in free play; Esc cancels and lands back on Settings.
+    H.tap("return")
+    H.check(scene() == "settings", "the home screen kept its selection")
+    for _ = 1, 12 do
+        if Settings.list.items[Settings.list.index].id == "settings.remap" then break end
+        H.tap("down")
+    end
+    H.tap("return")
+    H.check(scene() == "freeplay" and H.app().state == "remap", "remap opened from the settings")
+    H.key("f12") H.frame(1) H.keyup("f12")
+    H.key("f11") H.frame(1) H.keyup("f11")
+    H.check(I18n.lang == "en" and not M.window.fullscreen, "remap owns F11 / F12 (veto)")
+    H.key("escape") H.frame(2)
+    H.check(scene() == "settings", "Esc in remap returns to the settings")
+    H.tap("down") H.tap("return")
+    H.check(scene() == "freeplay" and H.app().state == "rename", "rename opened from the settings")
+    love.textinput("!") H.key("return") H.frame(2)
+    H.check(scene() == "settings" and Profiles.active().name == "Default!", "rename returns to the settings")
+    H.tap("f12")
+    H.check(I18n.lang == "fr", "F12 works in the settings")
+    H.tap("f12") H.tap("f12")
+    H.check(I18n.lang == "en", "back to English")
+
+    -- F12 does nothing while the comparison table is open.
+    H.tap("escape") H.tap("up") H.tap("up") H.tap("return")
+    H.check(scene() == "freeplay", "free play again")
+    H.tap("tab")
+    H.check(H.app().state == "table", "table open")
+    H.tap("f12")
+    H.check(I18n.lang == "en", "F12 ignored while the table is open")
+    H.tap("tab")
+    H.tap("f12")
+    H.check(I18n.lang == "fr", "F12 back once the table is closed")
+    H.tap("f12") H.tap("f12")
+
+    -- Back to the dojo mid-session: the session is abandoned, not recorded.
+    H.tap("return") H.frame(30)
+    H.check(H.app().game.phase == "run", "session running")
+    H.tap("escape")
+    Menu = require("src.menu")
+    for _ = 1, 20 do if Menu.selectedId() == "menu.home" then break end H.tap("down") end
+    H.tap("return")
+    H.check(scene() == "home", "back to the dojo mid-session")
+    H.frame(120)
+    H.check(next(Profiles.active().best) == nil, "abandoned session not recorded")
+    H.tap("return")
+    H.check(scene() == "freeplay" and H.app().game.phase == "ready", "free play starts afresh")
+
+    -- Programming errors fail loudly.
+    local ok, err = pcall(Scenes.switch, "nowhere")
+    H.check(not ok and tostring(err):find("unknown scene: nowhere", 1, true), "unknown scene: clear error")
+    ok, err = pcall(Scenes.switch, "freeplay", { open = "bogus" })
+    H.check(not ok and tostring(err):find("unknown open value: bogus", 1, true), "unknown args.open: clear error")
+
+    -- Leave a fresh save and a windowed mode for the files that follow.
+    M.files["save.lua"], M.window.fullscreen = nil, false
 end

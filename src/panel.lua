@@ -1,10 +1,18 @@
--- Information panel: active profile, session measures, state of the ten
--- actions, directional cross, last raw input and detected device.
+-- Information panel: active profile, the scene's status and measures, state
+-- of the ten actions, directional cross, last raw input and detected device.
 -- Two layouts: on the side (landscape screen) or below the playfield (TATE).
+-- The scene describes what to show with a model; every field is optional:
+--   state      status title (string), stateColor its colour
+--   clock      large text under the title (free play: time left)
+--   lines      up to four measures { label, value, color, meter } on two
+--              columns; `meter` (0..1) draws a thin gauge under the value
+--   isDown     function(action) -> boolean, direction() -> dx, dy: inputs
+--              shown in the action list and the cross (default: live Input)
+--   autoFire   boolean: shows the autofire state (free play)
+--   help       one or two help lines (default: the global keys)
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
-local Game = require("src.game")
 local I18n = require("src.i18n")
 
 local Panel = {}
@@ -17,7 +25,7 @@ local function caption(str, x, y)
     Gfx.text(str, x, y, 10)
 end
 
-local function sectionProfile(app, x, y, w)
+local function sectionProfile(x, y, w)
     local d = Profiles.data
     caption(T("panel.profile"), x, y)
     Gfx.color(C.accent)
@@ -36,51 +44,38 @@ end
 
 local function cell(title, value, color, x, y)
     caption(title, x, y)
-    Gfx.color(color)
+    Gfx.color(color or C.text)
     Gfx.text(tostring(value), x, y + 12, 16)
 end
 
-local function sectionStats(app, x, y, w)
-    local g = app.game
-    local title, color = T("panel.ready"), C.warn
-    if g.phase == "run" then
-        title, color = T("panel.running"), C.good
-        if g.wave and g.wave.index > 0 then title = T("panel.wave", g.wave.index) end
-    elseif g.phase == "done" then
-        title, color = T("panel.done"), C.accent
+local function sectionStats(model, x, y, w)
+    if model.state then
+        Gfx.color(model.stateColor or C.accent)
+        Gfx.text(model.state, x, y, 10)
     end
-    Gfx.color(color)
-    Gfx.text(title, x, y, 10)
-
-    local ticks = math.max(0, g.total - g.tick)
-    local seconds = math.floor(ticks / 60)
-    Gfx.color(C.text)
-    Gfx.text(string.format("%d:%02d.%d", math.floor(seconds / 60), seconds % 60, math.floor(ticks % 60 / 6)),
-        x, y + 13, 24)
-
+    local top = y + 18
+    if model.clock then
+        Gfx.color(C.text)
+        Gfx.text(model.clock, x, y + 13, 24)
+        top = y + 46
+    end
     local half = w / 2
-    local st = g.stats
-    local bombs = st.bombs .. "/" .. Game.BOMB_STOCK
-    if g.mode == "waves" then
-        cell(T("panel.waves"), st.cleared .. "/" .. st.waves, C.good, x, y + 46)
-        cell(T("panel.hits"), st.hits, st.hits > 0 and C.bad or C.text, x + half, y + 46)
-        cell(T("panel.escaped"), st.escaped, st.escaped > 0 and C.warn or C.text, x, y + 78)
-    else
-        cell(T("panel.hits"), st.hits, st.hits > 0 and C.bad or C.text, x, y + 46)
-        cell(T("panel.graze"), st.graze, C.text, x + half, y + 46)
-        cell(T("panel.kills"), st.kills, C.text, x, y + 78)
-    end
-    cell(T("panel.bombs"), bombs, C.text, x + half, y + 78)
-    -- Bomb cooldown.
-    if g.bombCd > 0 then
-        Gfx.color(C.warn)
-        lg.rectangle("fill", x + half, y + 108, (half - 12) * g.bombCd / Game.BOMB_COOLDOWN, 2)
+    for i, line in ipairs(model.lines or {}) do
+        if i > 4 then break end
+        local cx = x + ((i - 1) % 2) * half
+        local cy = top + math.floor((i - 1) / 2) * 32
+        cell(line[1], line[2], line[3], cx, cy)
+        if line[4] and line[4] > 0 then
+            Gfx.color(C.warn)
+            lg.rectangle("fill", cx, cy + 30, (half - 12) * math.min(1, line[4]), 2)
+        end
     end
 end
 
 -- List of the ten actions: indicator lit while the action is active, then
 -- the raw identifiers bound to it (gamepad, and keyboard if there is room).
-local function sectionActions(app, x, y, w, showKey)
+local function sectionActions(model, x, y, w, showKey)
+    local isDown = model.isDown or Input.isDown
     local p = Profiles.active()
     local padX = x + 98
     local keyX = x + w - 62
@@ -90,7 +85,7 @@ local function sectionActions(app, x, y, w, showKey)
     if showKey then caption(T("panel.key_col"), keyX, y) end
     for i, a in ipairs(Input.ACTIONS) do
         local ry = y + 18 + (i - 1) * 17
-        local on = Input.isDown(a)
+        local on = isDown(a)
         if on then
             Gfx.color(C.good)
             lg.circle("fill", x + 5, ry + 7, 4.5)
@@ -98,7 +93,7 @@ local function sectionActions(app, x, y, w, showKey)
             Gfx.color(C.line)
             lg.circle("line", x + 5, ry + 7, 4)
         end
-        local auto = (a == "auto" and app.game.autoFire)
+        local auto = (a == "auto" and model.autoFire)
         Gfx.color(on and C.good or (auto and C.accent or C.text))
         Gfx.text(Gfx.fit(T("action." .. a) .. (auto and " [ON]" or ""), 11, padX - x - 19), x + 16, ry, 11)
         Gfx.color(on and C.good or C.accent)
@@ -112,9 +107,10 @@ end
 
 -- Schematic cross: filled arm = resulting direction; orange outline =
 -- direction held but overridden by last-input priority.
-local function sectionCross(app, x, y, w)
+local function sectionCross(model, x, y, w)
+    local isDown = model.isDown or Input.isDown
     caption(T("panel.direction"), x, y)
-    local dx, dy = Input.direction()
+    local dx, dy = (model.direction or Input.direction)()
     local cx, cy, a = x + 32, y + 50, 18
     local arms = {
         { "up", 0, -1, dy < 0 }, { "down", 0, 1, dy > 0 },
@@ -129,7 +125,7 @@ local function sectionCross(app, x, y, w)
             Gfx.color(C.good)
             lg.rectangle("fill", ax, ay, a, a, 3, 3)
         else
-            Gfx.color(Input.isDown(arm[1]) and C.warn or C.line)
+            Gfx.color(isDown(arm[1]) and C.warn or C.line)
             lg.rectangle("line", ax + 1, ay + 1, a - 2, a - 2, 3, 3)
         end
     end
@@ -137,12 +133,14 @@ local function sectionCross(app, x, y, w)
     if w >= 200 then
         Gfx.color(C.text)
         Gfx.text(T("dir." .. dx .. "," .. dy), x + 76, y + 30, 13)
-        Gfx.color(app.game.autoFire and C.accent or C.dim)
-        Gfx.text(T(app.game.autoFire and "panel.auto_on" or "panel.auto_off"), x + 76, y + 52, 11)
+        if model.autoFire ~= nil then
+            Gfx.color(model.autoFire and C.accent or C.dim)
+            Gfx.text(T(model.autoFire and "panel.auto_on" or "panel.auto_off"), x + 76, y + 52, 11)
+        end
     end
 end
 
-local function sectionLast(app, x, y, w)
+local function sectionLast(x, y, w)
     caption(T("panel.last"), x, y)
     if Input.lastRaw then
         local fresh = (love.timer.getTime() - Input.lastRawAt) < 0.25
@@ -154,7 +152,7 @@ local function sectionLast(app, x, y, w)
     end
 end
 
-local function sectionPad(app, x, y, w)
+local function sectionPad(x, y, w)
     caption(T("panel.pad"), x, y)
     local name, gamepad = Input.padInfo()
     if name then
@@ -170,15 +168,16 @@ local function sectionPad(app, x, y, w)
     end
 end
 
-local function sectionHelp(app, x, y, w)
+local function sectionHelp(model, x, y, w)
     if Profiles.error then
         Gfx.color(C.bad)
         Gfx.text(Gfx.fit(T("panel.save_error"), 10, w), x, y, 10)
         return
     end
     Gfx.color(C.dim)
-    Gfx.text(Gfx.fit(T("panel.help1"), 10, w), x, y, 10)
-    Gfx.text(Gfx.fit(T("panel.help2"), 10, w), x, y + 13, 10)
+    for i, line in ipairs(model.help or { T("panel.help_global") }) do
+        Gfx.text(Gfx.fit(line, 10, w), x, y + (i - 1) * 13, 10)
+    end
 end
 
 local function separator(x, y, w)
@@ -186,33 +185,34 @@ local function separator(x, y, w)
     lg.rectangle("fill", x, y, w, 1)
 end
 
-function Panel.draw(app, x, y, w, h, mode)
+function Panel.draw(model, x, y, w, h, mode)
+    model = model or {}
     Gfx.color(C.panel)
     lg.rectangle("fill", x, y, w, h)
     if mode == "side" then
         local px, pw = x + 14, w - 28
         Gfx.color(C.accent)
         Gfx.text(T("title"), px, y + 12, 12)
-        sectionProfile(app, px, y + 36, pw)
+        sectionProfile(px, y + 36, pw)
         separator(px, y + 96, pw)
-        sectionStats(app, px, y + 104, pw)
+        sectionStats(model, px, y + 104, pw)
         separator(px, y + 220, pw)
-        sectionActions(app, px, y + 228, pw, true)
+        sectionActions(model, px, y + 228, pw, true)
         separator(px, y + 420, pw)
-        sectionCross(app, px, y + 428, pw)
+        sectionCross(model, px, y + 428, pw)
         separator(px, y + 512, pw)
-        sectionLast(app, px, y + 520, pw)
-        sectionPad(app, px, y + 562, pw)
-        sectionHelp(app, px, y + 610, pw)
+        sectionLast(px, y + 520, pw)
+        sectionPad(px, y + 562, pw)
+        sectionHelp(model, px, y + 610, pw)
     else
         -- Three columns below the playfield.
-        sectionProfile(app, x + 10, y + 8, 140)
-        sectionStats(app, x + 10, y + 68, 140)
-        sectionHelp(app, x + 10, y + 190, 140)
-        sectionActions(app, x + 162, y + 8, 174, false)
-        sectionCross(app, x + 348, y + 8, 124)
-        sectionLast(app, x + 348, y + 100, 124)
-        sectionPad(app, x + 348, y + 146, 124)
+        sectionProfile(x + 10, y + 8, 140)
+        sectionStats(model, x + 10, y + 68, 140)
+        sectionHelp(model, x + 10, y + 190, 140)
+        sectionActions(model, x + 162, y + 8, 174, false)
+        sectionCross(model, x + 348, y + 8, 124)
+        sectionLast(x + 348, y + 100, 124)
+        sectionPad(x + 348, y + 146, 124)
     end
 end
 

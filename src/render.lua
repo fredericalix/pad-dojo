@@ -1,5 +1,6 @@
--- Rendering: screen scaling and rotation, playfield, and overlays (pause
--- menu, remap, results, comparison table).
+-- Rendering: screen scaling and rotation (Render.begin / Render.finish, used
+-- by every scene), and free play's playfield and overlays (pause menu, remap,
+-- results, comparison table).
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -8,6 +9,8 @@ local Menu = require("src.menu")
 local Panel = require("src.panel")
 local Game = require("src.game")
 local I18n = require("src.i18n")
+local Scenes = require("src.scenes")
+local Ui = require("src.ui")
 
 local Render = {}
 local C = Gfx.C
@@ -260,32 +263,16 @@ end
 local function drawPause(app)
     backdrop()
     centered(T("pause.title"), 66, 24, C.accent)
-    local y0, rowH = 118, 28
+    local y0, rowH = 112, 26
     for i, item in ipairs(Menu.items) do
-        local y = y0 + (i - 1) * rowH
-        local selected = (i == Menu.index)
-        if selected then
-            Gfx.color(C.accent, 0.16)
-            lg.rectangle("fill", 36, y - 5, FW - 72, rowH - 4, 4, 4)
-            Gfx.color(C.accent)
-            lg.polygon("fill", 42, y + 2, 42, y + 14, 50, y + 8)
-        end
-        Gfx.color(selected and C.text or C.dim)
-        local text = T(item.id)
-        Gfx.text(text, 58, y, 13)
-        local hint = item.hintId and T(item.hintId) or item.hint
-        if hint then
-            Gfx.color(C.dim, 0.7)
-            Gfx.text(hint, 58 + Gfx.width(text, 13) + 8, y + 2, 10)
-        end
-        if item.value then
-            local value = item.value()
-            if value ~= "" then
-                if item.left then value = "<  " .. value .. "  >" end
-                Gfx.color(selected and C.accent or C.dim)
-                Gfx.text(Gfx.fit(value, 12, 190), 240, y, 12, "right", 196)
-            end
-        end
+        local value = item.value and item.value() or nil
+        Ui.row(36, y0 + (i - 1) * rowH, FW - 72, rowH, {
+            label = T(item.id),
+            hint = item.hintId and T(item.hintId) or item.hint,
+            value = value,
+            adjust = item.left ~= nil,
+            selected = (i == Menu.index),
+        })
     end
     centered(T("pause.help1"), 534, 11, C.dim)
     centered(T("pause.help2"), 552, 11, C.dim)
@@ -459,11 +446,13 @@ local function drawTable(app)
 end
 
 ----------------------------------------------------------------------------
--- Full frame
+-- Frame: transform, notice and panel, shared by every scene
 ----------------------------------------------------------------------------
 
-function Render.draw(app)
-    local rotation = Profiles.data.settings.rotation
+-- Pushes the frame transform (TATE rotation, centring, scale) and returns the
+-- layout; everything drawn until Render.finish is in playfield coordinates.
+function Render.begin(rotation)
+    rotation = rotation or Profiles.data.settings.rotation
     local L = layout(rotation)
     Gfx.setScale(L.s)
 
@@ -478,6 +467,78 @@ function Render.draw(app)
     end
     lg.translate(L.ox, L.oy)
     lg.scale(L.s)
+    return L
+end
+
+-- Draws the current notice and the panel (see panel.lua for `model`), then
+-- pops the transform pushed by Render.begin.
+function Render.finish(L, model)
+    -- Short notice at the bottom of the playfield.
+    local notice, alpha = Scenes.notice()
+    if notice then
+        local _, breaks = notice:gsub("\n", "")
+        local extra = breaks * 16
+        lg.setColor(0, 0, 0, 0.7 * alpha)
+        lg.rectangle("fill", 40, FH - 50 - extra, FW - 80, 26 + extra, 5, 5)
+        Gfx.color(C.text, alpha)
+        Gfx.text(notice, 40, FH - 44 - extra, 12, "center", FW - 80)
+    end
+
+    if L.mode == "side" then
+        Panel.draw(model, FW, 0, SIDE_W, FH, "side")
+    else
+        Panel.draw(model, 0, FH, FW, BOTTOM_H, "bottom")
+    end
+
+    lg.pop()
+    lg.setColor(1, 1, 1, 1)
+end
+
+----------------------------------------------------------------------------
+-- Free play frame
+----------------------------------------------------------------------------
+
+-- Panel content for free play: session status, time left and measures.
+local function panelModel(app)
+    local g = app.game
+    local state, color = T("panel.ready"), C.warn
+    if g.phase == "run" then
+        state, color = T("panel.running"), C.good
+        if g.wave and g.wave.index > 0 then state = T("panel.wave", g.wave.index) end
+    elseif g.phase == "done" then
+        state, color = T("panel.done"), C.accent
+    end
+    local ticks = math.max(0, g.total - g.tick)
+    local seconds = math.floor(ticks / 60)
+    local st = g.stats
+    local bombs = { T("panel.bombs"), st.bombs .. "/" .. Game.BOMB_STOCK, C.text, g.bombCd / Game.BOMB_COOLDOWN }
+    local lines
+    if g.mode == "waves" then
+        lines = {
+            { T("panel.waves"), st.cleared .. "/" .. st.waves, C.good },
+            { T("panel.hits"), st.hits, st.hits > 0 and C.bad or C.text },
+            { T("panel.escaped"), st.escaped, st.escaped > 0 and C.warn or C.text },
+            bombs,
+        }
+    else
+        lines = {
+            { T("panel.hits"), st.hits, st.hits > 0 and C.bad or C.text },
+            { T("panel.graze"), st.graze, C.text },
+            { T("panel.kills"), st.kills, C.text },
+            bombs,
+        }
+    end
+    return {
+        state = state, stateColor = color,
+        clock = string.format("%d:%02d.%d", math.floor(seconds / 60), seconds % 60, math.floor(ticks % 60 / 6)),
+        lines = lines,
+        autoFire = g.autoFire,
+        help = { T("panel.help1"), T("panel.help2") },
+    }
+end
+
+function Render.draw(app)
+    local L = Render.begin()
 
     drawField(app)
 
@@ -497,25 +558,7 @@ function Render.draw(app)
         drawTable(app)
     end
 
-    -- Short notice at the bottom of the playfield.
-    if app.noticeT > 0 and app.notice then
-        local alpha = math.min(1, app.noticeT / 20)
-        local _, breaks = app.notice:gsub("\n", "")
-        local extra = breaks * 16
-        lg.setColor(0, 0, 0, 0.7 * alpha)
-        lg.rectangle("fill", 40, FH - 50 - extra, FW - 80, 26 + extra, 5, 5)
-        Gfx.color(C.text, alpha)
-        Gfx.text(app.notice, 40, FH - 44 - extra, 12, "center", FW - 80)
-    end
-
-    if L.mode == "side" then
-        Panel.draw(app, FW, 0, SIDE_W, FH, "side")
-    else
-        Panel.draw(app, 0, FH, FW, BOTTOM_H, "bottom")
-    end
-
-    lg.pop()
-    lg.setColor(1, 1, 1, 1)
+    Render.finish(L, panelModel(app))
 end
 
 return Render

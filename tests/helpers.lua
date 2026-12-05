@@ -14,6 +14,13 @@ return function(M)
         love.load()
     end
 
+    -- Boots, then opens Free play from the home screen (third row).
+    function H.freeplay()
+        H.boot()
+        H.tap("down") H.tap("down") H.tap("return")
+        assert(select(2, require("src.scenes").current()) == "freeplay", "H.freeplay: free play not reached")
+    end
+
     -- The free-play scene's application state.
     function H.app() return require("src.scenes.freeplay").app end
 

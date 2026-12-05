@@ -74,6 +74,7 @@ function Menu.build(app)
             end,
             keepArmed = true,
         },
+        { id = "menu.home", confirm = app.home },
         { id = "menu.quit", confirm = app.quit },
     }
 end
@@ -81,6 +82,11 @@ end
 function Menu.open()
     Menu.index = 1
     Menu.armed = false
+end
+
+-- Label key of the highlighted row.
+function Menu.selectedId()
+    return Menu.items[Menu.index].id
 end
 
 -- Commands: "up", "down", "left", "right", "confirm", "back".

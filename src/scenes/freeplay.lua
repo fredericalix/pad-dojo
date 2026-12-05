@@ -11,6 +11,7 @@ local Render = require("src.render")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
 local Scenes = require("src.scenes")
+local Settings = require("src.scenes.settings")
 local utf8 = require("utf8")
 
 local T = I18n.t
@@ -23,7 +24,6 @@ local app = {
     returnTo = nil,    -- scene to switch to when the current overlay closes
     game = nil,
     tick = 0,          -- logical frame counter (animations)
-    notice = nil, noticeT = 0,
     renameText = "",
     lastResult = nil,  -- result of the last finished session
 }
@@ -32,9 +32,7 @@ local Freeplay = { app = app }
 
 local stepInput = { dx = 0, dy = 0, fire = false, focus = false }
 
-local function notify(text)
-    app.notice, app.noticeT = text, 150
-end
+local notify = Scenes.notify
 
 local function applyProfile()
     local p = Profiles.active()
@@ -93,83 +91,53 @@ function app.restart()
     app.state = "game"
 end
 
+-- Setting changes live in the settings scene (shared with it and with the
+-- global keys); here they also put the session back to standby.
+
 function app.selectProfile(i)
-    if i == Profiles.data.active then return end
-    Profiles.select(i)
-    applyProfile()
-    resetSession()
-    Profiles.save()
-    notify(T("notice.profile", i, Profiles.active().name))
+    if Settings.selectProfile(i) then resetSession() end
 end
 
 function app.cycleProfile(d)
-    app.selectProfile((Profiles.data.active - 1 + d) % Profiles.COUNT + 1)
-end
-
-local function settingChanged(text)
-    resetSession()
-    Profiles.save()
-    notify(text)
+    if Settings.cycleProfile(d) then resetSession() end
 end
 
 function app.cycleDifficulty(d)
-    local s = Profiles.data.settings
-    s.difficulty = (s.difficulty - 1 + d) % 3 + 1
-    settingChanged(T("notice.difficulty", T("diff." .. s.difficulty)))
+    Settings.cycleDifficulty(d)
+    resetSession()
 end
 
--- Toggles between bullet patterns and enemy waves.
+-- Toggles between bullet patterns and enemy waves (a free play setting).
 function app.toggleMode()
     local s = Profiles.data.settings
     s.mode = (s.mode == "waves") and "session" or "waves"
-    settingChanged(T("notice.mode", T("mode." .. s.mode)))
+    resetSession()
+    Profiles.save()
+    notify(T("notice.mode", T("mode." .. s.mode)))
 end
 
 function app.toggleDuration()
-    local s = Profiles.data.settings
-    s.duration = (s.duration == 60) and 120 or 60
-    settingChanged(T("notice.duration", s.duration))
+    Settings.toggleDuration()
+    resetSession()
 end
 
 function app.stepSeed(d)
-    local s = Profiles.data.settings
-    s.seed = (s.seed - 1 + d) % 99999 + 1
-    settingChanged(T("notice.seed", s.seed))
+    Settings.stepSeed(d)
+    resetSession()
 end
 
 function app.newSeed()
-    local s = Profiles.data.settings
-    s.seed = Profiles.randomSeed()
-    settingChanged(T("notice.new_seed", s.seed))
+    Settings.newSeed()
+    resetSession()
 end
 
-function app.cycleRotation(d)
-    local order = { 0, 1, 3 }
-    local s = Profiles.data.settings
-    local at = 1
-    for i, v in ipairs(order) do
-        if v == s.rotation then at = i end
-    end
-    s.rotation = order[(at - 1 + (d or 1)) % #order + 1]
-    Profiles.save()
-end
+app.cycleRotation = Settings.cycleRotation
+app.clearBest = Settings.clearBest
+app.cycleLanguage = Settings.cycleLanguage
 
-function app.clearBest()
-    Profiles.clearBest(Profiles.data.active)
-    Profiles.save()
-    notify(T("notice.cleared"))
-end
-
--- Next language; Japanese is skipped when its font is missing.
-function app.cycleLanguage(d)
-    I18n.cycle(d or 1)
-    Profiles.data.settings.lang = I18n.lang
-    Profiles.save()
-    if I18n.japaneseAvailable then
-        notify(T("notice.language", I18n.NAMES[I18n.lang]))
-    else
-        notify(T("notice.language", I18n.NAMES[I18n.lang]) .. "\n" .. T("notice.no_japanese"))
-    end
+-- Back to the home screen; a running session is abandoned, not recorded.
+function app.home()
+    Scenes.switch("home")
 end
 
 function app.quit()
@@ -230,13 +198,15 @@ local OPEN = { remap = app.openRemap, rename = app.openRename, table = app.openT
 
 function Freeplay:enter(args)
     args = args or {}
+    local open = args.open and OPEN[args.open]
+    assert(open or args.open == nil, "freeplay: unknown open value: " .. tostring(args.open))
     app.state, app.back, app.returnTo = "game", "game", nil
     applyProfile()
     Menu.build(app)
     app.game = Game.new()
     resetSession()
-    if args.open then
-        OPEN[args.open]()
+    if open then
+        open()
         app.returnTo = args.returnTo
     end
 end
@@ -280,7 +250,6 @@ end
 
 function Freeplay:step()
     app.tick = app.tick + 1
-    if app.noticeT > 0 then app.noticeT = app.noticeT - 1 end
     if app.state ~= "game" then return end
 
     local g = app.game
@@ -398,13 +367,9 @@ end
 -- Gamepads (hot-plugging) and window focus
 ----------------------------------------------------------------------------
 
-function Freeplay:padChanged(connected, joystick)
-    if connected then
-        notify(T("notice.pad_on", joystick:getName()))
-    else
-        notify(T("notice.pad_off"))
-        if app.state == "game" and app.game.phase == "run" then app.openPause() end
-    end
+-- Unplugging the gamepad pauses a running session (the notice comes from main.lua).
+function Freeplay:padChanged(connected)
+    if not connected and app.state == "game" and app.game.phase == "run" then app.openPause() end
 end
 
 function Freeplay:focusLost()

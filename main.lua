@@ -1,11 +1,16 @@
--- Pad Dojo: LÖVE callbacks, 60 Hz fixed-step loop and the global keys
--- (F11 fullscreen, F12 language); everything else goes to the current scene.
+-- Pad Dojo: LÖVE callbacks, 60 Hz fixed-step loop, the global keys (F11
+-- fullscreen, F12 language) and gamepad notices; everything else goes to the
+-- current scene. The program starts on the home screen.
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Gfx = require("src.gfx")
 local I18n = require("src.i18n")
 local Scenes = require("src.scenes")
+local Home = require("src.scenes.home")
+local Settings = require("src.scenes.settings")
 local Freeplay = require("src.scenes.freeplay")
+
+local T = I18n.t
 
 local STEP = 1 / 60
 
@@ -17,14 +22,18 @@ function love.load()
     love.keyboard.setKeyRepeat(false)
 
     Profiles.load()
+    local profile = Profiles.active()
+    Input.setBindings(profile.pad, profile.key)
     -- Bundled Japanese font: if the file is missing, Japanese is not offered.
     I18n.japaneseAvailable = Gfx.loadJapaneseFont()
     if not I18n.set(Profiles.data.settings.lang) then
         Profiles.data.settings.lang = I18n.lang
     end
 
+    Scenes.register("home", Home)
+    Scenes.register("settings", Settings)
     Scenes.register("freeplay", Freeplay)
-    Scenes.switch("freeplay")
+    Scenes.switch("home")
 
     Input.listener = Scenes.press
     for _, j in ipairs(love.joystick.getJoysticks()) do
@@ -59,10 +68,10 @@ function love.keypressed(key, scancode, isrepeat)
     local owned = scene and scene.ownsKey and scene:ownsKey(key)
     if not owned and not isrepeat then
         if key == "f11" then
-            love.window.setFullscreen(not love.window.getFullscreen(), "desktop")
+            Settings.toggleFullscreen()
             return
         elseif key == "f12" then
-            Freeplay.app.cycleLanguage(1)
+            Settings.cycleLanguage(1)
             return
         end
     end
@@ -83,11 +92,13 @@ end
 
 function love.joystickadded(j)
     Input.joystickadded(j)
+    Scenes.notify(T("notice.pad_on", j:getName()))
     Scenes.padChanged(true, j)
 end
 
 function love.joystickremoved(j)
     Input.joystickremoved(j)
+    Scenes.notify(T("notice.pad_off"))
     Scenes.padChanged(false, j)
 end
 
