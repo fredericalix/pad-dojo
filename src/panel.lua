@@ -1,6 +1,6 @@
--- Panneau d'informations : profil actif, mesures de la session, état des dix
--- actions, croix directionnelle, dernière entrée brute et manette détectée.
--- Deux mises en page : latérale (écran paysage) ou sous l'aire de jeu (TATE).
+-- Information panel: active profile, session measures, state of the ten
+-- actions, directional cross, last raw input and detected device.
+-- Two layouts: on the side (landscape screen) or below the playfield (TATE).
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -26,7 +26,7 @@ local function sectionProfile(app, x, y, w)
     Gfx.text(Gfx.fit(Profiles.active().name, 17, w - 32), x + 30, y + 14, 17)
     local s = d.settings
     Gfx.color(C.dim)
-    -- Version courte si la ligne complète ne tient pas (panneau bas).
+    -- Short version if the full line does not fit (bottom panel).
     local line = T("panel.settings", T("diff." .. s.difficulty), s.duration, s.seed)
     if Gfx.width(line, 11) > w then
         line = Gfx.fit(T("panel.settings_short", T("diff." .. s.difficulty), s.duration, s.seed), 11, w)
@@ -71,15 +71,15 @@ local function sectionStats(app, x, y, w)
         cell(T("panel.kills"), st.kills, C.text, x, y + 78)
     end
     cell(T("panel.bombs"), bombs, C.text, x + half, y + 78)
-    -- Délai de recharge de la bombe.
+    -- Bomb cooldown.
     if g.bombCd > 0 then
         Gfx.color(C.warn)
         lg.rectangle("fill", x + half, y + 108, (half - 12) * g.bombCd / Game.BOMB_COOLDOWN, 2)
     end
 end
 
--- Liste des dix actions : témoin allumé quand l'action est active, puis
--- identifiants bruts attribués (manette, et clavier si la place le permet).
+-- List of the ten actions: indicator lit while the action is active, then
+-- the raw identifiers bound to it (gamepad, and keyboard if there is room).
 local function sectionActions(app, x, y, w, showKey)
     local p = Profiles.active()
     local padX = x + 98
@@ -110,8 +110,8 @@ local function sectionActions(app, x, y, w, showKey)
     end
 end
 
--- Croix schématique : branche pleine = direction résultante ; contour orange
--- = direction tenue mais écartée par la priorité à la dernière entrée.
+-- Schematic cross: filled arm = resulting direction; orange outline =
+-- direction held but overridden by last-input priority.
 local function sectionCross(app, x, y, w)
     caption(T("panel.direction"), x, y)
     local dx, dy = Input.direction()
@@ -205,7 +205,7 @@ function Panel.draw(app, x, y, w, h, mode)
         sectionPad(app, px, y + 562, pw)
         sectionHelp(app, px, y + 610, pw)
     else
-        -- Trois colonnes sous l'aire de jeu.
+        -- Three columns below the playfield.
         sectionProfile(app, x + 10, y + 8, 140)
         sectionStats(app, x + 10, y + 68, 140)
         sectionHelp(app, x + 10, y + 190, 140)

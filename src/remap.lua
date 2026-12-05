@@ -1,11 +1,11 @@
--- Mode attribution : demande les dix actions l'une après l'autre et capture
--- la prochaine entrée brute. Rien n'est modifié tant que l'on n'a pas validé.
+-- Remap mode: asks for the ten actions one after the other and captures the
+-- next raw input. Nothing is changed until the user confirms.
 local Input = require("src.input")
 
 local Remap = {
-    stage = "capture",   -- "capture" puis "summary"
-    index = 1,           -- action en cours de capture
-    pending = {},        -- action → identifiant capturé pendant cette passe
+    stage = "capture",   -- "capture", then "summary"
+    index = 1,           -- action being captured
+    pending = {},        -- action → identifier captured during this pass
     message = nil,
 }
 
@@ -34,21 +34,21 @@ end
 local function advance()
     Remap.index = Remap.index + 1
     Remap.message = nil
-    -- Court verrou : évite qu'un rebond ou un second événement du même appui
-    -- soit pris pour l'action suivante.
+    -- Short lock: keeps a bounce or a second event from the same press from
+    -- being taken for the next action.
     lockUntil = love.timer.getTime() + 0.12
     if Remap.index > #Input.ACTIONS then
         Remap.stage = "summary"
     end
 end
 
--- Attributions actuelles du profil, avant validation.
+-- Current bindings of the profile, before confirmation.
 function Remap.current()
     return base.pad, base.key
 end
 
--- Attributions telles qu'elles seraient enregistrées. Une entrée clavier
--- remplace l'emplacement clavier de l'action, toute autre l'emplacement manette.
+-- Bindings as they would be saved. A keyboard input replaces the action's
+-- keyboard slot, any other input replaces its gamepad slot.
 function Remap.effective()
     local pad, key = copy(base.pad), copy(base.key)
     for action, id in pairs(Remap.pending) do
@@ -57,9 +57,9 @@ function Remap.effective()
     return pad, key
 end
 
--- Conflits : entrées attribuées à plusieurs actions. Pendant la capture, seules
--- les actions déjà passées sont comparées (les suivantes vont encore changer).
--- Renvoie la liste { id, actions } et l'ensemble des actions concernées.
+-- Conflicts: inputs bound to several actions. During capture, only the actions
+-- already processed are compared (the following ones are about to change).
+-- Returns the list of { id, actions } and the set of actions involved.
 function Remap.conflicts()
     local pad, key = Remap.effective()
     local limit = (Remap.stage == "summary") and #Input.ACTIONS or (Remap.index - 1)
@@ -87,8 +87,8 @@ function Remap.conflicts()
     return list, involved
 end
 
--- Entrée brute reçue pendant le mode attribution.
--- Renvoie "save" quand l'utilisateur valide le récapitulatif à la manette.
+-- Raw input received during remap mode.
+-- Returns "save" when the user confirms the summary from the gamepad.
 function Remap.input(id)
     if love.timer.getTime() < lockUntil then return nil end
     if Remap.stage == "capture" then
@@ -96,7 +96,7 @@ function Remap.input(id)
         advance()
         return nil
     end
-    -- Récapitulatif sans conflit : la nouvelle entrée de Tir valide.
+    -- Summary without conflict: the new Fire input confirms.
     local pad, key = Remap.effective()
     if #Remap.conflicts() == 0 and (id == pad.fire or id == key.fire) then
         return "save"
@@ -104,7 +104,7 @@ function Remap.input(id)
     return nil
 end
 
--- Garde l'attribution actuelle de l'action en cours.
+-- Keeps the current binding of the action being captured.
 function Remap.skip()
     if Remap.stage == "capture" then
         Remap.pending[Input.ACTIONS[Remap.index]] = nil

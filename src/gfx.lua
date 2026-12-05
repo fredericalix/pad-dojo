@@ -1,6 +1,6 @@
--- Utilitaires d'affichage partagés : palette, polices et texte.
--- Tout le dessin se fait en coordonnées logiques ; les polices sont créées à
--- la taille réelle en pixels pour rester nettes quelle que soit l'échelle.
+-- Shared drawing helpers: palette, fonts and text.
+-- All drawing uses logical coordinates; fonts are created at their real pixel
+-- size so they stay sharp at any scale.
 local utf8 = require("utf8")
 
 local Gfx = { scale = 1 }
@@ -17,14 +17,14 @@ Gfx.C = {
     good    = { 0.35, 1.00, 0.50 },
     warn    = { 1.00, 0.78, 0.20 },
     bad     = { 1.00, 0.35, 0.40 },
-    -- Joueur et ses tirs : bleu clair.
+    -- Player and player shots: light blue.
     player  = { 0.45, 0.95, 1.00 },
     shot    = { 0.55, 0.75, 1.00 },
-    -- Ennemis.
+    -- Enemies.
     square  = { 0.95, 0.30, 0.30 },
     diamond = { 0.72, 0.45, 1.00 },
     big     = { 1.00, 0.55, 0.15 },
-    -- Projectiles ennemis : une couleur vive par famille de motifs.
+    -- Enemy bullets: one vivid colour per pattern family.
     aimed   = { 1.00, 0.20, 0.65 },
     ring    = { 1.00, 0.82, 0.10 },
     fan     = { 0.30, 1.00, 0.35 },
@@ -33,17 +33,17 @@ Gfx.C = {
 local fonts, fontCount = {}, 0
 
 ----------------------------------------------------------------------------
--- Police japonaise
+-- Japanese font
 ----------------------------------------------------------------------------
--- La police par défaut de LÖVE ne contient aucun caractère japonais : le
--- projet embarque Noto Sans JP (licence OFL, voir assets/fonts/OFL.txt).
--- Elle sert de secours pour les caractères absents de la police par défaut ;
--- le latin garde donc le même aspect dans les trois langues.
+-- LÖVE's default font has no Japanese glyphs, so the project bundles
+-- Noto Sans JP (OFL licence, see assets/fonts/OFL.txt). It is used as a
+-- fallback for glyphs missing from the default font, so Latin text looks the
+-- same in all three languages.
 
 local JAPANESE_FONT = "assets/fonts/NotoSansJP-Regular.otf"
-local cjkData = nil      -- contenu de la police, lu une seule fois
+local cjkData = nil      -- font contents, read only once
 
--- Charge la police japonaise. Renvoie faux si le fichier manque ou est illisible.
+-- Loads the Japanese font. Returns false if the file is missing or unreadable.
 function Gfx.loadJapaneseFont()
     if not love.filesystem.getInfo(JAPANESE_FONT) then return false end
     local ok, usable = pcall(function()
@@ -62,7 +62,7 @@ function Gfx.loadJapaneseFont()
 end
 
 ----------------------------------------------------------------------------
--- Texte
+-- Text
 ----------------------------------------------------------------------------
 
 function Gfx.setScale(s)
@@ -73,7 +73,7 @@ function Gfx.font(size)
     local px = math.max(6, math.floor(size * Gfx.scale + 0.5))
     local f = fonts[px]
     if not f then
-        -- Le cache est vidé de temps en temps (redimensionnement continu de la fenêtre).
+        -- The cache is flushed now and then (continuous window resizing).
         if fontCount >= 48 then fonts, fontCount = {}, 0 end
         f = love.graphics.newFont(px)
         if cjkData then
@@ -90,8 +90,8 @@ function Gfx.color(c, alpha)
     love.graphics.setColor(c[1], c[2], c[3], alpha or 1)
 end
 
--- Écrit un texte en coordonnées logiques. Avec « align » et « width », le texte
--- est aligné (et replié) dans la largeur donnée.
+-- Draws text in logical coordinates. With `align` and `width`, the text is
+-- aligned (and wrapped) within the given width.
 function Gfx.text(str, x, y, size, align, width)
     local s = Gfx.scale
     love.graphics.setFont(Gfx.font(size))
@@ -108,7 +108,7 @@ function Gfx.width(str, size)
     return Gfx.font(size):getWidth(str) / Gfx.scale
 end
 
--- Tronque un texte trop long pour la largeur donnée.
+-- Truncates text that is too long for the given width.
 function Gfx.fit(str, size, maxWidth)
     if Gfx.width(str, size) <= maxWidth then return str end
     local n = utf8.len(str) or #str

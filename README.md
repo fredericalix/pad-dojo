@@ -1,226 +1,234 @@
-# Entraîneur de pad shmup
+# Pad Dojo
 
-Banc d'essai pour manette leverless (tout-boutons) : un shoot'em up vertical
-minimaliste qui sert à essayer plusieurs dispositions de touches, à jouer une
-session courte, puis à comparer les dispositions entre elles.
+Pad Dojo (パッド道場) is a training bench for leverless (all-button) controllers:
+a minimal vertical shoot 'em up for trying out several button layouts, playing a
+short timed session, and comparing the layouts with each other.
 
-Écrit pour LÖVE 11.5, en Lua pur, sans image ni son : tout est dessiné avec des
-formes simples. L'interface existe en français, en anglais et en japonais ; le
-seul fichier embarqué est la police japonaise.
+It is written for LÖVE 11.5 in pure Lua, with no images and no sound: everything
+is drawn with simple shapes. The interface is available in English, French and
+Japanese; the only bundled asset is the Japanese font.
 
-## Lancer le programme
+## Running it
 
-Il faut LÖVE 11.5 (<https://love2d.org>). Le programme se lance avec la
-commande `love` suivie du dossier du projet.
+You need LÖVE 11.5 (<https://love2d.org>). Start the program with the `love`
+command followed by the project folder.
 
 ### Windows
 
-1. Installer LÖVE 11.5 avec l'installeur du site.
-2. Dans un terminal :
+1. Install LÖVE 11.5 with the installer from the website.
+2. In a terminal:
 
    ```
-   "C:\Program Files\LOVE\love.exe" C:\chemin\vers\shmup-training
+   "C:\Program Files\LOVE\love.exe" C:\path\to\shmup-training
    ```
 
-   On peut aussi glisser le dossier du projet sur `love.exe`.
+   You can also drag the project folder onto `love.exe`.
 
 ### Ubuntu
 
 ```
 sudo apt install love
-love /chemin/vers/shmup-training
+love /path/to/shmup-training
 ```
 
-Vérifier la version avec `love --version`. Si le paquet de la distribution est
-plus ancien que 11.5, utiliser l'AppImage du site :
+Check the version with `love --version`. If the distribution package is older
+than 11.5, use the AppImage from the website:
 
 ```
 chmod +x love-11.5-x86_64.AppImage
-./love-11.5-x86_64.AppImage /chemin/vers/shmup-training
+./love-11.5-x86_64.AppImage /path/to/shmup-training
 ```
 
 ### macOS
 
-Copier `love.app` dans `/Applications`, puis :
+Copy `love.app` to `/Applications`, then:
 
 ```
-/Applications/love.app/Contents/MacOS/love /chemin/vers/shmup-training
+/Applications/love.app/Contents/MacOS/love /path/to/shmup-training
 ```
 
-## Manette
+## Quick start
 
-Toute manette vue par le système fonctionne. Une manette XInput (par exemple
-une Haute42 sous GP2040-CE) est reconnue comme gamepad ; sinon le programme
-lit directement les boutons, le hat et les axes. Le branchement et le
-débranchement à chaud sont gérés.
+1. The program starts in free practice: no enemies, no timer. Move around and
+   check that every button lights up its action in the panel.
+2. Press **F5** to bind the buttons of the active profile, **F1** to **F4** to
+   switch profile.
+3. Press **Enter** (or the Restart action) to start a timed session. Enemies
+   only appear during a session.
+4. Press **Tab** to compare the best results of the four profiles.
 
-Le panneau affiche en permanence l'identifiant de la dernière entrée reçue :
+## Controller
 
-| Identifiant | Signification |
+Any controller seen by the system works. An XInput controller (for example a
+Haute42 running GP2040-CE) is recognised as a gamepad; otherwise the program
+reads buttons, hat and axes directly. Hot-plugging is supported.
+
+The panel always shows the identifier of the last input received:
+
+| Identifier | Meaning |
 |---|---|
-| `pad:a`, `pad:dpup`, `pad:leftshoulder` | bouton d'un gamepad reconnu |
-| `pad:leftx+`, `pad:triggerleft+` | axe ou gâchette d'un gamepad reconnu |
-| `joy:b3` | bouton 3 d'un joystick brut |
-| `joy:h1u` | hat 1 vers le haut (`u`, `d`, `l`, `r`) |
-| `joy:a2-` | axe 2 poussé dans le sens négatif |
-| `key:space` | touche du clavier |
+| `pad:a`, `pad:dpup`, `pad:leftshoulder` | button of a recognised gamepad |
+| `pad:leftx+`, `pad:triggerleft+` | axis or trigger of a recognised gamepad |
+| `joy:b3` | button 3 of a raw joystick |
+| `joy:h1u` | hat 1 pushed up (`u`, `d`, `l`, `r`) |
+| `joy:a2-` | axis 2 pushed in the negative direction |
+| `key:space` | keyboard key |
 
-Les dix actions sont réattribuables, directions comprises : une direction peut
-être placée sur n'importe quel bouton. Si deux directions opposées sont tenues
-en même temps, la dernière entrée l'emporte.
+All ten actions can be rebound, directions included: a direction can be placed
+on any button. If two opposite directions are held at the same time, the last
+input wins.
 
-Tant que les directions restent sur la croix, le firmware de la manette nettoie
-lui-même les directions opposées (réglage SOCD) avant que le programme ne les
-voie. Placées sur d'autres boutons, c'est la règle ci-dessus qui s'applique.
+As long as the directions stay on the D-pad, the controller firmware cleans up
+opposite directions itself (SOCD setting) before the program sees them. Once
+they are placed on other buttons, the rule above applies.
 
-## Touches du clavier
+## Keyboard
 
-### Touches fixes
+### Fixed keys
 
-| Touche | Effet |
+| Key | Effect |
 |---|---|
-| F1 à F4 | choisir le profil de disposition |
-| F5 | attribuer les touches du profil actif |
-| F6 | renommer le profil actif |
-| F7 | changer de difficulté (Facile, Normal, Difficile) |
-| F8 | durée de session : 60 ou 120 secondes |
-| F9 | nouvelle graine aléatoire |
-| F10 | rotation de l'écran (TATE) : aucune, 90° horaire, 90° antihoraire |
-| F11 | plein écran |
-| F12 | langue : anglais, français, japonais |
-| Retour arrière | mode d'entraînement : motifs de projectiles ou vagues d'ennemis |
-| Tab | tableau comparatif des quatre profils |
-| Entrée | lancer ou relancer la session, valider dans les menus |
-| Échap | menu de pause, ou fermer l'écran en cours |
+| F1 to F4 | select the layout profile |
+| F5 | bind the buttons of the active profile |
+| F6 | rename the active profile |
+| F7 | change difficulty (Easy, Normal, Hard) |
+| F8 | session duration: 60 or 120 seconds |
+| F9 | new random seed |
+| F10 | screen rotation (TATE): none, 90° clockwise, 90° counter-clockwise |
+| F11 | fullscreen |
+| F12 | language: English, French, Japanese |
+| Backspace | training mode: bullet patterns or enemy waves |
+| Tab | comparison table of the four profiles |
+| Enter | start or restart the session, confirm in menus |
+| Esc | pause menu, or close the current screen |
 
-Tous ces réglages sont aussi dans le menu de pause, utilisable à la manette
-(pratique sur un portable où les touches F demandent la touche Fn).
+All these settings are also in the pause menu, which can be driven from the
+controller (handy on a laptop where the F keys need the Fn key).
 
-### Repli clavier (jouer sans manette)
+### Keyboard fallback (playing without a controller)
 
-Ces touches sont repérées par leur position physique. La colonne AZERTY indique
-la touche correspondante sur un clavier français.
+These keys are identified by their physical position. The AZERTY column gives
+the matching key on a French keyboard.
 
 | Action | QWERTY | AZERTY |
 |---|---|---|
-| Haut, Bas, Gauche, Droite | flèches | flèches |
-| Tir | Z | W |
-| Secondaire (focus) | Maj gauche | Maj gauche |
-| Bombe | X | X |
-| Tir auto | C | C |
+| Up, Down, Left, Right | arrow keys | arrow keys |
+| Fire | Z | W |
+| Focus | Left Shift | Left Shift |
+| Bomb | X | X |
+| Autofire | C | C |
 | Pause | P | P |
-| Redémarrage | R | R |
+| Restart | R | R |
 
-Elles sont réattribuables comme celles de la manette.
+They can be rebound just like the controller inputs.
 
-## Langues (F12)
+## Languages (F12)
 
-Le programme démarre en anglais à la première utilisation. F12, ou la ligne
-« Langue » du menu de pause, fait défiler l'anglais, le français et le
-japonais. Le choix est conservé dans la sauvegarde.
+The program starts in English on first use. F12, or the "Language" row of the
+pause menu, cycles through English, French and Japanese. The choice is kept in
+the save file.
 
-La police par défaut de LÖVE ne contient aucun caractère japonais. Le projet
-embarque donc Noto Sans JP (`assets/fonts/NotoSansJP-Regular.otf`, 4,5 Mo),
-distribuée sous licence SIL Open Font License 1.1 : le texte de la licence est
-dans `assets/fonts/OFL.txt` et doit accompagner la police si le projet est
-redistribué. Le rendu est ainsi le même sur Windows, Ubuntu et macOS.
+LÖVE's default font has no Japanese glyphs, so the project bundles Noto Sans JP
+(`assets/fonts/NotoSansJP-Regular.otf`, 4.5 MB), distributed under the SIL Open
+Font License 1.1: the licence text is in `assets/fonts/OFL.txt` and must stay
+with the font if the project is redistributed. Rendering is therefore the same
+on Windows, Ubuntu and macOS.
 
-Le texte latin garde la police par défaut de LÖVE ; Noto Sans JP ne sert que
-pour les caractères japonais. Les noms de profil peuvent aussi être saisis en
-japonais, quelle que soit la langue de l'interface.
+Latin text keeps LÖVE's default font; Noto Sans JP is only used for Japanese
+characters. Profile names can also be typed in Japanese, whatever the interface
+language.
 
-Si le fichier de police est supprimé, le programme fonctionne toujours : le
-japonais n'est simplement plus proposé.
+If the font file is removed, the program still works: Japanese is simply no
+longer offered.
 
-## Mode attribution (F5)
+## Remap mode (F5)
 
-Le programme demande les dix actions l'une après l'autre et capture la
-prochaine entrée, quelle qu'elle soit : bouton, direction de hat, axe ou touche
-du clavier. Une entrée de manette remplace l'attribution manette de l'action,
-une touche du clavier remplace son attribution clavier.
+The program asks for the ten actions one after the other and captures the next
+input, whatever it is: button, hat direction, axis or keyboard key. A controller
+input replaces the action's controller binding, a keyboard key replaces its
+keyboard binding.
 
-- **Tab** : passer l'action et garder son attribution actuelle.
-- **Échap** : annuler sans rien modifier.
-- À la fin, un récapitulatif signale les conflits (une même entrée pour deux
-  actions). **Retour arrière** recommence, **Entrée** enregistre.
+- **Tab**: skip the action and keep its current binding.
+- **Esc**: cancel without changing anything.
+- At the end, a summary reports conflicts (the same input for two actions).
+  **Backspace** starts over, **Enter** saves.
 
-## Sessions et mesures
+## Sessions and measures
 
-Au lancement, le programme est en entraînement libre : pas d'ennemis, pas de
-chronomètre. **Redémarrage** ou **Entrée** lance une session chronométrée ;
-**Redémarrage** la relance à tout moment.
+On launch, the program is in free practice: no enemies, no timer. **Restart**
+or **Enter** starts a timed session; **Restart** starts it again at any time.
 
-- Il n'y a ni mort ni game over : un impact incrémente un compteur et donne une
-  courte invulnérabilité.
-- Trois bombes par session, avec un délai de recharge de 1,5 s.
-- En fin de session : impacts reçus, bombes utilisées, frôlements et ennemis
-  détruits.
-- La graine fixe la séquence des vagues : même graine et même difficulté
-  donnent exactement la même séquence, pour comparer deux dispositions à
-  armes égales.
-- Le meilleur résultat de chaque profil est conservé par mode, par difficulté
-  et par durée. Classement : moins d'impacts, puis moins de bombes, puis plus
-  d'ennemis détruits, puis plus de frôlements.
+- There is no death and no game over: a hit increments a counter and gives a
+  short invulnerability.
+- Three bombs per session, with a 1.5 s cooldown.
+- At the end of a session: hits taken, bombs used, grazes and enemies
+  destroyed.
+- The seed fixes the sequence of waves: the same seed and the same difficulty
+  give exactly the same sequence, so two layouts are compared on equal terms.
+- The best result of each profile is kept per mode, per difficulty and per
+  duration. Ranking: fewer hits, then fewer bombs, then more enemies destroyed,
+  then more grazes.
 
-## Mode « Vagues d'ennemis »
+## Enemy waves mode
 
-**Retour arrière** (hors session) ou la ligne « Mode » du menu de pause bascule
-entre deux entraînements :
+**Backspace** (outside a session) or the "Mode" row of the pause menu switches
+between two kinds of training:
 
-- **Motifs de projectiles** : le mode d'origine, où il faut surtout esquiver.
-- **Vagues d'ennemis** : des formations de vaisseaux se succèdent, et la vague
-  suivante part dès que la précédente est détruite ou sortie de l'écran. Plus
-  on réagit vite, plus on affronte de vagues dans le temps imparti.
+- **Bullet patterns**: the original mode, mostly about dodging.
+- **Enemy waves**: ship formations follow one another, and the next wave starts
+  as soon as the previous one is destroyed or has left the screen. The faster
+  you react, the more waves you face in the allotted time.
 
-Chaque formation fait travailler un geste :
+Each formation trains one move:
 
-| Formation | Ce qu'elle exerce |
+| Formation | What it trains |
 |---|---|
-| Colonne | s'aligner vite sous une file de vaisseaux |
-| Rangée | balayer toute la largeur en tirant |
-| V | viser la pointe puis les ailes |
-| Traversée | intercepter des vaisseaux qui filent d'un bord à l'autre |
-| Piqué | esquiver : les losanges clignotent puis foncent sur le joueur |
-| Pince | nettoyer un bord, puis traverser l'écran vers l'autre |
-| Blindé | tenir le tir resserré (focus) sur un gros vaisseau avant qu'il reparte |
+| Column | lining up quickly under a file of ships |
+| Row | sweeping the full width while firing |
+| V | aiming at the tip, then the wings |
+| Crossing | intercepting ships that rush from one edge to the other |
+| Dive | dodging: the diamonds blink, then charge at the player |
+| Pincer | clearing one edge, then crossing the screen to the other |
+| Armoured | holding the narrow shot (focus) on a big ship before it leaves |
 
-Les sept premières vagues passent en revue les sept formations ; la suite est
-tirée de la graine, donc identique d'une disposition à l'autre. La vitesse
-augmente de 2 % par vague. En Facile, seuls les blindés tirent ; en Normal et
-en Difficile, certains vaisseaux lâchent un ou deux tirs visés.
+The first seven waves go through the seven formations; what follows is drawn
+from the seed, so it is identical from one layout to the next. Speed goes up by
+2% per wave. In Easy, only armoured ships fire; in Normal and Hard, some ships
+release one or two aimed shots.
 
-En fin de session : vagues nettoyées (aucun vaisseau échappé), temps moyen par
-vague nettoyée, ennemis échappés, impacts. Les records de ce mode sont séparés
-de ceux des motifs ; le tableau comparatif affiche ceux du mode en cours.
-Classement : plus de vagues nettoyées, puis moins d'impacts, puis moins
-d'ennemis échappés.
+At the end of a session: waves cleared (no ship escaped), average time per
+cleared wave, enemies escaped, hits. The records of this mode are separate from
+those of the bullet patterns; the comparison table shows those of the current
+mode. Ranking: more waves cleared, then fewer hits, then fewer enemies escaped.
 
-## Sauvegarde
+## Save file
 
-Profils, réglages et records sont enregistrés automatiquement dans
-`sauvegarde.lua`, dans le dossier de sauvegarde de LÖVE :
+Profiles, settings and records are saved automatically to `save.lua`, in LÖVE's
+save directory:
 
-- Windows : `%APPDATA%\LOVE\shmup-training`
-- Ubuntu : `~/.local/share/love/shmup-training`
-- macOS : `~/Library/Application Support/LOVE/shmup-training`
+- Windows: `%APPDATA%\LOVE\shmup-training`
+- Ubuntu: `~/.local/share/love/shmup-training`
+- macOS: `~/Library/Application Support/LOVE/shmup-training`
 
-Supprimer ce fichier remet tout à zéro.
+Deleting this file resets everything. A `sauvegarde.lua` file written by an
+earlier version is still read when `save.lua` does not exist yet; delete both
+to reset.
 
-## Structure du projet
+## Project structure
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `conf.lua` | fenêtre, vsync, dossier de sauvegarde |
-| `main.lua` | callbacks LÖVE, boucle à pas fixe de 60 Hz, machine d'états |
-| `src/input.lua` | entrées brutes, attributions, état des actions |
-| `src/remap.lua` | mode attribution |
-| `src/profiles.lua` | profils, réglages, records, sauvegarde |
-| `src/game.lua` | logique de jeu et mesures |
-| `src/patterns.lua` | motifs de projectiles et calendrier du mode motifs |
-| `src/waves.lua` | formations du mode « Vagues d'ennemis » |
-| `src/menu.lua` | menu de pause |
-| `src/render.lua` | mise à l'échelle, rotation, aire de jeu, écrans superposés |
-| `src/panel.lua` | panneau d'informations |
-| `src/gfx.lua` | palette, polices et texte |
-| `src/i18n.lua` | textes de l'interface dans les trois langues |
-| `assets/fonts/` | police japonaise Noto Sans JP et sa licence |
+| `conf.lua` | window, vsync, save directory |
+| `main.lua` | LÖVE callbacks, 60 Hz fixed-step loop, state machine |
+| `src/input.lua` | raw inputs, bindings, action state |
+| `src/remap.lua` | remap mode |
+| `src/profiles.lua` | profiles, settings, records, save file |
+| `src/game.lua` | game logic and measures |
+| `src/patterns.lua` | bullet patterns and schedule of the patterns mode |
+| `src/waves.lua` | formations of the enemy waves mode |
+| `src/menu.lua` | pause menu |
+| `src/render.lua` | scaling, rotation, playfield, overlays |
+| `src/panel.lua` | information panel |
+| `src/gfx.lua` | palette, fonts and text |
+| `src/i18n.lua` | interface strings in the three languages |
+| `assets/fonts/` | Noto Sans JP Japanese font and its licence |

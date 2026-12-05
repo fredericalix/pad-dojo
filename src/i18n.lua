@@ -1,25 +1,25 @@
--- Textes de l'interface en français, en anglais et en japonais.
--- I18n.t(clé, ...) renvoie le texte dans la langue active ; les arguments
--- remplissent les %s et %d du texte.
+-- Interface strings in French, English and Japanese.
+-- I18n.t(key, ...) returns the string in the active language; the arguments
+-- fill in its %s and %d placeholders.
 local I18n = {
-    lang = "en",   -- langue à la première utilisation
+    lang = "en",   -- language on first use
     ORDER = { "en", "fr", "ja" },
     NAMES = { fr = "Français", en = "English", ja = "日本語" },
-    -- Le japonais demande la police embarquée (voir gfx.lua) : faux si elle manque.
+    -- Japanese needs the bundled font (see gfx.lua): false if it is missing.
     japaneseAvailable = false,
 }
 
 local STRINGS = {}
 
 STRINGS.fr = {
-    ["title"] = "ENTRAÎNEUR DE PAD SHMUP",
+    ["title"] = "PAD DOJO",
 
     -- Actions
     ["action.up"] = "Haut", ["action.down"] = "Bas", ["action.left"] = "Gauche", ["action.right"] = "Droite",
     ["action.fire"] = "Tir", ["action.focus"] = "Secondaire", ["action.bomb"] = "Bombe",
     ["action.auto"] = "Tir auto", ["action.pause"] = "Pause", ["action.restart"] = "Redémarrage",
 
-    -- Difficultés et rotations
+    -- Difficulties and rotations
     ["diff.1"] = "Facile", ["diff.2"] = "Normal", ["diff.3"] = "Difficile",
     ["rot.0"] = "aucune", ["rot.1"] = "90° horaire", ["rot.3"] = "90° antihoraire",
 
@@ -28,7 +28,7 @@ STRINGS.fr = {
     ["dir.-1,0"] = "gauche", ["dir.0,0"] = "neutre", ["dir.1,0"] = "droite",
     ["dir.-1,1"] = "bas-gauche", ["dir.0,1"] = "bas", ["dir.1,1"] = "bas-droite",
 
-    -- Panneau
+    -- Panel
     ["panel.profile"] = "PROFIL ACTIF",
     ["panel.settings"] = "%s - %d s - graine %d",
     ["panel.settings_short"] = "%s - %d s - #%d",
@@ -49,13 +49,13 @@ STRINGS.fr = {
     ["panel.help1"] = "F5 attribuer   Tab tableau",
     ["panel.help2"] = "Échap menu   F12 langue",
 
-    -- Entraînement libre
+    -- Free practice
     ["ready.title"] = "ENTRAÎNEMENT LIBRE",
     ["ready.hint"] = "Déplace-toi et tire pour essayer la disposition.",
     ["ready.start"] = "Redémarrage (%s) ou Entrée : lancer la session de %d s",
     ["ready.keys"] = "F5 : attribuer les touches     Échap : menu",
 
-    -- Résultats
+    -- Results
     ["results.title"] = "SESSION TERMINÉE",
     ["results.hits"] = "Impacts reçus", ["results.bombs"] = "Bombes utilisées",
     ["results.graze"] = "Frôlements", ["results.kills"] = "Ennemis détruits",
@@ -64,7 +64,7 @@ STRINGS.fr = {
     ["results.again"] = "Redémarrage ou Entrée : rejouer",
     ["results.keys"] = "Tab : tableau comparatif     Échap : menu",
 
-    -- Menu de pause
+    -- Pause menu
     ["pause.title"] = "PAUSE",
     ["pause.help1"] = "Haut / Bas : choisir     Gauche / Droite : modifier",
     ["pause.help2"] = "Tir ou Entrée : valider     Secondaire, Pause ou Échap : reprendre",
@@ -84,7 +84,7 @@ STRINGS.fr = {
     ["menu.confirm"] = "confirmer ?",
     ["menu.quit"] = "Quitter",
 
-    -- Attribution
+    -- Remap
     ["remap.title"] = "ATTRIBUTION DES TOUCHES",
     ["remap.conflicts"] = "Conflits détectés",
     ["remap.complete"] = "Attribution terminée",
@@ -104,11 +104,11 @@ STRINGS.fr = {
     ["remap.skip"] = "Tab : passer (garder l'attribution actuelle)",
     ["remap.reserved"] = "Touche réservée, non attribuable : %s",
 
-    -- Renommage
+    -- Rename
     ["rename.title"] = "NOM DU PROFIL F%d",
     ["rename.keys"] = "Entrée : valider     Échap : annuler",
 
-    -- Tableau comparatif
+    -- Comparison table
     ["table.title"] = "TABLEAU COMPARATIF",
     ["table.subtitle"] = "Meilleurs résultats - sessions de %d s",
     ["table.hits"] = "Impacts", ["table.bombs"] = "Bombes", ["table.graze"] = "Frôl.", ["table.kills"] = "Détruits",
@@ -117,7 +117,7 @@ STRINGS.fr = {
     ["table.note"] = "Comparer des dispositions n'a de sens qu'avec la même graine.",
     ["table.close"] = "Tab, Entrée ou Échap : fermer",
 
-    -- Messages brefs
+    -- Short notices
     ["notice.profile"] = "Profil F%d : %s",
     ["notice.difficulty"] = "Difficulté : %s",
     ["notice.duration"] = "Durée de session : %d s",
@@ -131,7 +131,7 @@ STRINGS.fr = {
     ["notice.language"] = "Langue : %s",
     ["notice.no_japanese"] = "Japonais indisponible : police introuvable dans assets/fonts",
 
-    -- Mode vagues d'ennemis
+    -- Enemy waves mode
     ["mode.session"] = "Motifs de projectiles", ["mode.waves"] = "Vagues d'ennemis",
     ["ready.mode"] = "Mode : %s     Retour arrière : changer",
     ["menu.mode"] = "Mode", ["key.backspace"] = "Retour arrière",
@@ -148,7 +148,7 @@ STRINGS.fr = {
 }
 
 STRINGS.en = {
-    ["title"] = "SHMUP PAD TRAINER",
+    ["title"] = "PAD DOJO",
 
     ["action.up"] = "Up", ["action.down"] = "Down", ["action.left"] = "Left", ["action.right"] = "Right",
     ["action.fire"] = "Fire", ["action.focus"] = "Focus", ["action.bomb"] = "Bomb",
@@ -272,7 +272,7 @@ STRINGS.en = {
 }
 
 STRINGS.ja = {
-    ["title"] = "STGパッドトレーナー",
+    ["title"] = "パッド道場",
 
     ["action.up"] = "上", ["action.down"] = "下", ["action.left"] = "左", ["action.right"] = "右",
     ["action.fire"] = "ショット", ["action.focus"] = "低速", ["action.bomb"] = "ボム",
@@ -407,14 +407,14 @@ function I18n.available(lang)
     return STRINGS[lang] ~= nil and (lang ~= "ja" or I18n.japaneseAvailable)
 end
 
--- Change de langue ; renvoie faux si elle n'est pas disponible.
+-- Switches language; returns false if it is not available.
 function I18n.set(lang)
     if not I18n.available(lang) then return false end
     I18n.lang = lang
     return true
 end
 
--- Langue suivante ou précédente parmi celles qui sont disponibles.
+-- Next or previous language among the available ones.
 function I18n.cycle(d)
     local at = 1
     for i, lang in ipairs(I18n.ORDER) do

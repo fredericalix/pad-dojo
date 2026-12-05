@@ -1,28 +1,28 @@
--- Profils de disposition, réglages et meilleurs résultats.
--- Tout est enregistré dans le dossier de sauvegarde de LÖVE sous forme de
--- table Lua sérialisée.
+-- Layout profiles, settings and best results.
+-- Everything is stored in LÖVE's save directory as a serialised Lua table.
 local Input = require("src.input")
 local utf8 = require("utf8")
 
 local Profiles = {
     COUNT = 4,
     data = nil,
-    error = nil,   -- message si la dernière écriture a échoué
+    error = nil,   -- message if the last write failed
 }
 
-local FILE = "sauvegarde.lua"
+local FILE = "save.lua"
+local LEGACY_FILE = "sauvegarde.lua"   -- name used by earlier versions, still read
 
--- Mesures conservées dans un record (les quatre dernières : mode vagues).
+-- Measures kept in a record (the last four are for wave mode).
 local RECORD_FIELDS = { "hits", "bombs", "graze", "kills", "cleared", "waves", "escaped", "avg" }
 
--- Profil par défaut : directions sur la croix, actions sur A, B, X, Y.
+-- Default profile: directions on the D-pad, actions on A, B, X, Y.
 local DEFAULT_PAD = {
     up = "pad:dpup", down = "pad:dpdown", left = "pad:dpleft", right = "pad:dpright",
     fire = "pad:a", focus = "pad:b", bomb = "pad:x", auto = "pad:y",
     pause = "pad:start", restart = "pad:back",
 }
 
--- Repli clavier (positions physiques, donc indépendantes de la disposition).
+-- Keyboard fallback (physical positions, so independent of the layout).
 local DEFAULT_KEY = {
     up = "key:up", down = "key:down", left = "key:left", right = "key:right",
     fire = "key:z", focus = "key:lshift", bomb = "key:x", auto = "key:c",
@@ -54,7 +54,7 @@ local function defaults()
 end
 
 ----------------------------------------------------------------------------
--- Sérialisation
+-- Serialisation
 ----------------------------------------------------------------------------
 
 local function number(v)
@@ -91,7 +91,7 @@ local function serialize(v, indent)
 end
 
 ----------------------------------------------------------------------------
--- Chargement
+-- Loading
 ----------------------------------------------------------------------------
 
 local function int(v, lo, hi, def)
@@ -101,8 +101,8 @@ local function int(v, lo, hi, def)
     return v
 end
 
--- Reconstruit des données valides à partir du fichier lu : tout champ absent
--- ou incohérent reprend sa valeur par défaut.
+-- Rebuilds valid data from the file that was read: any missing or
+-- inconsistent field falls back to its default value.
 local function sanitize(raw)
     local d = defaults()
     if type(raw) ~= "table" then return d end
@@ -144,10 +144,12 @@ end
 
 function Profiles.load()
     local raw
-    if love.filesystem.getInfo(FILE) then
-        local ok, chunk = pcall(love.filesystem.load, FILE)
+    local name = love.filesystem.getInfo(FILE) and FILE
+        or (love.filesystem.getInfo(LEGACY_FILE) and LEGACY_FILE)
+    if name then
+        local ok, chunk = pcall(love.filesystem.load, name)
         if ok and type(chunk) == "function" then
-            -- Le fichier ne contient que des données : on l'exécute sans environnement.
+            -- The file only holds data: run it with an empty environment.
             if setfenv then setfenv(chunk, {}) end
             local ran, result = pcall(chunk)
             if ran then raw = result end
@@ -157,14 +159,14 @@ function Profiles.load()
 end
 
 function Profiles.save()
-    local text = "-- Sauvegarde de l'entraîneur de pad shmup (générée automatiquement)\nreturn "
+    local text = "-- Pad Dojo save file (generated automatically)\nreturn "
         .. serialize(Profiles.data, "") .. "\n"
     local ok, err = love.filesystem.write(FILE, text)
     Profiles.error = (not ok) and tostring(err) or nil
 end
 
 ----------------------------------------------------------------------------
--- Accès
+-- Access
 ----------------------------------------------------------------------------
 
 function Profiles.active()
@@ -179,14 +181,14 @@ function Profiles.randomSeed()
     return (os.time() * 7919 + math.floor(love.timer.getTime() * 1000)) % 99999 + 1
 end
 
--- Un record par mode, par difficulté et par durée.
+-- One record per mode, per difficulty and per duration.
 local function recordKey(mode, level, duration)
     return ((mode == "waves") and "w" or "d") .. level .. "_" .. duration
 end
 
--- Classement. Motifs : moins d'impacts, puis moins de bombes, puis plus
--- d'ennemis détruits, puis plus de frôlements. Vagues : plus de vagues
--- nettoyées, puis moins d'impacts, puis moins d'ennemis échappés.
+-- Ranking. Patterns: fewer hits, then fewer bombs, then more enemies
+-- destroyed, then more grazes. Waves: more waves cleared, then fewer hits,
+-- then fewer enemies escaped.
 function Profiles.better(a, b, mode)
     if mode == "waves" then
         if a.cleared ~= b.cleared then return a.cleared > b.cleared end
@@ -203,8 +205,8 @@ function Profiles.best(index, mode, level, duration)
     return Profiles.data.profiles[index].best[recordKey(mode, level, duration)]
 end
 
--- Enregistre le résultat d'une session terminée pour le profil actif.
--- Renvoie vrai si c'est son meilleur résultat, et l'ancien record éventuel.
+-- Stores the result of a finished session for the active profile.
+-- Returns true if it is its best result, and the previous record if any.
 function Profiles.submit(result)
     local p = Profiles.active()
     local key = recordKey(result.mode, result.level, result.duration)

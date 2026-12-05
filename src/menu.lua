@@ -1,4 +1,4 @@
--- Menu de pause : donne accès à tous les réglages, au clavier comme à la manette.
+-- Pause menu: gives access to every setting, from the keyboard or the gamepad.
 local Profiles = require("src.profiles")
 local I18n = require("src.i18n")
 
@@ -7,11 +7,11 @@ local T = I18n.t
 local Menu = {
     items = {},
     index = 1,
-    armed = false,   -- confirmation en attente pour l'effacement des records
+    armed = false,   -- pending confirmation before clearing the records
 }
 
--- « app » fournit les fonctions de l'application (voir main.lua).
--- Chaque ligne porte la clé de son libellé (« id »), traduit à l'affichage.
+-- `app` provides the application functions (see main.lua).
+-- Each row carries the key of its label (`id`), translated when drawn.
 function Menu.build(app)
     local function settings() return Profiles.data.settings end
     Menu.items = {
@@ -83,7 +83,7 @@ function Menu.open()
     Menu.armed = false
 end
 
--- Commandes : "up", "down", "left", "right", "confirm", "back".
+-- Commands: "up", "down", "left", "right", "confirm", "back".
 function Menu.nav(cmd, app)
     local item = Menu.items[Menu.index]
     if cmd == "up" or cmd == "down" then
@@ -94,7 +94,7 @@ function Menu.nav(cmd, app)
         Menu.armed = false
         app.resume()
     else
-        -- Sur une ligne à valeur, valider équivaut à « suivant ».
+        -- On a row with a value, confirming means "next".
         local fn = item[cmd] or (cmd == "confirm" and item.right)
         if not item.keepArmed then Menu.armed = false end
         if fn then fn() end

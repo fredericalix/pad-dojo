@@ -1,5 +1,5 @@
--- Entraîneur de pad shmup : callbacks LÖVE, boucle à pas fixe de 60 Hz et
--- machine d'états (jeu, pause, attribution, renommage, tableau comparatif).
+-- Pad Dojo: LÖVE callbacks, 60 Hz fixed-step loop and state machine
+-- (game, pause, remap, rename, comparison table).
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Game = require("src.game")
@@ -16,14 +16,14 @@ local STEP = 1 / 60
 local NAME_MAX = 16
 
 local app = {
-    state = "game",    -- "game", "pause", "remap", "rename" ou "table"
-    back = "game",     -- état à retrouver en quittant un écran superposé
+    state = "game",    -- "game", "pause", "remap", "rename" or "table"
+    back = "game",     -- state to return to when leaving an overlay
     game = nil,
-    tick = 0,          -- compteur d'images logiques (animations)
-    acc = 0,           -- accumulateur de la boucle à pas fixe
+    tick = 0,          -- logical frame counter (animations)
+    acc = 0,           -- accumulator of the fixed-step loop
     notice = nil, noticeT = 0,
     renameText = "",
-    lastResult = nil,  -- résultat de la dernière session terminée
+    lastResult = nil,  -- result of the last finished session
 }
 
 local stepInput = { dx = 0, dy = 0, fire = false, focus = false }
@@ -37,14 +37,14 @@ local function applyProfile()
     Input.setBindings(p.pad, p.key)
 end
 
--- Remet la session en attente avec les réglages courants.
+-- Puts the session back to standby with the current settings.
 local function resetSession()
     local s = Profiles.data.settings
     app.game:configure(s.difficulty, s.duration, s.seed, s.mode)
     app.lastResult = nil
 end
 
--- Un écran superposé met la session en pause si elle est en cours.
+-- An overlay pauses the session if one is running.
 local function openOverlay(state)
     if app.state ~= "game" and app.state ~= "pause" then return false end
     if app.state == "game" and app.game.phase == "run" then
@@ -58,7 +58,7 @@ local function openOverlay(state)
 end
 
 ----------------------------------------------------------------------------
--- Commandes de l'application (clavier, menu de pause)
+-- Application commands (keyboard, pause menu)
 ----------------------------------------------------------------------------
 
 function app.openPause()
@@ -103,7 +103,7 @@ function app.cycleDifficulty(d)
     settingChanged(T("notice.difficulty", T("diff." .. s.difficulty)))
 end
 
--- Bascule entre les motifs de projectiles et les vagues d'ennemis.
+-- Toggles between bullet patterns and enemy waves.
 function app.toggleMode()
     local s = Profiles.data.settings
     s.mode = (s.mode == "waves") and "session" or "waves"
@@ -145,7 +145,7 @@ function app.clearBest()
     notify(T("notice.cleared"))
 end
 
--- Langue suivante ; le japonais est sauté si sa police est introuvable.
+-- Next language; Japanese is skipped when its font is missing.
 function app.cycleLanguage(d)
     I18n.cycle(d or 1)
     Profiles.data.settings.lang = I18n.lang
@@ -208,7 +208,7 @@ local function closeTable()
 end
 
 ----------------------------------------------------------------------------
--- Appuis : chaque entrée brute arrive ici avec les actions qu'elle active
+-- Presses: every raw input arrives here with the actions it activates
 ----------------------------------------------------------------------------
 
 local KEY_NAV = { ["key:up"] = "up", ["key:down"] = "down", ["key:left"] = "left", ["key:right"] = "right" }
@@ -241,7 +241,7 @@ local function onPress(id, actions)
         elseif has.fire then cmd = "confirm"
         elseif has.focus or has.pause then cmd = "back"
         elseif has.restart then app.restart() return
-        else cmd = KEY_NAV[id] end   -- flèches : toujours utilisables dans le menu
+        else cmd = KEY_NAV[id] end   -- arrow keys always work in the menu
         if cmd then Menu.nav(cmd, app) end
     elseif app.state == "table" then
         if has.fire or has.focus or has.pause then closeTable() end
@@ -249,7 +249,7 @@ local function onPress(id, actions)
 end
 
 ----------------------------------------------------------------------------
--- Boucle à pas fixe
+-- Fixed-step loop
 ----------------------------------------------------------------------------
 
 local function step()
@@ -264,7 +264,7 @@ local function step()
     stepInput.focus = Input.isDown("focus")
     g:step(stepInput)
 
-    -- Fin de session : le résultat est comparé au record du profil actif.
+    -- End of session: the result is compared with the active profile's record.
     if was == "run" and g.phase == "done" then
         local best, previous = Profiles.submit(g.result)
         app.lastResult = { result = g.result, best = best, previous = previous }
@@ -278,7 +278,7 @@ function love.load()
     love.keyboard.setKeyRepeat(false)
 
     Profiles.load()
-    -- Police japonaise embarquée : si le fichier manque, le japonais n'est pas proposé.
+    -- Bundled Japanese font: if the file is missing, Japanese is not offered.
     I18n.japaneseAvailable = Gfx.loadJapaneseFont()
     if not I18n.set(Profiles.data.settings.lang) then
         Profiles.data.settings.lang = I18n.lang
@@ -296,7 +296,7 @@ function love.load()
 end
 
 function love.update(dt)
-    -- Avec le vsync à 60 Hz, une image = un pas : on absorbe la gigue du chronomètre.
+    -- With vsync at 60 Hz, one frame = one step: absorb the timer jitter.
     if math.abs(dt - STEP) < 0.002 then dt = STEP end
     app.acc = app.acc + math.min(dt, 0.1)
     local steps = 0
@@ -313,7 +313,7 @@ function love.draw()
 end
 
 ----------------------------------------------------------------------------
--- Clavier
+-- Keyboard
 ----------------------------------------------------------------------------
 
 local function renameKey(key)
@@ -354,7 +354,7 @@ function love.keypressed(key, scancode, isrepeat)
         return
     end
 
-    -- Touches fixes, jamais attribuables.
+    -- Fixed keys, never bindable.
     if key == "escape" then
         if app.state == "game" then app.openPause()
         elseif app.state == "pause" then app.resume()
@@ -374,7 +374,7 @@ function love.keypressed(key, scancode, isrepeat)
     elseif key == "f12" then
         if app.state ~= "table" then app.cycleLanguage(1) end
     elseif key == "backspace" then
-        -- Change de mode, sauf en pleine session (un appui accidentel l'annulerait).
+        -- Switches mode, except mid-session (an accidental press would cancel it).
         local busy = (app.state == "game" and app.game.phase == "run") or app.state == "table"
         if not busy then app.toggleMode() end
     elseif key:match("^f%d+$") then
@@ -407,7 +407,7 @@ function love.textinput(text)
 end
 
 ----------------------------------------------------------------------------
--- Manettes (branchement à chaud compris) et fenêtre
+-- Gamepads (hot-plugging included) and window
 ----------------------------------------------------------------------------
 
 function love.joystickadded(j)

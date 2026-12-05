@@ -1,21 +1,21 @@
--- Motifs de projectiles et calendrier des vagues.
--- Trois familles : tirs visés, anneaux radiaux, flux continus en éventail.
--- Tout l'aléatoire est tiré une fois, au début de la session, à partir de la
--- graine : le calendrier ne dépend jamais de ce que fait le joueur.
+-- Bullet patterns and wave schedule.
+-- Three families: aimed shots, radial rings, continuous fan streams.
+-- All randomness is drawn once, at the start of the session, from the seed:
+-- the schedule never depends on what the player does.
 local Patterns = {}
 
 local PI = math.pi
 local atan2 = math.atan2 or math.atan
 
--- La difficulté joue sur la vitesse des projectiles, leur densité (tables
--- ci-dessous) et l'intervalle entre deux vagues.
+-- Difficulty affects bullet speed, bullet density (tables below) and the
+-- interval between two waves.
 Patterns.DIFFICULTY = {
-    { speed = 0.75, gap = 3.8 },   -- facile
+    { speed = 0.75, gap = 3.8 },   -- easy
     { speed = 1.00, gap = 3.0 },   -- normal
-    { speed = 1.30, gap = 2.3 },   -- difficile
+    { speed = 1.30, gap = 2.3 },   -- hard
 }
 
--- Durées en ticks (1/60 s), vitesses en unités par seconde, angles en radians.
+-- Durations in ticks (1/60 s), speeds in units per second, angles in radians.
 local AIMED = {
     { interval = 120, burst = 2, gap = 7, ways = 1, spread = 0,   speed = 165 },
     { interval = 90,  burst = 3, gap = 6, ways = 1, spread = 0,   speed = 165 },
@@ -33,11 +33,11 @@ local FAN = {
 }
 
 ----------------------------------------------------------------------------
--- Émetteurs
+-- Emitters
 ----------------------------------------------------------------------------
 
--- Crée l'état d'un émetteur. « phase » décale le premier tir (tirs visés) ou
--- fixe l'angle de départ (anneaux, éventails).
+-- Creates the state of an emitter. `phase` delays the first shot (aimed
+-- shots) or sets the starting angle (rings, fans).
 function Patterns.emitter(kind, level, phase)
     local mult = Patterns.DIFFICULTY[level].speed
     local src = (kind == "aimed" and AIMED or kind == "ring" and RING or FAN)[level]
@@ -54,7 +54,7 @@ function Patterns.emitter(kind, level, phase)
     return em
 end
 
--- Tire « ways » projectiles répartis sur l'arc « arc » autour de « center ».
+-- Fires `ways` bullets spread over the arc `arc` around `center`.
 local function volley(game, x, y, center, ways, arc, speed, kind)
     if ways <= 1 then
         game:spawnBullet(x, y, center, speed, kind)
@@ -65,11 +65,11 @@ local function volley(game, x, y, center, ways, arc, speed, kind)
     end
 end
 
--- Avance l'émetteur d'un tick. Appelé tant que l'ennemi est en position de tir.
+-- Advances the emitter by one tick. Called while the enemy is in firing position.
 function Patterns.update(em, e, game)
     em.t = em.t + 1
     if em.kind == "aimed" then
-        -- Rafale visée : l'angle est verrouillé sur le joueur au début de la rafale.
+        -- Aimed burst: the angle is locked on the player when the burst starts.
         if em.left > 0 then
             em.wait = em.wait - 1
             if em.wait <= 0 then
@@ -83,7 +83,7 @@ function Patterns.update(em, e, game)
             em.left, em.wait = em.burst, 0
         end
     elseif em.kind == "ring" then
-        -- Anneau radial : chaque anneau est décalé d'un demi-pas par rapport au précédent.
+        -- Radial ring: each ring is offset by half a step from the previous one.
         if em.t >= em.interval then
             em.t = 0
             for i = 0, em.count - 1 do
@@ -92,7 +92,7 @@ function Patterns.update(em, e, game)
             em.phase = em.phase + em.twist
         end
     else
-        -- Flux en éventail : tir continu dont l'axe balaie de gauche à droite.
+        -- Fan stream: continuous fire whose axis sweeps from left to right.
         local cycle = em.t % (em.on + em.off)
         if cycle < em.on and em.t % em.rate == 0 then
             local center = PI / 2 + math.sin(em.t * em.freq + em.phase) * em.sweep
@@ -102,12 +102,12 @@ function Patterns.update(em, e, game)
 end
 
 ----------------------------------------------------------------------------
--- Calendrier des vagues
+-- Wave schedule
 ----------------------------------------------------------------------------
 
--- Construit la liste complète des apparitions d'une session. La même graine
--- et la même difficulté donnent toujours la même liste ; une session de 60 s
--- est le début exact de la session de 120 s correspondante.
+-- Builds the full spawn list of a session. The same seed and the same
+-- difficulty always give the same list; a 60 s session is the exact start of
+-- the matching 120 s session.
 function Patterns.schedule(seed, level, duration)
     local rng = love.math.newRandomGenerator(seed)
     local D = Patterns.DIFFICULTY[level]
@@ -124,7 +124,7 @@ function Patterns.schedule(seed, level, duration)
         return { kind = "drift", vy = 70, amp = amp, freq = 0.03, phase = phase }
     end
 
-    -- Les trois premières vagues couvrent les trois familles, dans un ordre tiré au sort.
+    -- The first three waves cover the three families, in a random order.
     local first = { 1, 2, 3 }
     for i = 3, 2, -1 do
         local j = rng:random(1, i)
@@ -136,7 +136,7 @@ function Patterns.schedule(seed, level, duration)
         n = n + 1
         local family = first[n] or rng:random(1, 4)
         if family == 1 then
-            -- Escadrille de carrés : tirs visés.
+            -- Squadron of squares: aimed shots.
             local count = rng:random(3, 5)
             local side = (rng:random(0, 1) == 0) and -1 or 1
             local cx = rng:random(150, 330)
@@ -147,7 +147,7 @@ function Patterns.schedule(seed, level, duration)
                 add(t + (i - 1) * 0.35, "square", x, drift(amp, phase + i * 0.5), "aimed", i * 17)
             end
         elseif family == 2 then
-            -- Un ou deux losanges : anneaux radiaux.
+            -- One or two diamonds: radial rings.
             local count = rng:random(1, 2)
             local y = rng:random(110, 180)
             local phase = rng:random() * 2 * PI
@@ -158,12 +158,12 @@ function Patterns.schedule(seed, level, duration)
                 add(t + 0.5, "diamond", 360 + rng:random(-30, 30), { kind = "park", y = y + 30, hold = 300 }, "ring", phase + 0.4)
             end
         elseif family == 3 then
-            -- Gros carré : flux continu en éventail.
+            -- Big square: continuous fan stream.
             local x = rng:random(130, 350)
             local y = rng:random(90, 130)
             add(t, "big", x, { kind = "park", y = y, hold = 380 }, "fan", rng:random() * 2 * PI)
         else
-            -- Vague mixte : un losange au centre, un carré de chaque côté.
+            -- Mixed wave: a diamond in the centre, a square on each side.
             local phase = rng:random() * 2 * PI
             local x = rng:random(180, 300)
             local y = rng:random(120, 170)

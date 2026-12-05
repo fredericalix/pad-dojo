@@ -1,5 +1,5 @@
--- Affichage : mise à l'échelle et rotation de l'écran, aire de jeu, et écrans
--- superposés (menu de pause, attribution, résultats, tableau comparatif).
+-- Rendering: screen scaling and rotation, playfield, and overlays (pause
+-- menu, remap, results, comparison table).
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -14,15 +14,15 @@ local C = Gfx.C
 local lg = love.graphics
 local T = I18n.t
 
-local FW, FH = Game.W, Game.H       -- aire de jeu logique, ratio 3:4
-local SIDE_W, BOTTOM_H = 300, 250   -- panneau latéral ou panneau bas
+local FW, FH = Game.W, Game.H       -- logical playfield, 3:4 ratio
+local SIDE_W, BOTTOM_H = 300, 250   -- side panel or bottom panel
 
 ----------------------------------------------------------------------------
--- Mise en page
+-- Layout
 ----------------------------------------------------------------------------
 
--- Choisit la disposition (panneau à droite ou en dessous) qui donne la plus
--- grande aire de jeu. Avec une rotation de 90°, largeur et hauteur s'échangent.
+-- Picks the layout (panel on the right or below) that gives the largest
+-- playfield. With a 90° rotation, width and height are swapped.
 local function layout(rotation)
     local sw, sh = lg.getDimensions()
     local vw, vh = sw, sh
@@ -41,11 +41,11 @@ local function layout(rotation)
 end
 
 ----------------------------------------------------------------------------
--- Aire de jeu
+-- Playfield
 ----------------------------------------------------------------------------
 
 local function drawEnemy(e, tick)
-    -- Blanc quand il vient d'être touché, ou clignotant juste avant un piqué.
+    -- White when it has just been hit, or blinking right before a dive.
     local c = (e.flash > 0 or (e.warn and tick % 6 < 3)) and C.text or C[e.shape]
     local h = e.half
     if e.shape == "diamond" then
@@ -67,14 +67,14 @@ end
 
 local function drawPlayer(g, tick)
     local p = g.player
-    -- Clignotement pendant l'invulnérabilité.
+    -- Blinking during invulnerability.
     local alpha = (p.invuln > 0 and tick % 6 < 3) and 0.3 or 1
     Gfx.color(C.player, alpha)
     lg.polygon("fill", p.x, p.y - 15, p.x - 12, p.y + 11, p.x + 12, p.y + 11)
     Gfx.color(C.text, alpha)
     lg.polygon("line", p.x, p.y - 15, p.x - 12, p.y + 11, p.x + 12, p.y + 11)
     if p.focus then
-        -- Zone de collision réelle, visible en mode focus.
+        -- Actual hitbox, visible in focus mode.
         Gfx.color(C.text, 0.25)
         lg.circle("line", p.x, p.y, Game.GRAZE_R)
         Gfx.color(C.text)
@@ -110,7 +110,7 @@ end
 local function drawField(app)
     local g = app.game
 
-    -- Découpe à l'aire de jeu (le rectangle reste droit après une rotation de 90°).
+    -- Clip to the playfield (the rectangle stays axis-aligned after a 90° rotation).
     local x1, y1 = lg.transformPoint(0, 0)
     local x2, y2 = lg.transformPoint(FW, FH)
     lg.setScissor(math.floor(math.min(x1, x2)), math.floor(math.min(y1, y2)),
@@ -118,7 +118,7 @@ local function drawField(app)
 
     Gfx.color(C.field)
     lg.rectangle("fill", 0, 0, FW, FH)
-    -- Grille de fond qui défile.
+    -- Scrolling background grid.
     Gfx.color(C.grid)
     lg.setLineWidth(1)
     local offset = (app.tick * 1.2) % 64
@@ -131,7 +131,7 @@ local function drawField(app)
 
     for _, e in ipairs(g.enemies) do drawEnemy(e, app.tick) end
 
-    -- Tirs du joueur : traits bleus fins, semi-transparents.
+    -- Player shots: thin, semi-transparent blue lines.
     Gfx.color(C.shot, 0.75)
     for _, s in ipairs(g.shots) do
         lg.rectangle("fill", s.x - 1.5, s.y - 8, 3, 16)
@@ -139,7 +139,7 @@ local function drawField(app)
 
     drawPlayer(g, app.tick)
 
-    -- Projectiles ennemis : disques de couleur vive à cœur blanc, au-dessus de tout.
+    -- Enemy bullets: vivid discs with a white core, drawn above everything.
     for _, b in ipairs(g.bullets) do
         Gfx.color(C[b.kind])
         lg.circle("fill", b.x, b.y, b.r)
@@ -149,13 +149,13 @@ local function drawField(app)
 
     drawFx(g)
 
-    -- Flash d'impact.
+    -- Hit flash.
     if g.flash > 0 then
         Gfx.color(C.bad, 0.35 * g.flash / 18)
         lg.rectangle("fill", 0, 0, FW, FH)
     end
 
-    -- Barre de progression de la session.
+    -- Session progress bar.
     if g.phase ~= "ready" then
         Gfx.color(C.line)
         lg.rectangle("fill", 0, 0, FW, 4)
@@ -167,7 +167,7 @@ local function drawField(app)
     Gfx.color(C.line)
     lg.rectangle("line", 0, 0, FW, FH)
 
-    -- Mode vagues : numéro de la vague en cours.
+    -- Wave mode: number of the current wave.
     if g.phase == "run" and g.wave and g.wave.index > 0 then
         Gfx.color(C.dim)
         Gfx.text(T("field.wave", g.wave.index), 10, 12, 12)
@@ -175,7 +175,7 @@ local function drawField(app)
 end
 
 ----------------------------------------------------------------------------
--- Écrans superposés (tous dessinés dans l'aire de jeu)
+-- Overlays (all drawn inside the playfield)
 ----------------------------------------------------------------------------
 
 local function backdrop(alpha)
@@ -342,7 +342,7 @@ local function drawRemap(app)
         end
     end
 
-    -- Détail des conflits : même entrée attribuée à plusieurs actions.
+    -- Conflict details: same input bound to several actions.
     local y = 442
     for i, c in ipairs(conflicts) do
         if i > 3 then
@@ -386,8 +386,8 @@ local function drawRename(app)
     centered(T("rename.keys"), 324, 11, C.dim)
 end
 
--- Tableau comparatif : meilleur résultat de chaque profil, par difficulté,
--- pour la durée de session en cours.
+-- Comparison table: best result of each profile, per difficulty, for the
+-- current session duration.
 local function drawTable(app)
     backdrop(0.92)
     local d = Profiles.data
@@ -396,7 +396,7 @@ local function drawTable(app)
     centered(T("table.title"), 30, 20, C.accent)
     centered(T(waves and "table.subtitle_waves" or "table.subtitle", duration), 58, 12, C.dim)
 
-    local cols = { 190, 240, 290, 345 }   -- bord gauche de colonnes de 60, alignées à droite
+    local cols = { 190, 240, 290, 345 }   -- left edge of 60-wide, right-aligned columns
     local heads
     if waves then
         heads = { T("table.waves"), T("table.hits"), T("table.escaped"), T("table.avg") }
@@ -414,7 +414,7 @@ local function drawTable(app)
         Gfx.text(T("table.seed"), 420, y + 3, 10)
         y = y + 22
 
-        -- Meilleur profil de cette difficulté.
+        -- Best profile for this difficulty.
         local top
         for i = 1, Profiles.COUNT do
             local b = Profiles.best(i, mode, level, duration)
@@ -459,7 +459,7 @@ local function drawTable(app)
 end
 
 ----------------------------------------------------------------------------
--- Image complète
+-- Full frame
 ----------------------------------------------------------------------------
 
 function Render.draw(app)
@@ -468,7 +468,7 @@ function Render.draw(app)
     Gfx.setScale(L.s)
 
     lg.push()
-    -- Rotation TATE : l'image est tournée de 90° pour un écran posé sur le côté.
+    -- TATE rotation: the frame is rotated by 90° for a screen lying on its side.
     if rotation == 1 then
         lg.translate(L.sw, 0)
         lg.rotate(math.pi / 2)
@@ -497,7 +497,7 @@ function Render.draw(app)
         drawTable(app)
     end
 
-    -- Message bref en bas de l'aire de jeu.
+    -- Short notice at the bottom of the playfield.
     if app.noticeT > 0 and app.notice then
         local alpha = math.min(1, app.noticeT / 20)
         local _, breaks = app.notice:gsub("\n", "")

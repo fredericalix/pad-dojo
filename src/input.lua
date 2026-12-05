@@ -1,24 +1,24 @@
--- Entrées et attributions.
--- Toute source (gamepad, joystick brut, hat, axe, clavier) est ramenée à un
--- identifiant texte : "pad:a", "pad:leftx+", "joy:b3", "joy:h1u", "joy:a2-",
--- "key:space". Les attributions associent ces identifiants aux dix actions.
+-- Inputs and bindings.
+-- Every source (gamepad, raw joystick, hat, axis, keyboard) is reduced to a
+-- text identifier: "pad:a", "pad:leftx+", "joy:b3", "joy:h1u", "joy:a2-",
+-- "key:space". Bindings map these identifiers to the ten actions.
 local Input = {}
 
 Input.ACTIONS = { "up", "down", "left", "right", "fire", "focus", "bomb", "auto", "pause", "restart" }
 
--- Seuils d'axe avec hystérésis : actif au-delà de ON, relâché en deçà de OFF.
+-- Axis thresholds with hysteresis: active beyond ON, released below OFF.
 local AXIS_ON, AXIS_OFF = 0.55, 0.35
 
-local down = {}                      -- identifiant brut → true tant qu'il est tenu
-local stamp = {}                     -- action → numéro d'ordre de sa dernière activation
+local down = {}                      -- raw identifier → true while held
+local stamp = {}                     -- action → sequence number of its last activation
 local seq = 0
-local binds = { pad = {}, key = {} } -- deux emplacements par action : manette et clavier
-local pads = {}                      -- joystick → état des axes et des hats
-local current = nil                  -- dernière manette branchée ou utilisée
+local binds = { pad = {}, key = {} } -- two slots per action: gamepad and keyboard
+local pads = {}                      -- joystick → axis and hat state
+local current = nil                  -- last gamepad connected or used
 
-Input.lastRaw = nil    -- dernier identifiant brut reçu
-Input.lastRawAt = 0    -- instant de réception (pour le faire clignoter)
-Input.listener = nil   -- fonction(id, actions) appelée à chaque appui
+Input.lastRaw = nil    -- last raw identifier received
+Input.lastRawAt = 0    -- when it was received (to flash it)
+Input.listener = nil   -- function(id, actions) called on every press
 
 local function isBound(action, id)
     return binds.pad[action] == id or binds.key[action] == id
@@ -31,7 +31,7 @@ end
 
 local function press(id)
     if down[id] then return end
-    -- Actions déjà actives par leur autre emplacement : pas de nouvel appui pour elles.
+    -- Actions already active through their other slot do not get a new press.
     local acts = {}
     for _, a in ipairs(Input.ACTIONS) do
         if isBound(a, id) and not Input.isDown(a) then
@@ -50,8 +50,8 @@ local function release(id)
     down[id] = nil
 end
 
--- Direction résultante. Deux directions opposées tenues ensemble : la dernière
--- entrée l'emporte.
+-- Resulting direction. When two opposite directions are held together, the
+-- last input wins.
 local function resolve(neg, pos)
     local n, p = Input.isDown(neg), Input.isDown(pos)
     if n and p then
@@ -72,8 +72,8 @@ function Input.setBindings(pad, key)
     binds.pad, binds.key = pad, key
 end
 
--- Libellé affichable : pour le clavier, on montre la touche de la disposition
--- active (les attributions clavier sont stockées par position physique).
+-- Display label: for the keyboard, show the key of the active layout
+-- (keyboard bindings are stored by physical position).
 function Input.label(id)
     if not id then return "-" end
     local sc = id:match("^key:(.+)$")
@@ -85,7 +85,7 @@ function Input.label(id)
 end
 
 ----------------------------------------------------------------------------
--- Clavier
+-- Keyboard
 ----------------------------------------------------------------------------
 
 function Input.keypressed(scancode)
@@ -97,14 +97,14 @@ function Input.keyreleased(scancode)
 end
 
 ----------------------------------------------------------------------------
--- Manettes
+-- Gamepads
 ----------------------------------------------------------------------------
 
 local function padState(j)
     local p = pads[j]
     if not p then
         p = { gaxes = {}, axes = {}, hats = {}, rest = {} }
-        -- Joystick brut : un axe au repos à -1 est une gâchette, on le recale sur 0..1.
+        -- Raw joystick: an axis resting at -1 is a trigger, remapped to 0..1.
         if not j:isGamepad() then
             for i = 1, j:getAxisCount() do
                 p.rest[i] = (j:getAxis(i) < -0.8) and -1 or 0
@@ -139,7 +139,7 @@ end
 
 function Input.joystickremoved(j)
     pads[j] = nil
-    -- Tout ce qui venait d'une manette est relâché ; le clavier est conservé.
+    -- Everything that came from a gamepad is released; the keyboard is kept.
     for id in pairs(down) do
         if id:sub(1, 4) ~= "key:" then down[id] = nil end
     end
@@ -151,7 +151,7 @@ function Input.joystickremoved(j)
     end
 end
 
--- Manette reconnue comme gamepad : boutons et axes virtuels.
+-- Device recognised as a gamepad: virtual buttons and axes.
 function Input.gamepadpressed(j, button)
     current = j
     press("pad:" .. button)
@@ -167,8 +167,8 @@ function Input.gamepadaxis(j, axis, value)
     axisEvent(p.gaxes, axis, "pad:" .. axis, value)
 end
 
--- Repli joystick brut : uniquement si la manette n'est pas un gamepad, sinon
--- chaque appui serait compté deux fois.
+-- Raw joystick fallback: only when the device is not a gamepad, otherwise
+-- every press would be counted twice.
 function Input.joystickpressed(j, button)
     if j:isGamepad() then return end
     current = j
@@ -206,8 +206,8 @@ function Input.joystickaxis(j, axis, value)
     axisEvent(p.axes, axis, "joy:a" .. axis, value)
 end
 
--- Nom de la manette détectée, et vrai si elle est reconnue comme gamepad
--- (faux : joystick brut). Renvoie nil sans manette.
+-- Name of the detected device, and true if it is recognised as a gamepad
+-- (false: raw joystick). Returns nil when no device is connected.
 function Input.padInfo()
     if current and not current:isConnected() then current = nil end
     if not current then
@@ -217,7 +217,7 @@ function Input.padInfo()
     return current:getName(), current:isGamepad()
 end
 
--- Relâche tout (perte de focus de la fenêtre : les relâchements se perdent).
+-- Releases everything (on window focus loss, release events get lost).
 function Input.releaseAll()
     for id in pairs(down) do down[id] = nil end
     for _, p in pairs(pads) do

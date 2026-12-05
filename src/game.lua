@@ -1,5 +1,5 @@
--- Logique de jeu : joueur, tirs, ennemis, projectiles, collisions et mesures.
--- Avance par ticks fixes de 1/60 s ; aucune dépendance à l'affichage.
+-- Game logic: player, shots, enemies, bullets, collisions and measures.
+-- Advances in fixed 1/60 s ticks; no dependency on rendering.
 local Patterns = require("src.patterns")
 local Waves = require("src.waves")
 
@@ -10,11 +10,11 @@ local W, H = 480, 640
 Game.W, Game.H = W, H
 
 local DT = 1 / 60
-local SPEED, FOCUS_SPEED = 300, 125      -- unités par seconde
-local HIT_R, GRAZE_R = 2.5, 16           -- zone de collision et zone de frôlement
-local FIRE_PERIOD = 4                    -- ticks entre deux salves
-local SHOT_SPEED = 14                    -- unités par tick
-local HIT_INVULN = 90                    -- ticks d'invulnérabilité après un impact
+local SPEED, FOCUS_SPEED = 300, 125      -- units per second
+local HIT_R, GRAZE_R = 2.5, 16           -- hitbox and graze zone
+local FIRE_PERIOD = 4                    -- ticks between two volleys
+local SHOT_SPEED = 14                    -- units per tick
+local HIT_INVULN = 90                    -- ticks of invulnerability after a hit
 local BOMB_STOCK, BOMB_COOLDOWN, BOMB_INVULN = 3, 90, 60
 local DIAG = 0.70710678
 local atan2 = math.atan2 or math.atan
@@ -35,7 +35,7 @@ local function clamp(v, lo, hi)
     return v
 end
 
--- Retire en place les éléments marqués « dead », sans changer l'ordre.
+-- Removes the items flagged `dead` in place, keeping the order.
 local function compact(list)
     local n, count = 0, #list
     for i = 1, count do
@@ -51,7 +51,7 @@ end
 function Game.new()
     local g = setmetatable({}, Game)
     g.level, g.duration, g.seed = 2, 60, 1
-    g.mode = "session"   -- "session" (motifs de projectiles) ou "waves" (vagues d'ennemis)
+    g.mode = "session"   -- "session" (bullet patterns) or "waves" (enemy waves)
     g.autoFire = false
     g:reset()
     return g
@@ -63,17 +63,17 @@ function Game:configure(level, duration, seed, mode)
     self:reset()
 end
 
--- Remet la session à zéro, en attente (phase « ready » : entraînement libre,
--- sans ennemis ni chronomètre).
+-- Resets the session to standby ("ready" phase: free practice, with no
+-- enemies and no timer).
 function Game:reset()
-    self.phase = "ready"   -- "ready", "run" ou "done"
+    self.phase = "ready"   -- "ready", "run" or "done"
     self.tick = 0
     self.total = self.duration * 60
     self.player = { x = W / 2, y = H - 90, invuln = 0, fireCd = 0, focus = false }
     self.shots, self.bullets, self.enemies, self.fx = {}, {}, {}, {}
     self.schedule, self.cursor = nil, 1
     self.waveDefs, self.wave = nil, nil
-    -- waves, cleared, escaped, clearTicks : mesures du mode « vagues ».
+    -- waves, cleared, escaped, clearTicks: wave-mode measures.
     self.stats = { hits = 0, bombs = 0, graze = 0, kills = 0, waves = 0, cleared = 0, escaped = 0, clearTicks = 0 }
     self.bombStock, self.bombCd, self.bombRequested = BOMB_STOCK, 0, false
     self.flash = 0
@@ -110,13 +110,13 @@ local function spawnEnemy(self, ev)
         x = ev.x, x0 = ev.x, y = ev.y or -30,
         move = ev.move, state = "enter", age = 0, timer = 0, vy = 0, flash = 0,
         em = ev.kind and Patterns.emitter(ev.kind, self.level, ev.phase or 0) or nil,
-        fire = ev.fire,       -- tirs visés isolés (mode vagues)
-        inWave = ev.inWave,   -- appartient à la vague en cours
+        fire = ev.fire,       -- single aimed shots (wave mode)
+        inWave = ev.inWave,   -- belongs to the current wave
     }
 end
 
--- Mode vagues : lance la vague suivante quand c'est l'heure, puis fait
--- apparaître ses vaisseaux au fil des ticks.
+-- Wave mode: starts the next wave when it is due, then spawns its ships
+-- tick after tick.
 local function advanceWaves(self)
     local w = self.wave
     if not w.active and self.tick >= w.nextAt then
@@ -136,9 +136,9 @@ local function advanceWaves(self)
     end
 end
 
--- Mode vagues : compte les vaisseaux sortis sans être détruits et clôt la
--- vague quand il n'en reste plus. Une vague est « nettoyée » si aucun ne
--- s'est échappé ; le temps mis sert à la moyenne affichée en fin de session.
+-- Wave mode: counts the ships that left without being destroyed and closes
+-- the wave when none is left. A wave is "cleared" if no ship escaped; the
+-- time taken feeds the average shown at the end of the session.
 local function closeWaves(self)
     local w = self.wave
     for _, e in ipairs(self.enemies) do
@@ -161,7 +161,7 @@ local function closeWaves(self)
     end
 end
 
--- Impact : pas de mort, seulement un compteur, un flash et une courte invulnérabilité.
+-- Hit: no death, only a counter, a flash and a short invulnerability.
 local function hit(self)
     local p = self.player
     self.stats.hits = self.stats.hits + 1
@@ -173,7 +173,7 @@ end
 local function updatePlayer(self, inp)
     local p = self.player
     local dx, dy = inp.dx, inp.dy
-    -- Diagonales normalisées : même vitesse que sur un axe.
+    -- Normalised diagonals: same speed as along one axis.
     if dx ~= 0 and dy ~= 0 then dx, dy = dx * DIAG, dy * DIAG end
     local speed = inp.focus and FOCUS_SPEED or SPEED
     p.x = clamp(p.x + dx * speed * DT, 10, W - 10)
@@ -181,7 +181,7 @@ local function updatePlayer(self, inp)
     p.focus = inp.focus
     if p.invuln > 0 then p.invuln = p.invuln - 1 end
 
-    -- Tir continu vers le haut ; le focus resserre les trois tirs.
+    -- Continuous upward fire; focus narrows the three shots.
     if p.fireCd > 0 then p.fireCd = p.fireCd - 1 end
     if (inp.fire or self.autoFire) and p.fireCd <= 0 then
         p.fireCd = FIRE_PERIOD
@@ -196,8 +196,8 @@ local function updatePlayer(self, inp)
         end
     end
 
-    -- Bombe : efface tous les projectiles. Stock limité pendant une session,
-    -- libre pendant l'entraînement.
+    -- Bomb: clears every bullet. Limited stock during a session, unlimited
+    -- in free practice.
     if self.bombCd > 0 then self.bombCd = self.bombCd - 1 end
     if self.bombRequested then
         self.bombRequested = false
@@ -225,18 +225,18 @@ local function updateEnemies(self)
         e.age = e.age + 1
         if e.flash > 0 then e.flash = e.flash - 1 end
         if m.kind == "drift" then
-            -- Descente continue avec ondulation latérale.
+            -- Continuous descent with a sideways sway.
             e.y = e.y + m.vy * DT
             e.x = e.x0 + m.amp * math.sin(e.age * m.freq + m.phase)
             firing = e.y > 10 and e.y < H * 0.55
             if e.y > H + 40 then e.dead = true end
         elseif m.kind == "straight" then
-            -- Trajectoire droite (mode vagues) : descente ou traversée.
+            -- Straight path (wave mode): descent or crossing.
             e.x, e.y = e.x + m.vx, e.y + m.vy
             if e.y > H + 40 or (m.vx > 0 and e.x > W + 40) or (m.vx < 0 and e.x < -40) then e.dead = true end
         elseif m.kind == "dive" then
-            -- Piqué : mise en place, attente (clignote avant de partir), puis
-            -- ligne droite vers la position du joueur à l'instant du départ.
+            -- Dive: move into place, wait (blinks before leaving), then a
+            -- straight line to where the player was at the moment of departure.
             if e.state == "enter" then
                 e.y = e.y + math.max(1, (m.y - e.y) * 0.12)
                 if e.y >= m.y - 0.5 then
@@ -256,7 +256,7 @@ local function updateEnemies(self)
                 if e.y > H + 40 or e.y < -60 or e.x < -40 or e.x > W + 40 then e.dead = true end
             end
         elseif e.state == "enter" then
-            -- Descente jusqu'à la position de tir, puis maintien, puis retrait.
+            -- Descent to the firing position, then hold, then retreat.
             e.y = e.y + math.max(0.6, (m.y - e.y) * 0.06)
             if e.y >= m.y - 0.5 then
                 e.y = m.y
@@ -273,7 +273,7 @@ local function updateEnemies(self)
         end
         if firing and e.em then Patterns.update(e.em, e, self) end
 
-        -- Tirs visés isolés, seulement depuis la moitié haute de l'écran.
+        -- Single aimed shots, only from the top half of the screen.
         local f = e.fire
         if f and not e.dead and e.y > 0 and e.y < H * 0.6 then
             f.t = f.t - 1
@@ -285,7 +285,7 @@ local function updateEnemies(self)
             end
         end
 
-        -- Contact direct avec le joueur.
+        -- Direct contact with the player.
         if not e.dead and p.invuln <= 0 then
             local dx, dy = math.abs(p.x - e.x), math.abs(p.y - e.y)
             local touch
@@ -337,7 +337,7 @@ local function updateBullets(self)
                 b.dead = true
                 hit(self)
             elseif not b.grazed and d2 < gr * gr then
-                -- Frôlement : compté une seule fois par projectile.
+                -- Graze: counted only once per bullet.
                 b.grazed = true
                 self.stats.graze = self.stats.graze + 1
                 self:addFx("spark", b.x, b.y, 10, 5)
@@ -355,7 +355,7 @@ local function updateFx(self)
     compact(self.fx)
 end
 
--- Avance d'un tick. « inp » : { dx, dy, fire, focus }.
+-- Advances by one tick. `inp`: { dx, dy, fire, focus }.
 function Game:step(inp)
     if self.phase == "done" then
         updateFx(self)
@@ -392,8 +392,8 @@ function Game:step(inp)
         self.result = {
             mode = self.mode,
             hits = st.hits, bombs = st.bombs, graze = st.graze, kills = st.kills,
-            -- Mode vagues : vagues nettoyées, vagues affrontées, ennemis
-            -- échappés, durée moyenne d'une vague nettoyée (en ticks).
+            -- Wave mode: waves cleared, waves faced, enemies escaped,
+            -- average duration of a cleared wave (in ticks).
             cleared = st.cleared, waves = st.waves, escaped = st.escaped,
             avg = (st.cleared > 0) and math.floor(st.clearTicks / st.cleared + 0.5) or 0,
             level = self.level, duration = self.duration, seed = self.seed,
