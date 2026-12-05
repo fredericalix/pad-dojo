@@ -3,6 +3,7 @@
 -- strict fake `love` module. A failing check prints its label and exits 1.
 
 local FILES = {
+    "tests/test_i18n.lua",
     "tests/test_freeplay.lua",
 }
 
