@@ -152,4 +152,9 @@ return {
     ["settings.fullscreen"] = "Fullscreen",
     ["settings.clear"] = "Clear profile records",
     ["settings.on"] = "on", ["settings.off"] = "off",
+    ["settings.glow"] = "Glow",
+    ["glow.off"] = "off", ["glow.low"] = "low", ["glow.high"] = "high",
+    ["glow.unavailable"] = "unavailable",
+    ["notice.glow"] = "Glow: %s",
+    ["notice.no_glow"] = "Glow unavailable: shaders or canvases not supported",
 }

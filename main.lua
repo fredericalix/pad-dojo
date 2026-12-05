@@ -4,6 +4,7 @@
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Gfx = require("src.gfx")
+local Glow = require("src.glow")
 local I18n = require("src.i18n")
 local Scenes = require("src.scenes")
 local Home = require("src.scenes.home")
@@ -27,6 +28,8 @@ function love.load()
     Input.setBindings(profile.pad, profile.key)
     -- Bundled Japanese font: if the file is missing, Japanese is not offered.
     I18n.japaneseAvailable = Gfx.loadJapaneseFont()
+    -- Glow shaders: if they do not compile, the game runs without glow.
+    Glow.init()
     if not I18n.set(Profiles.data.settings.lang) then
         Profiles.data.settings.lang = I18n.lang
     end

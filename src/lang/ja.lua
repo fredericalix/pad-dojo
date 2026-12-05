@@ -152,4 +152,9 @@ return {
     ["settings.fullscreen"] = "全画面表示",
     ["settings.clear"] = "プロファイルの記録を消去",
     ["settings.on"] = "オン", ["settings.off"] = "オフ",
+    ["settings.glow"] = "グロー効果",
+    ["glow.off"] = "オフ", ["glow.low"] = "低", ["glow.high"] = "高",
+    ["glow.unavailable"] = "利用不可",
+    ["notice.glow"] = "グロー効果：%s",
+    ["notice.no_glow"] = "グロー効果は利用できません（シェーダーまたはキャンバス非対応）",
 }

@@ -9,6 +9,7 @@ local Remap = require("src.remap")
 local Menu = require("src.menu")
 local Panel = require("src.panel")
 local Game = require("src.game")
+local Glow = require("src.glow")
 local I18n = require("src.i18n")
 local Scenes = require("src.scenes")
 local Ui = require("src.ui")
@@ -198,15 +199,36 @@ function Render.drawGame(game, tick, opts)
     end
 end
 
--- Clips to the playfield, draws the game and the playfield border. Text
--- (progress bar, wave number...) is drawn by the caller afterwards.
+-- Glow effects: the shockwave of the bomb in progress, if any.
+local function glowFx(game)
+    for _, f in ipairs(game.fx) do
+        if f.kind == "bomb" then
+            return { shock = { x = f.x, y = f.y, t = 1 - f.life / f.max } }
+        end
+    end
+    return nil
+end
+
+-- Clips to the playfield, draws the game (through the glow post-process when
+-- it is on) and the playfield border. Text (progress bar, wave number...) is
+-- drawn by the caller afterwards, outside the glow.
 function Render.field(game, tick, opts)
     -- The rectangle stays axis-aligned after a 90° rotation.
     local x1, y1 = lg.transformPoint(0, 0)
     local x2, y2 = lg.transformPoint(FW, FH)
     lg.setScissor(math.floor(math.min(x1, x2)), math.floor(math.min(y1, y2)),
         math.ceil(math.abs(x2 - x1)), math.ceil(math.abs(y2 - y1)))
-    Render.drawGame(game, tick, opts)
+    local canvas = Glow.render(FW, FH, Gfx.scale,
+        function() Render.drawGame(game, tick, opts) end, glowFx(game))
+    if canvas then
+        -- The canvas holds premultiplied colours, one texel per pixel.
+        lg.setColor(1, 1, 1, 1)
+        lg.setBlendMode("alpha", "premultiplied")
+        lg.draw(canvas, 0, 0, 0, 1 / Gfx.scale, 1 / Gfx.scale)
+        lg.setBlendMode("alpha", "alphamultiply")
+    else
+        Render.drawGame(game, tick, opts)
+    end
     lg.setScissor()
     Gfx.color(C.line)
     lg.rectangle("line", 0, 0, FW, FH)

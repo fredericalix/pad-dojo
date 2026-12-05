@@ -39,7 +39,7 @@ local function defaults()
     local d = {
         version = 1,
         active = 1,
-        settings = { difficulty = 2, duration = 60, seed = 1, rotation = 0, lang = "en", mode = "session" },
+        settings = { difficulty = 2, duration = 60, seed = 1, rotation = 0, lang = "en", mode = "session", glow = "high" },
         profiles = {},
     }
     for i = 1, Profiles.COUNT do
@@ -116,6 +116,7 @@ local function sanitize(raw)
     d.settings.rotation = (s.rotation == 1 or s.rotation == 3) and s.rotation or 0
     d.settings.lang = (s.lang == "fr" or s.lang == "ja") and s.lang or "en"
     d.settings.mode = (s.mode == "waves") and "waves" or "session"
+    d.settings.glow = (s.glow == "off" or s.glow == "low") and s.glow or "high"
 
     local list = (type(raw.profiles) == "table") and raw.profiles or {}
     for i = 1, Profiles.COUNT do

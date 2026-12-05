@@ -165,4 +165,9 @@ return {
     ["settings.fullscreen"] = "Plein écran",
     ["settings.clear"] = "Effacer les records du profil",
     ["settings.on"] = "oui", ["settings.off"] = "non",
+    ["settings.glow"] = "Halo lumineux",
+    ["glow.off"] = "aucun", ["glow.low"] = "faible", ["glow.high"] = "fort",
+    ["glow.unavailable"] = "indisponible",
+    ["notice.glow"] = "Halo lumineux : %s",
+    ["notice.no_glow"] = "Halo indisponible : shaders ou canvas non pris en charge",
 }

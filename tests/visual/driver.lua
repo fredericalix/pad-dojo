@@ -31,6 +31,7 @@ require("app_main")
 local queue = {}        -- { t = seconds, fn = function }, in time order
 local cursor = 0        -- scheduling time while a scenario is being built
 local shots = 0
+local frozen = false    -- program updates suspended: the same frame is drawn again
 
 local function wait(seconds) cursor = cursor + seconds end
 local function at(fn) queue[#queue + 1] = { t = cursor, fn = fn } end
@@ -46,6 +47,14 @@ local function shot(name)
     -- The capture happens at the end of the frame: nothing else in it.
     wait(0.2)
 end
+
+-- Suspends / resumes the program's updates, to capture one moment several ways.
+local function freeze() at(function() frozen = true end) end
+local function unfreeze() at(function() frozen = false end) end
+
+-- The program's settings (the modules are shared with app_main).
+local function settings() return require("src.profiles").data.settings end
+local function set(name, value) at(function() settings()[name] = value end) end
 
 local function quit()
     wait(1)     -- let the last screenshot be written
@@ -87,6 +96,39 @@ function SCENARIOS.freeplay()
     quit()
 end
 
+-- Settings screen, then the same frozen moment of a dense bullet-pattern
+-- session at glow high, low and off, a bomb shockwave mid-ring and a frame
+-- rotated by 90°, both at high.
+function SCENARIOS.glow()
+    set("glow", "high") set("difficulty", 3) set("seed", 1) set("rotation", 0)
+    wait(1.0)
+    for _ = 1, 4 do tap("down") end tap("return")    -- fifth row: settings
+    wait(1.0) shot("settings")
+    tap("escape")
+    tap("up") tap("up") tap("return")               -- free play
+    wait(0.5)
+    tap("return")                                   -- bullet patterns
+    press("z")
+    wait(1.0) press("left") wait(0.6) release("left")
+    wait(2.0) press("right") wait(0.8) release("right")
+    wait(1.5)
+    freeze()
+    shot("glow-high")
+    set("glow", "low") wait(0.1) shot("glow-low")
+    set("glow", "off") wait(0.1) shot("glow-off")
+    set("glow", "high") wait(0.1)
+    unfreeze()
+    press("x") wait(0.3)                            -- bomb: 36 ticks, half-way at 18
+    freeze() shot("bomb-high") unfreeze()
+    release("x")
+    wait(1.0)
+    set("rotation", 1) wait(0.5)
+    freeze() shot("rotation1-high") unfreeze()
+    release("z")
+    set("rotation", 0)
+    quit()
+end
+
 local function known()
     local names = {}
     for name in pairs(SCENARIOS) do names[#names + 1] = name end
@@ -114,7 +156,7 @@ function love.load(args, ...)
 end
 
 function love.update(dt)
-    appUpdate(dt)
+    if not frozen then appUpdate(dt) end
     clock = clock + dt
     while queue[nextStep] and queue[nextStep].t <= clock do
         queue[nextStep].fn()

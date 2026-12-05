@@ -1,7 +1,8 @@
 -- Settings scene: what free play's pause menu offers (profiles, bindings,
--- session options, rotation, language, records) plus fullscreen. The setting
--- changes themselves are in src/actions.lua.
+-- session options, rotation, language, records) plus glow and fullscreen.
+-- The setting changes themselves are in src/actions.lua.
 local Actions = require("src.actions")
+local Glow = require("src.glow")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local I18n = require("src.i18n")
@@ -63,6 +64,13 @@ Settings.list = Ui.List.new({
         id = "settings.rotation", adjust = true,
         value = function() return T("rot." .. settings().rotation) end,
         action = cycle(Actions.cycleRotation),
+    },
+    {
+        id = "settings.glow", adjust = true,
+        value = function()
+            return Glow.available and T("glow." .. settings().glow) or T("glow.unavailable")
+        end,
+        action = cycle(Actions.cycleGlow),
     },
     {
         id = "settings.language", adjust = true,

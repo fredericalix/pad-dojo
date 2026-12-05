@@ -2,6 +2,7 @@
 -- scene, free play's pause menu and F keys, the global F11 / F12 in
 -- main.lua). Each one changes the setting, saves and shows a notice; no
 -- drawing, no scene.
+local Glow = require("src.glow")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local I18n = require("src.i18n")
@@ -73,6 +74,20 @@ function Actions.cycleLanguage(d)
     settings().lang = I18n.lang
     local text = T("notice.language", I18n.NAMES[I18n.lang])
     if not I18n.japaneseAvailable then text = text .. "\n" .. T("notice.no_japanese") end
+    saved(text)
+end
+
+-- Glow quality off / low / high; the notice says so when glow is unavailable.
+function Actions.cycleGlow(d)
+    local order = { "off", "low", "high" }
+    local s = settings()
+    local at = 3
+    for i, v in ipairs(order) do
+        if v == s.glow then at = i end
+    end
+    s.glow = order[(at - 1 + (d or 1)) % #order + 1]
+    local text = T("notice.glow", T("glow." .. s.glow))
+    if not Glow.available then text = text .. "\n" .. T("notice.no_glow") end
     saved(text)
 end
 

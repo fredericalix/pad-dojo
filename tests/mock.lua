@@ -5,9 +5,11 @@
 local M = {
     files = {},                 -- virtual save directory: name -> string
     joysticks = {},
-    window = { w = 900, h = 720, fullscreen = false },
+    window = { w = 900, h = 720, fullscreen = false, dpi = 1 },
     fontMissing = false,
     quitCalled = false,
+    shadersBroken = false,      -- newShader raises (no shader support)
+    canvasesBroken = false,     -- newCanvas raises (no canvas support)
 }
 
 local FONT = "assets/fonts/NotoSansJP-Regular.otf"
@@ -16,7 +18,17 @@ local depth = 0
 local drawCalls = 0
 local firstLine = nil   -- arguments of the first `line` call since the frame began
 
+local canvasCount = 0  -- canvases created since the start
+
+-- Graphics state that push("all") saves and pop restores.
+local state = { canvas = nil, shader = nil, blend = "alpha", alpha = "alphamultiply", scissor = nil, color = "1,1,1,1" }
+local stack = {}       -- one entry per push: a copy of `state`, or false for push("transform")
+
 function M.now() return clock end
+function M.canvasCount() return canvasCount end
+-- Current canvas, shader, blend mode, alpha mode, scissor ({x, y, w, h} or
+-- nil) and colour (as the string "r,g,b,a").
+function M.graphicsState() return state.canvas, state.shader, state.blend, state.alpha, state.scissor, state.color end
 function M.advance(seconds) clock = clock + seconds end
 function M.drawCalls() return drawCalls end
 -- Called by H.frame before every love.draw: it also marks a frame boundary.
@@ -44,6 +56,39 @@ function Font:getHeight() return self.px * 1.2 end
 function Font:hasGlyphs(s) assert(type(s) == "string") return self.data ~= nil end
 function Font:setFallbacks(f) assert(getmetatable(f) == Font and f.px == self.px, "setFallbacks: same size expected") self.fallback = f end
 
+local Canvas = {}
+Canvas.__index = Canvas
+local CANVAS_SETTINGS = { type = true, format = true, readable = true, msaa = true, dpiscale = true, mipmaps = true }
+local CANVAS_FORMATS = { normal = true, rgba8 = true, srgb = true, rgba16f = true, rgba32f = true, rgb10a2 = true, rg11b10f = true }
+local function live(c, name)
+    assert(getmetatable(c) == Canvas, name .. ": Canvas expected")
+    assert(not c.released, name .. ": released Canvas")
+end
+function Canvas:getPixelWidth() live(self, "getPixelWidth") return self.pw end
+function Canvas:getPixelHeight() live(self, "getPixelHeight") return self.ph end
+function Canvas:release() live(self, "release") self.released = true return true end
+
+-- Uniform types and the number of values `send` expects for each.
+local UNIFORM_SIZES = { float = 1, number = 1, vec2 = 2, vec3 = 3, vec4 = 4 }
+local Shader = {}
+Shader.__index = Shader
+function Shader:send(name, ...)
+    assert(getmetatable(self) == Shader, "send: Shader expected")
+    local kind = self.uniforms[name]
+    if not kind then error("Shader uniform '" .. tostring(name) .. "' does not exist", 2) end
+    assert(select("#", ...) == 1, "send: one value expected for " .. name)
+    local v = ...
+    local size = UNIFORM_SIZES[kind]
+    if size == 1 then
+        nums("send " .. name, v)
+    elseif size then
+        assert(type(v) == "table" and #v == size, "send: " .. size .. " components expected for " .. name)
+        nums("send " .. name, (table.unpack or unpack)(v))
+    else
+        live(v, "send " .. name)
+    end
+end
+
 local RNG = {}
 RNG.__index = RNG
 function RNG:random(a, b)
@@ -63,6 +108,7 @@ function M.install()
         setColor = function(r, g, b, a)
             nums("setColor", r, g, b, a)
             for _, v in ipairs({ r, g, b, a }) do assert(v >= 0 and v <= 1.0001, "setColor outside 0..1: " .. v) end
+            state.color = table.concat({ r, g, b, a }, ",")
         end,
         rectangle = function(mode, x, y, w, h, rx, ry)
             assert(mode == "fill" or mode == "line", "rectangle: mode")
@@ -100,13 +146,84 @@ function M.install()
             assert(limit > 0, "printf: limit")
             drawCalls = drawCalls + 1
         end,
-        push = function() depth = depth + 1 end,
-        pop = function() depth = depth - 1 assert(depth >= 0, "pop without push") end,
+        push = function(kind)
+            assert(kind == nil or kind == "transform" or kind == "all", "push: stack type")
+            depth = depth + 1
+            stack[depth] = (kind == "all") and {
+                canvas = state.canvas, shader = state.shader, blend = state.blend,
+                alpha = state.alpha, scissor = state.scissor, color = state.color,
+            } or false
+        end,
+        pop = function()
+            assert(depth > 0, "pop without push")
+            local saved = stack[depth]
+            stack[depth] = nil
+            depth = depth - 1
+            if saved then state = saved end
+        end,
+        origin = function() end,
         translate = function(x, y) nums("translate", x, y) end,
         rotate = function(a) nums("rotate", a) end,
         scale = function(s) nums("scale", s) assert(s > 0) end,
         setScissor = function(x, y, w, h)
             if x ~= nil then nums("setScissor", x, y, w, h) assert(w >= 0 and h >= 0, "negative scissor") end
+            state.scissor = (x ~= nil) and { x, y, w, h } or nil
+        end,
+        getDPIScale = function() return M.window.dpi end,
+        newCanvas = function(w, h, opts)
+            if M.canvasesBroken then error("Cannot create canvas: not supported", 2) end
+            nums("newCanvas", w, h)
+            assert(w == math.floor(w) and h == math.floor(h) and w >= 1 and h >= 1, "newCanvas: size")
+            local dpi = M.window.dpi
+            if opts ~= nil then
+                assert(type(opts) == "table", "newCanvas: settings table expected")
+                for k in pairs(opts) do assert(CANVAS_SETTINGS[k], "newCanvas: unknown setting " .. tostring(k)) end
+                assert(opts.format == nil or CANVAS_FORMATS[opts.format], "newCanvas: format")
+                if opts.dpiscale ~= nil then nums("newCanvas dpiscale", opts.dpiscale) dpi = opts.dpiscale end
+            end
+            canvasCount = canvasCount + 1
+            return setmetatable({ pw = math.floor(w * dpi + 0.5), ph = math.floor(h * dpi + 0.5) }, Canvas)
+        end,
+        setCanvas = function(c)
+            if c ~= nil then live(c, "setCanvas") end
+            state.canvas = c
+        end,
+        getCanvas = function() return state.canvas end,
+        clear = function(r, g, b, a)
+            nums("clear", r, g, b, a)
+            for _, v in ipairs({ r, g, b, a }) do assert(v >= 0 and v <= 1, "clear outside 0..1") end
+        end,
+        newShader = function(code)
+            assert(type(code) == "string", "newShader: code expected")
+            if M.shadersBroken then error("Cannot compile shader", 2) end
+            assert(code:find("vec4%s+effect%s*%("), "newShader: no effect function")
+            local uniforms = {}
+            for qualifier, kind, name in code:gmatch("(%f[%w]%a+)%s+(%w+)%s+([%w_]+)%s*;") do
+                if qualifier == "extern" or qualifier == "uniform" then uniforms[name] = kind end
+            end
+            return setmetatable({ uniforms = uniforms }, Shader)
+        end,
+        setShader = function(s)
+            assert(s == nil or getmetatable(s) == Shader, "setShader: Shader expected")
+            state.shader = s
+        end,
+        setBlendMode = function(mode, alphamode)
+            local modes = { alpha = true, replace = true, screen = true, add = true, subtract = true,
+                multiply = true, lighten = true, darken = true }
+            assert(modes[mode], "setBlendMode: mode " .. tostring(mode))
+            assert(alphamode == nil or alphamode == "alphamultiply" or alphamode == "premultiplied",
+                "setBlendMode: alpha mode " .. tostring(alphamode))
+            alphamode = alphamode or "alphamultiply"
+            if mode == "multiply" or mode == "lighten" or mode == "darken" then
+                assert(alphamode == "premultiplied", "setBlendMode: " .. mode .. " needs premultiplied")
+            end
+            state.blend, state.alpha = mode, alphamode
+        end,
+        draw = function(drawable, x, y, r, sx, sy)
+            live(drawable, "draw")
+            assert(drawable ~= state.canvas, "Cannot render a Canvas to itself!")
+            nums("draw", x or 0, y or 0, r or 0, sx or 1, sy or sx or 1)
+            drawCalls = drawCalls + 1
         end,
         transformPoint = function(x, y) nums("transformPoint", x, y) return x, y end,
         newFont = function(a, b)
