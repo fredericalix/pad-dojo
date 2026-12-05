@@ -51,6 +51,9 @@ end
 -- Suspends / resumes the program's updates, to capture one moment several ways.
 local function freeze() at(function() frozen = true end) end
 local function unfreeze() at(function() frozen = false end) end
+-- Freezes at the first frame where cond() is true (checked after each update).
+local freezeCond = nil
+local function freezeWhen(cond) at(function() freezeCond = cond end) end
 
 -- The program's settings (the modules are shared with app_main).
 local function settings() return require("src.profiles").data.settings end
@@ -132,7 +135,8 @@ end
 -- Drill library, then every phase of the precision tap drill: tutorial card,
 -- demonstration (ghost), countdown, run, pause and result card, in English
 -- and in Japanese. The run is cut short (its clock moved to the last second)
--- so that the result card comes without waiting 40 s.
+-- so that the result card comes without waiting 40 s. Then the
+-- demonstrations of reach and focus at level 2.
 function SCENARIOS.drill()
     local function lang(code) at(function() require("src.i18n").set(code) end) end
     local function both(name)
@@ -173,6 +177,29 @@ function SCENARIOS.drill()
     end)
     tap("escape")
     wait(0.8) shot("library-grades")
+    -- Demonstrations of reach (frozen while the ghost holds inside the mark,
+    -- to see the progress arc) and focus (frozen as the ghost threads a row),
+    -- both at level 2.
+    local function demoOf(id, cond)
+        at(function()
+            require("src.scenes").switch("drill", { drill = id, level = 2, source = "free", returnTo = "drills" })
+        end)
+        wait(0.5) tap("return")                     -- tutorial card: watch the demonstration
+        wait(1.5)
+        freezeWhen(function() return cond(require("src.scenes.drill").demoGame) end)
+        wait(4.0) shot("demo-" .. id .. "-l2")
+        unfreeze()
+        tap("escape") tap("down") tap("down") tap("return")    -- pause, quit the drill
+        wait(0.5)
+    end
+    demoOf("reach", function(g) return g.drill.state.held >= 6 end)
+    demoOf("focus", function(g)
+        local p = g.player
+        for _, b in ipairs(g.bullets) do
+            if math.abs(b.y - p.y) < 4 and math.abs(b.x - p.x) < 24 then return true end
+        end
+        return false
+    end)
     quit()
 end
 
@@ -204,6 +231,9 @@ end
 
 function love.update(dt)
     if not frozen then appUpdate(dt) end
+    if freezeCond and not frozen and freezeCond() then
+        frozen, freezeCond = true, nil
+    end
     clock = clock + dt
     while queue[nextStep] and queue[nextStep].t <= clock do
         queue[nextStep].fn()

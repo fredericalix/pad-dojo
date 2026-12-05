@@ -40,7 +40,12 @@ return function(H)
         end
     end
     local function seeds(def, level) return def.randomSeed and { 1, 2, 3, 4, 5 } or { 1 } end
+    -- Every drill's strings exist in English (test_i18n makes fr and ja match).
+    local en = require("src.i18n").keys("en")
+    local function hasText(key, id) H.check(type(en[key]) == "string", id .. " text " .. key) end
     for _, def in ipairs(Drills.list()) do
+        for _, part in ipairs({ "name", "what", "when", "mistake" }) do hasText("drill." .. def.id .. "." .. part, def.id) end
+        for _, k in ipairs(def.shown) do hasText("measure." .. k, def.id) end
         for level = 1, 3 do
             for _, n in ipairs(seeds(def, level)) do
                 local seed = Drills.seed(def, level, n)
@@ -51,6 +56,8 @@ return function(H)
                 H.check(idle.score < 40, def.id .. " L" .. level .. " idle below C (got " .. idle.score .. ")")
                 for _, k in ipairs(def.shown) do H.check(type(a.metrics[k]) == "number", def.id .. " measure " .. k) end
                 H.check(type(def.advice(idle.metrics, level)) == "string", def.id .. " advice")
+                hasText(def.advice(idle.metrics, level), def.id)
+                hasText(def.advice(a.metrics, level), def.id)
             end
         end
     end
@@ -68,6 +75,53 @@ return function(H)
         H.check(fast.score >= 95, "tap L" .. level .. " fast human-like scores S (got " .. fast.score .. ")")
         H.check(slow.score >= 60 and slow.score <= 94, "tap L" .. level .. " slow human-like scores B or A (got " .. slow.score .. ")")
     end
+    -- tap: a new gate never appears around the ship (half-width + 4 at least),
+    -- even with the ship against a wall.
+    local free = 0
+    for level = 1, 3 do
+        for _, x in ipairs({ 10, 41, 240, 439, 470 }) do
+            for seed = 1, 40 do
+                local g = Game.new()
+                g:configureDrill(tap, level, seed)
+                g.player.x = x
+                local st = tap.setup(g, level, love.math.newRandomGenerator(seed))
+                if math.abs(st.gate.x - x) < st.half + 4 then free = free + 1 end
+            end
+        end
+    end
+    H.check(free == 0, "tap: no gate appears around the ship (got " .. free .. ")")
+
+    -- reach, the same two human anchors (a new mark is a new target).
+    local reach = Drills.get("reach")
+    local function markOf(st) return st.mark end
+    for level = 1, 3 do
+        local seed = Drills.seed(reach, level, 1)
+        local fast = run(reach, level, seed, humanLike(reach, 15, 3, markOf))
+        local slow = run(reach, level, seed, humanLike(reach, 36, 4, markOf))
+        print(string.format("reach L%d human-like: fast %d marks settle %.1f score %d | slow %d marks settle %.1f score %d",
+            level, fast.metrics.marks, fast.metrics.settle, fast.score, slow.metrics.marks, slow.metrics.settle, slow.score))
+        H.check(fast.score >= 95, "reach L" .. level .. " fast human-like scores S (got " .. fast.score .. ")")
+        H.check(slow.score >= 60 and slow.score <= 94, "reach L" .. level .. " slow human-like scores B or A (got " .. slow.score .. ")")
+    end
+
+    -- focus: an idle player takes at least six hits; at level 3 the narrow
+    -- gaps require focus. Both drivers below are the pilot with its inputs
+    -- held 2 ticks (a short human tap); the second never uses focus.
+    local focus = Drills.get("focus")
+    local function lastGapOf(st) return st.lastGap end
+    for level = 1, 3 do
+        local seed = Drills.seed(focus, level, 1)
+        local idle = run(focus, level, seed, nil)
+        H.check(idle.hits >= 6, "focus L" .. level .. " idle takes six hits or more (got " .. idle.hits .. ")")
+        local held = run(focus, level, seed, humanLike(focus, 0, 2, lastGapOf))
+        local base = humanLike(focus, 0, 2, lastGapOf)
+        local noFocus = run(focus, level, seed, function(g, st, inp) base(g, st, inp) inp.focus = false end)
+        print(string.format("focus L%d: idle %d hits | 2-tick taps: with focus %d hits score %d, never focus %d hits score %d",
+            level, idle.hits, held.hits, held.score, noFocus.hits, noFocus.score))
+        if level == 3 then
+            H.check(noFocus.score < held.score, "focus L3: never focusing scores lower (" .. noFocus.score .. " vs " .. held.score .. ")")
+        end
+    end
 
     -- draw (rendering only) runs against the strict love.graphics mock.
     for _, def in ipairs(Drills.list()) do
@@ -82,6 +136,8 @@ return function(H)
             end
         end
     end
+    H.check(Drills.get("reach") and Drills.get("focus"), "control drills registered")
+    H.check(#Drills.byTheme("control") == 3, "three control drills")
     H.check(#Drills.list() >= 1 and Drills.get("tap").theme == "control", "registry")
     H.check(Drills.get("nosuchdrill") == nil and #Drills.byTheme("control") >= 1, "registry lookups")
     H.check(Drills.seed(Drills.get("tap"), 2, 9) == 1002, "fixed seed ignores the attempt number")

@@ -168,6 +168,23 @@ return {
     ["drill.tap.when"] = "狭い隙間に入りこむときや、自機狙い弾をすれすれでかわすときに。",
     ["drill.tap.mistake"] = "方向を長く押しすぎて、止まりたい位置を通り過ぎてしまう。",
 
+    ["drill.reach.name"] = "目標地点へ",
+    ["measure.marks"] = "到達した目標", ["measure.settle"] = "ふらつき（フレーム）",
+    ["advice.reach.settle"] = "目標の上で止まりきれていません。着く直前に低速へ。",
+    ["advice.reach.slow"] = "もっと速く。高速でまっすぐ向かい、最後の数ドットだけ低速で。",
+    ["drill.reach.what"] = "高速で画面を横切り、狙った地点でぴたりと止まる。",
+    ["drill.reach.when"] = "ウェーブの合間の位置取りや、弾より先に安置へ入るときに。",
+    ["drill.reach.mistake"] = "ずっと低速のまま動く。または高速のまま着いて行き過ぎる。",
+
+    ["drill.focus.name"] = "低速切り替え",
+    ["measure.hits"] = "被弾数", ["measure.graze"] = "かすり",
+    ["advice.focus.clean"] = "ノーミス。もっと際どくかすらせるか、次のレベルへ。",
+    ["advice.focus.narrow"] = "狭い隙間で被弾しています。弾の列が来る前に低速に入れておく。",
+    ["advice.focus.wide"] = "広い隙間へ向かう途中で被弾しています。低速を離して高速で移動を。",
+    ["drill.focus.what"] = "狭い隙間は低速で抜け、大きな移動は高速で。こまめに切り替える技。",
+    ["drill.focus.when"] = "大きく移動した直後に、狭い隙間を抜けなければならないときに。",
+    ["drill.focus.mistake"] = "ずっと低速のままで、広い隙間に間に合わない。",
+
     -- ドリル画面
     ["drill.state.tutorial"] = "説明", ["drill.state.demo"] = "お手本",
     ["drill.state.countdown"] = "準備", ["drill.state.run"] = "本番",

@@ -181,6 +181,23 @@ return {
     ["drill.tap.when"] = "Pour se glisser dans un passage étroit, ou esquiver un tir visé de justesse.",
     ["drill.tap.mistake"] = "Garder la direction trop longtemps et glisser au-delà du point visé.",
 
+    ["drill.reach.name"] = "Droit sur la cible",
+    ["measure.marks"] = "Cibles atteintes", ["measure.settle"] = "Stabilisation (frames)",
+    ["advice.reach.settle"] = "Vous glissez hors de la cible : passez en focus juste avant d'arriver.",
+    ["advice.reach.slow"] = "Plus vite : foncez tout droit, focus seulement sur les derniers pixels.",
+    ["drill.reach.what"] = "Traverser l'écran à pleine vitesse, puis s'arrêter net sur un point.",
+    ["drill.reach.when"] = "Pour se replacer entre deux vagues, ou gagner une zone sûre avant les tirs.",
+    ["drill.reach.mistake"] = "Tout faire en focus, ou arriver lancé et dépasser la cible.",
+
+    ["drill.focus.name"] = "Bascule focus",
+    ["measure.hits"] = "Impacts reçus", ["measure.graze"] = "Frôlements",
+    ["advice.focus.clean"] = "Sans faute. Frôlez de plus près, ou passez au niveau suivant.",
+    ["advice.focus.narrow"] = "Touché dans les passages étroits : focus avant l'arrivée de la rangée, pas dedans.",
+    ["advice.focus.wide"] = "Touché en rejoignant les grands passages : lâchez le focus pour traverser vite.",
+    ["drill.focus.what"] = "Le focus pour les passages étroits, pleine vitesse pour les grands déplacements.",
+    ["drill.focus.when"] = "Dès qu'un passage serré s'ouvre juste après un long déplacement.",
+    ["drill.focus.mistake"] = "Rester en focus partout et arriver trop tard au grand passage.",
+
     -- Écran d'exercice
     ["drill.state.tutorial"] = "TUTORIEL", ["drill.state.demo"] = "DÉMONSTRATION",
     ["drill.state.countdown"] = "PRÉPAREZ-VOUS", ["drill.state.run"] = "À VOUS",

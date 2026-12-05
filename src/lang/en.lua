@@ -168,6 +168,23 @@ return {
     ["drill.tap.when"] = "To slip into a narrow gap, or to dodge an aimed shot by a hair.",
     ["drill.tap.mistake"] = "Holding the direction too long and sliding past the spot.",
 
+    ["drill.reach.name"] = "Reach the mark",
+    ["measure.marks"] = "Marks reached", ["measure.settle"] = "Settling (frames)",
+    ["advice.reach.settle"] = "You slide off the mark: switch to focus just before you arrive.",
+    ["advice.reach.slow"] = "Faster: go straight at full speed, focus only for the last few pixels.",
+    ["drill.reach.what"] = "Cross the screen at full speed, then stop dead on a spot.",
+    ["drill.reach.when"] = "To reposition between two waves, or reach a safe spot before the bullets do.",
+    ["drill.reach.mistake"] = "Crawling all the way in focus, or arriving at full speed and sliding past.",
+
+    ["drill.focus.name"] = "Focus switch",
+    ["measure.hits"] = "Hits taken", ["measure.graze"] = "Grazes",
+    ["advice.focus.clean"] = "Clean run. Graze closer, or try the next level.",
+    ["advice.focus.narrow"] = "Hit in the narrow gaps: be in focus before the row arrives, not in it.",
+    ["advice.focus.wide"] = "Hit on the way to the wide gaps: let go of focus to cross at full speed.",
+    ["drill.focus.what"] = "Focus to thread the narrow gaps, full speed for the long moves.",
+    ["drill.focus.when"] = "Whenever a tight gap opens right after a long sweep across the screen.",
+    ["drill.focus.mistake"] = "Staying in focus everywhere and reaching the wide gap too late.",
+
     -- Drill screen
     ["drill.state.tutorial"] = "TUTORIAL", ["drill.state.demo"] = "DEMONSTRATION",
     ["drill.state.countdown"] = "GET READY", ["drill.state.run"] = "YOUR TURN",

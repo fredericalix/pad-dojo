@@ -7,7 +7,8 @@ local Gfx = require("src.gfx")
 local HALF = { 14, 9, 5 }           -- gate half-width per level
 local TARGET = { 48, 46, 44 }       -- gates for a score of 100
 local HOLD = 18                     -- consecutive ticks inside to clear a gate
-local NEAR, FAR = 12, 60            -- distance of the next gate from the ship
+local NEAR, FAR = 4, 60             -- distance of the next gate from the ship:
+                                    -- half-width + NEAR .. FAR (never around it)
 local MIN_X, MAX_X = 40, 440        -- range of the gate centres
 local OVERSHOOT_COST = 4
 local PILOT_INSIDE = 1              -- the pilot stops this far inside the gate
@@ -20,7 +21,7 @@ local function side(gate, x)
 end
 
 local function newGate(state, x)
-    local d = state.rng:random(NEAR, FAR)
+    local d = state.rng:random(state.half + NEAR, FAR)
     local dir = state.rng:random(0, 1) == 0 and -1 or 1
     local cx = x + dir * d
     if cx < MIN_X or cx > MAX_X then cx = x - dir * d end
