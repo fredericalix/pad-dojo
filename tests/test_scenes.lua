@@ -221,6 +221,30 @@ return function(H, M)
     ok, err = pcall(Scenes.switch, "freeplay", { open = "bogus" })
     H.check(not ok and tostring(err):find("unknown open value: bogus", 1, true), "unknown args.open: clear error")
 
+    -- Playfield renderer: a running session draws for 10 s without error, and
+    -- the background grid is static (same first line 30 ticks apart).
+    H.freeplay()
+    H.tap("return")
+    H.check(H.app().game.phase == "run", "renderer: session running")
+    local calls, t0, firstLines = M.drawCalls(), H.app().tick, {}
+    for _ = 1, 600 do
+        H.frame(1)
+        local t = H.app().tick - t0
+        if t == 10 or t == 40 then firstLines[t] = M.lastLine() end
+    end
+    H.check(M.drawCalls() > calls, "renderer: 600 frames of a session draw")
+    local a, b = firstLines[10], firstLines[40]
+    H.check(a and b and #a == #b, "renderer: first line captured at tick 10 and tick 40")
+    local same = true
+    for i = 1, #a do same = same and a[i] == b[i] end
+    H.check(same, "renderer: the grid does not scroll")
+    -- The options used by the drills: ghost player and overlay.
+    local overlaid = false
+    calls = M.drawCalls()
+    require("src.render").drawGame(H.app().game, H.app().tick,
+        { ghost = true, overlay = function() overlaid = true end })
+    H.check(overlaid and M.drawCalls() > calls, "renderer: ghost player and overlay draw")
+
     -- Leave a fresh save and a windowed mode for the files that follow.
     M.files["save.lua"], M.window.fullscreen = nil, false
 end

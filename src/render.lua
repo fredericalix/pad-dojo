@@ -1,5 +1,6 @@
 -- Rendering: screen scaling and rotation (Render.begin / Render.finish, used
--- by every scene), and free play's playfield and overlays (pause menu, remap,
+-- by every scene), the playfield (Render.field / Render.drawGame, reusable by
+-- any scene showing a game) and free play's overlays (pause menu, remap,
 -- results, comparison table).
 local Gfx = require("src.gfx")
 local Input = require("src.input")
@@ -44,38 +45,85 @@ local function layout(rotation)
 end
 
 ----------------------------------------------------------------------------
--- Playfield
+-- Playfield (reusable: free play and the drills)
 ----------------------------------------------------------------------------
 
-local function drawEnemy(e, tick)
-    -- White when it has just been hit, or blinking right before a dive.
-    local c = (e.flash > 0 or (e.warn and tick % 6 < 3)) and C.text or C[e.shape]
-    local h = e.half
-    if e.shape == "diamond" then
-        Gfx.color(c)
-        lg.polygon("fill", e.x, e.y - h, e.x + h, e.y, e.x, e.y + h, e.x - h, e.y)
-        Gfx.color(C.text, 0.8)
-        lg.polygon("line", e.x, e.y - h, e.x + h, e.y, e.x, e.y + h, e.x - h, e.y)
-    else
-        Gfx.color(c)
-        lg.rectangle("fill", e.x - h, e.y - h, h * 2, h * 2)
-        Gfx.color(C.text, 0.8)
-        lg.rectangle("line", e.x - h, e.y - h, h * 2, h * 2)
-        if e.shape == "big" then
-            Gfx.color(C.field, 0.6)
-            lg.rectangle("fill", e.x - h / 2, e.y - h / 2, h, h)
+-- Neon style: a faint fill in the family colour, a bright outline in the same
+-- colour and a thin near-white line inside it.
+local OUTLINE_W, CORE_W = 2.5, 1
+local FILL_A, CORE_A = 0.12, 0.85
+local GRID_STEP, GRID_A = 60, 0.06
+local GHOST_A = 0.45                -- player drawn as a ghost
+local DASH, GAP = 5, 4              -- dashed outline of the ghost
+local NO_OPTS = {}
+
+-- Draws a shape the neon way; `shape` is "polygon", "rectangle" or "circle"
+-- and the remaining arguments are those of love.graphics.<shape> after the mode.
+local function neon(c, alpha, shape, ...)
+    local draw = lg[shape]
+    Gfx.color(c, FILL_A * alpha)
+    draw("fill", ...)
+    lg.setLineWidth(OUTLINE_W)
+    Gfx.color(c, alpha)
+    draw("line", ...)
+    lg.setLineWidth(CORE_W)
+    Gfx.color(C.core, CORE_A * alpha)
+    draw("line", ...)
+end
+
+-- Dashed closed outline through the points (x1, y1, x2, y2, ...).
+local function dashed(...)
+    local p = { ... }
+    local n = #p
+    for i = 1, n, 2 do
+        local x1, y1 = p[i], p[i + 1]
+        local x2, y2 = p[(i + 1) % n + 1], p[(i + 2) % n + 1]
+        local len = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+        local d = 0
+        while d < len do
+            local e = math.min(d + DASH, len)
+            lg.line(x1 + (x2 - x1) * d / len, y1 + (y2 - y1) * d / len,
+                x1 + (x2 - x1) * e / len, y1 + (y2 - y1) * e / len)
+            d = e + GAP
         end
     end
 end
 
-local function drawPlayer(g, tick)
-    local p = g.player
-    -- Blinking during invulnerability.
-    local alpha = (p.invuln > 0 and tick % 6 < 3) and 0.3 or 1
-    Gfx.color(C.player, alpha)
-    lg.polygon("fill", p.x, p.y - 15, p.x - 12, p.y + 11, p.x + 12, p.y + 11)
-    Gfx.color(C.text, alpha)
-    lg.polygon("line", p.x, p.y - 15, p.x - 12, p.y + 11, p.x + 12, p.y + 11)
+local function drawGrid()
+    Gfx.color(C.accent, GRID_A)
+    lg.setLineWidth(1)
+    for x = GRID_STEP, FW - 1, GRID_STEP do lg.line(x, 0, x, FH) end
+    for y = GRID_STEP, FH - 1, GRID_STEP do lg.line(0, y, FW, y) end
+end
+
+local function drawEnemy(e, tick)
+    -- White when it has just been hit, or blinking right before a dive.
+    local c = (e.flash > 0 or (e.warn and tick % 6 < 3)) and C.core or C[e.shape]
+    local h = e.half
+    if e.shape == "diamond" then
+        neon(c, 1, "polygon", e.x, e.y - h, e.x + h, e.y, e.x, e.y + h, e.x - h, e.y)
+    else
+        neon(c, 1, "rectangle", e.x - h, e.y - h, h * 2, h * 2)
+        if e.shape == "big" then
+            neon(c, 1, "rectangle", e.x - h / 2, e.y - h / 2, h, h)
+        end
+    end
+end
+
+local function drawPlayer(p, tick, ghost)
+    local x1, y1, x2, y2, x3, y3 = p.x, p.y - 15, p.x - 12, p.y + 11, p.x + 12, p.y + 11
+    if ghost then
+        Gfx.color(C.player, FILL_A * GHOST_A)
+        lg.polygon("fill", x1, y1, x2, y2, x3, y3)
+        Gfx.color(C.player, GHOST_A)
+        lg.setLineWidth(CORE_W)
+        dashed(x1, y1, x2, y2, x3, y3)
+    else
+        -- Blinking during invulnerability.
+        local alpha = (p.invuln > 0 and tick % 6 < 3) and 0.3 or 1
+        neon(C.player, alpha, "polygon", x1, y1, x2, y2, x3, y3)
+    end
+    lg.setLineWidth(1)
     if p.focus then
         -- Actual hitbox, visible in focus mode.
         Gfx.color(C.text, 0.25)
@@ -110,65 +158,71 @@ local function drawFx(g)
     lg.setLineWidth(1)
 end
 
-local function drawField(app)
-    local g = app.game
+-- Draws a game in playfield coordinates: background, static grid, shots,
+-- enemies, player, bullets and effects. No text, no scissor.
+-- opts.ghost: the player is drawn translucent with a dashed outline.
+-- opts.overlay: called after the enemies and before the player and bullets
+-- (drill markers).
+function Render.drawGame(game, tick, opts)
+    opts = opts or NO_OPTS
+    Gfx.color(C.bg)
+    lg.rectangle("fill", 0, 0, FW, FH)
+    drawGrid()
 
-    -- Clip to the playfield (the rectangle stays axis-aligned after a 90° rotation).
+    -- Player shots: thin neon bars, dimmer than the enemy bullets.
+    for _, s in ipairs(game.shots) do
+        neon(C.shot, 0.6, "rectangle", s.x - 1.5, s.y - 8, 3, 16)
+    end
+
+    for _, e in ipairs(game.enemies) do drawEnemy(e, tick) end
+    lg.setLineWidth(1)
+
+    if opts.overlay then opts.overlay() end
+
+    drawPlayer(game.player, tick, opts.ghost)
+
+    -- Enemy bullets: solid discs with a white core, the brightest shapes.
+    for _, b in ipairs(game.bullets) do
+        Gfx.color(C[b.kind])
+        lg.circle("fill", b.x, b.y, b.r)
+        Gfx.color(C.core)
+        lg.circle("fill", b.x, b.y, b.r * 0.45)
+    end
+
+    drawFx(game)
+
+    -- Hit flash.
+    if game.flash > 0 then
+        Gfx.color(C.bad, 0.35 * game.flash / 18)
+        lg.rectangle("fill", 0, 0, FW, FH)
+    end
+end
+
+-- Clips to the playfield, draws the game and the playfield border. Text
+-- (progress bar, wave number...) is drawn by the caller afterwards.
+function Render.field(game, tick, opts)
+    -- The rectangle stays axis-aligned after a 90° rotation.
     local x1, y1 = lg.transformPoint(0, 0)
     local x2, y2 = lg.transformPoint(FW, FH)
     lg.setScissor(math.floor(math.min(x1, x2)), math.floor(math.min(y1, y2)),
         math.ceil(math.abs(x2 - x1)), math.ceil(math.abs(y2 - y1)))
+    Render.drawGame(game, tick, opts)
+    lg.setScissor()
+    Gfx.color(C.line)
+    lg.rectangle("line", 0, 0, FW, FH)
+end
 
-    Gfx.color(C.field)
-    lg.rectangle("fill", 0, 0, FW, FH)
-    -- Scrolling background grid.
-    Gfx.color(C.grid)
-    lg.setLineWidth(1)
-    local offset = (app.tick * 1.2) % 64
-    for i = -1, 10 do
-        lg.line(0, i * 64 + offset, FW, i * 64 + offset)
-    end
-    for x = 60, FW - 1, 60 do
-        lg.line(x, 0, x, FH)
-    end
+-- Free play's playfield, with the session progress bar and the wave number.
+local function drawField(app)
+    local g = app.game
+    Render.field(g, app.tick)
 
-    for _, e in ipairs(g.enemies) do drawEnemy(e, app.tick) end
-
-    -- Player shots: thin, semi-transparent blue lines.
-    Gfx.color(C.shot, 0.75)
-    for _, s in ipairs(g.shots) do
-        lg.rectangle("fill", s.x - 1.5, s.y - 8, 3, 16)
-    end
-
-    drawPlayer(g, app.tick)
-
-    -- Enemy bullets: vivid discs with a white core, drawn above everything.
-    for _, b in ipairs(g.bullets) do
-        Gfx.color(C[b.kind])
-        lg.circle("fill", b.x, b.y, b.r)
-        Gfx.color(C.text)
-        lg.circle("fill", b.x, b.y, b.r * 0.45)
-    end
-
-    drawFx(g)
-
-    -- Hit flash.
-    if g.flash > 0 then
-        Gfx.color(C.bad, 0.35 * g.flash / 18)
-        lg.rectangle("fill", 0, 0, FW, FH)
-    end
-
-    -- Session progress bar.
     if g.phase ~= "ready" then
         Gfx.color(C.line)
         lg.rectangle("fill", 0, 0, FW, 4)
         Gfx.color(C.accent)
         lg.rectangle("fill", 0, 0, FW * math.min(1, g.tick / g.total), 4)
     end
-
-    lg.setScissor()
-    Gfx.color(C.line)
-    lg.rectangle("line", 0, 0, FW, FH)
 
     -- Wave mode: number of the current wave.
     if g.phase == "run" and g.wave and g.wave.index > 0 then

@@ -6,7 +6,9 @@ local utf8 = require("utf8")
 local Gfx = { scale = 1 }
 
 Gfx.C = {
-    bg      = { 0.04, 0.05, 0.08 },
+    bg      = { 0.02, 0.02, 0.045 },
+    -- Near-white inner line of the neon shapes and core of the bullets.
+    core    = { 1, 1, 1 },
     field   = { 0.02, 0.03, 0.07 },
     grid    = { 0.09, 0.12, 0.21 },
     panel   = { 0.08, 0.09, 0.14 },

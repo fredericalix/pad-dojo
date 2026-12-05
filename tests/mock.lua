@@ -14,11 +14,15 @@ local FONT = "assets/fonts/NotoSansJP-Regular.otf"
 local clock = 0
 local depth = 0
 local drawCalls = 0
+local firstLine = nil   -- arguments of the first `line` call since the frame began
 
 function M.now() return clock end
 function M.advance(seconds) clock = clock + seconds end
 function M.drawCalls() return drawCalls end
-function M.resetDepth() depth = 0 end
+-- Called by H.frame before every love.draw: it also marks a frame boundary.
+function M.resetDepth() depth = 0 firstLine = nil end
+-- Arguments (as a table) of the first `line` call of the last frame drawn.
+function M.lastLine() return firstLine end
 function M.depth() return depth end
 
 local function isnum(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
@@ -79,7 +83,11 @@ function M.install()
             nums("polygon", ...)
             drawCalls = drawCalls + 1
         end,
-        line = function(...) assert(select("#", ...) >= 4) nums("line", ...) drawCalls = drawCalls + 1 end,
+        line = function(...)
+            assert(select("#", ...) >= 4) nums("line", ...)
+            if not firstLine then firstLine = { ... } end
+            drawCalls = drawCalls + 1
+        end,
         print = function(s, x, y, r, sx, sy)
             assert(type(s) == "string" or type(s) == "number", "print: invalid text " .. tostring(s))
             nums("print", x, y, r, sx, sy)
