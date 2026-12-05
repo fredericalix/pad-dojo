@@ -5,11 +5,12 @@ local Pilot = require("src.pilot")
 local Gfx = require("src.gfx")
 
 local HALF = { 14, 9, 5 }           -- gate half-width per level
-local TARGET = { 73, 69, 68 }       -- gates for a score of 100 (a human-like player scores ~88)
+local TARGET = { 48, 46, 44 }       -- gates for a score of 100
 local HOLD = 18                     -- consecutive ticks inside to clear a gate
 local NEAR, FAR = 12, 60            -- distance of the next gate from the ship
 local MIN_X, MAX_X = 40, 440        -- range of the gate centres
 local OVERSHOOT_COST = 4
+local PILOT_INSIDE = 1              -- the pilot stops this far inside the gate
 
 -- Side of x relative to the gate: 0 inside, -1 left, 1 right.
 local function side(gate, x)
@@ -101,7 +102,10 @@ return {
         return "advice.tap.slow"
     end,
 
+    -- Stops as soon as the ship is comfortably inside, as a player would,
+    -- rather than hunting for the exact centre.
     pilot = function(game, state, inp)
+        if math.abs(state.gate.x - game.player.x) <= state.gate.half - PILOT_INSIDE then return end
         Pilot.toward(inp, game, state.gate.x, game.player.y, 20)
     end,
 

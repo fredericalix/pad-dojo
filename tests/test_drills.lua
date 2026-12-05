@@ -54,12 +54,19 @@ return function(H)
             end
         end
     end
-    -- tap: a human-like player (15-tick reaction, inputs held 3 ticks) scores an A.
+    -- tap, two human anchors: a fast player (15-tick reaction, inputs held 3
+    -- ticks) reaches S; a learner (36-tick reaction, inputs held 4 ticks)
+    -- gets a B or an A, never an S.
     local tap = Drills.get("tap")
+    local function gateOf(st) return st.gate.x end
     for level = 1, 3 do
-        local r = run(tap, level, Drills.seed(tap, level, 1), humanLike(tap, 15, 3, function(st) return st.gate.x end))
-        print(string.format("tap L%d human-like: gates %d overshoots %d score %d", level, r.metrics.gates, r.metrics.overshoots, r.score))
-        H.check(r.score >= 80 and r.score <= 94, "tap L" .. level .. " human-like scores A (got " .. r.score .. ")")
+        local seed = Drills.seed(tap, level, 1)
+        local fast = run(tap, level, seed, humanLike(tap, 15, 3, gateOf))
+        local slow = run(tap, level, seed, humanLike(tap, 36, 4, gateOf))
+        print(string.format("tap L%d human-like: fast %d gates %d overshoots score %d | slow %d gates %d overshoots score %d",
+            level, fast.metrics.gates, fast.metrics.overshoots, fast.score, slow.metrics.gates, slow.metrics.overshoots, slow.score))
+        H.check(fast.score >= 95, "tap L" .. level .. " fast human-like scores S (got " .. fast.score .. ")")
+        H.check(slow.score >= 60 and slow.score <= 94, "tap L" .. level .. " slow human-like scores B or A (got " .. slow.score .. ")")
     end
 
     -- draw (rendering only) runs against the strict love.graphics mock.
