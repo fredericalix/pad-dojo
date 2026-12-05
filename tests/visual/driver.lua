@@ -56,6 +56,8 @@ end
 -- Scenarios
 ----------------------------------------------------------------------------
 
+-- Define each scenario as `function SCENARIOS.<name>()` at the start of a
+-- line: tests/visual.sh reads these lines to check the name before running.
 local SCENARIOS = {}
 
 -- Home screen, free play standby, a bullet-pattern session, a wave session,

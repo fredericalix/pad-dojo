@@ -15,8 +15,21 @@ if [ -z "$SCENARIO" ]; then
     echo "usage: tests/visual.sh <scenario>   (scenarios are defined in tests/visual/driver.lua)" >&2
     exit 2
 fi
+# The name becomes a folder name under /tmp/paddojo-shots: no "/" or "..".
+case "$SCENARIO" in
+    *[!A-Za-z0-9_-]*)
+        echo "visual.sh: invalid scenario name '$SCENARIO' (letters, digits, '_' and '-' only)" >&2
+        exit 2 ;;
+esac
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+DRIVER="$ROOT/tests/visual/driver.lua"
+# Scenarios are the driver's `function SCENARIOS.<name>()` definitions.
+if ! grep -q "^function SCENARIOS\.$SCENARIO()" "$DRIVER"; then
+    KNOWN=$(sed -n 's/^function SCENARIOS\.\([A-Za-z0-9_]*\)().*/\1/p' "$DRIVER" | tr '\n' ' ' | sed 's/ $//')
+    echo "visual.sh: unknown scenario '$SCENARIO' (known: $KNOWN)" >&2
+    exit 2
+fi
 LOVE="${LOVE_BIN:-/Applications/love.app/Contents/MacOS/love}"
 IDENTITY="shmup-training-test"
 case "$(uname -s)" in
@@ -35,7 +48,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 cp -R "$ROOT/src" "$ROOT/assets" "$WORK/" || exit 2
 cp "$ROOT/main.lua" "$WORK/app_main.lua" || exit 2
-cp "$ROOT/tests/visual/driver.lua" "$WORK/main.lua" || exit 2
+cp "$DRIVER" "$WORK/main.lua" || exit 2
 sed 's/t\.identity = "shmup-training"/t.identity = "'"$IDENTITY"'"/' "$ROOT/conf.lua" > "$WORK/conf.lua" || exit 2
 # Refuse to run unless the identity rewrite really happened.
 if ! grep -q "t.identity = \"$IDENTITY\"" "$WORK/conf.lua"; then
