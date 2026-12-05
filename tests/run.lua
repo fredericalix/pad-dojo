@@ -5,6 +5,7 @@
 local FILES = {
     "tests/test_i18n.lua",
     "tests/test_freeplay.lua",
+    "tests/test_scenes.lua",
 }
 
 local M = dofile("tests/mock.lua")

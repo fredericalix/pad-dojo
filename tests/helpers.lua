@@ -14,6 +14,9 @@ return function(M)
         love.load()
     end
 
+    -- The free-play scene's application state.
+    function H.app() return require("src.scenes.freeplay").app end
+
     function H.frame(n)
         for _ = 1, (n or 1) do
             M.advance(1 / 60)

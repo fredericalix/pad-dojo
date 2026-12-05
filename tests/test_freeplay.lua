@@ -6,7 +6,7 @@ return function(H, M)
 local frame, key, keyup, tap, check, near = H.frame, H.key, H.keyup, H.tap, H.check, H.near
 local files, joysticks, win = M.files, M.joysticks, M.window
 
-local Input, Profiles, Game, Remap, Menu, Patterns, I18n, Render
+local Input, Profiles, Game, Remap, Menu, Patterns, I18n
 
 -- Fresh start, then refresh the module references (they are reloaded by every boot).
 local function boot()
@@ -16,16 +16,7 @@ local function boot()
     I18n = require("src.i18n")
 end
 
--- Access to main.lua's internal state through the draw function.
-local function app()
-    Render = require("src.render")
-    local captured
-    local original = Render.draw
-    Render.draw = function(a) captured = a original(a) end
-    love.draw()
-    Render.draw = original
-    return captured
-end
+local app = H.app
 
 ----------------------------------------------------------------------------
 -- 1. Start without a gamepad, every layout

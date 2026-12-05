@@ -10,7 +10,7 @@ local Menu = {
     armed = false,   -- pending confirmation before clearing the records
 }
 
--- `app` provides the application functions (see main.lua).
+-- `app` provides the application functions (see src/scenes/freeplay.lua).
 -- Each row carries the key of its label (`id`), translated when drawn.
 function Menu.build(app)
     local function settings() return Profiles.data.settings end
