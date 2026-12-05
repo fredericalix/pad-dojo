@@ -157,4 +157,9 @@ return {
     ["glow.unavailable"] = "unavailable",
     ["notice.glow"] = "Glow: %s",
     ["notice.no_glow"] = "Glow unavailable: shaders or canvases not supported",
+
+    ["drill.tap.name"] = "Precision tap",
+    ["measure.gates"] = "Gates cleared", ["measure.overshoots"] = "Overshoots",
+    ["advice.tap.overshoot"] = "You pass the gate: tap shorter, or focus as you arrive.",
+    ["advice.tap.slow"] = "Faster: one short tap, then hold still.",
 }

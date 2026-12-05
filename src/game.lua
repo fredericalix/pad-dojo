@@ -2,6 +2,7 @@
 -- Advances in fixed 1/60 s ticks; no dependency on rendering.
 local Patterns = require("src.patterns")
 local Waves = require("src.waves")
+local Grading = require("src.grading")
 
 local Game = {}
 Game.__index = Game
@@ -21,6 +22,12 @@ local atan2 = math.atan2 or math.atan
 
 Game.HIT_R, Game.GRAZE_R = HIT_R, GRAZE_R
 Game.BOMB_STOCK, Game.BOMB_COOLDOWN = BOMB_STOCK, BOMB_COOLDOWN
+-- Player movement per tick along one axis (autopilots plan with these).
+Game.SPEED_TICK, Game.FOCUS_TICK = SPEED / 60, FOCUS_SPEED / 60
+
+-- Screen pollution: the field is cut into eight 60-unit columns; a column is
+-- polluted when it holds an enemy bullet in the lower two thirds.
+local COLUMN_W, COLUMNS, POLLUTION_Y = 60, 8, 213
 
 local SHAPES = {
     square  = { half = 13, hp = 8 },
@@ -51,7 +58,7 @@ end
 function Game.new()
     local g = setmetatable({}, Game)
     g.level, g.duration, g.seed = 2, 60, 1
-    g.mode = "session"   -- "session" (bullet patterns) or "waves" (enemy waves)
+    g.mode = "session"   -- "session" (bullet patterns), "waves" (enemy waves) or "drill"
     g.autoFire = false
     g:reset()
     return g
@@ -60,6 +67,16 @@ end
 function Game:configure(level, duration, seed, mode)
     self.level, self.duration, self.seed = level, duration, seed
     self.mode = mode or "session"
+    self.drill = nil
+    self:reset()
+end
+
+-- Drill mode: `def` is a drill module (see src/drills/init.lua). Like
+-- configure, it does not start the run; start() calls def.setup.
+function Game:configureDrill(def, level, seed)
+    self.level, self.duration, self.seed = level, def.duration[level], seed
+    self.mode = "drill"
+    self.drill = { def = def, level = level, seed = seed, state = nil }
     self:reset()
 end
 
@@ -74,8 +91,14 @@ function Game:reset()
     self.schedule, self.cursor = nil, 1
     self.waveDefs, self.wave = nil, nil
     -- waves, cleared, escaped, clearTicks: wave-mode measures.
-    self.stats = { hits = 0, bombs = 0, graze = 0, kills = 0, waves = 0, cleared = 0, escaped = 0, clearTicks = 0 }
+    -- travel: units moved by the player; pollutionSum / pollutionTicks: sum
+    -- of the polluted columns over the running ticks, and their number.
+    self.stats = { hits = 0, bombs = 0, graze = 0, kills = 0, waves = 0, cleared = 0, escaped = 0, clearTicks = 0,
+        travel = 0, pollutionSum = 0, pollutionTicks = 0 }
     self.bombStock, self.bombCd, self.bombRequested = BOMB_STOCK, 0, false
+    -- True only during the tick a hit or a bomb happened.
+    self.justHit, self.justBombed = false, false
+    if self.drill then self.drill.state = nil end
     self.flash = 0
     self.result = nil
 end
@@ -85,6 +108,12 @@ function Game:start()
     if self.mode == "waves" then
         self.waveDefs = Waves.schedule(self.seed, 400)
         self.wave = { index = 0, active = false, nextAt = 60, queue = {}, cursor = 1, alive = 0, escaped = 0, start = 0 }
+    elseif self.mode == "drill" then
+        -- No pattern schedule and no wave: the field holds only what the
+        -- drill spawns.
+        local d = self.drill
+        self.bombStock = d.def.bombs
+        d.state = d.def.setup(self, d.level, love.math.newRandomGenerator(self.seed))
     else
         self.schedule = Patterns.schedule(self.seed, self.level, self.duration)
     end
@@ -103,16 +132,23 @@ function Game:addFx(kind, x, y, life, size)
     self.fx[#self.fx + 1] = { kind = kind, x = x, y = y, life = life, max = life, size = size }
 end
 
-local function spawnEnemy(self, ev)
+-- Adds an enemy and returns it. `ev`: shape ("square", "diamond", "big"),
+-- x, y (default -30), move (see updateEnemies), optional kind and phase (a
+-- pattern emitter), fire (single aimed shots), hp (overrides the shape's hit
+-- points), invincible (shots hit it but never take hit points away).
+function Game:spawn(ev)
     local shape = SHAPES[ev.shape]
-    self.enemies[#self.enemies + 1] = {
+    local e = {
         shape = ev.shape, half = shape.half, hp = ev.hp or shape.hp,
         x = ev.x, x0 = ev.x, y = ev.y or -30,
         move = ev.move, state = "enter", age = 0, timer = 0, vy = 0, flash = 0,
         em = ev.kind and Patterns.emitter(ev.kind, self.level, ev.phase or 0) or nil,
         fire = ev.fire,       -- single aimed shots (wave mode)
         inWave = ev.inWave,   -- belongs to the current wave
+        invincible = ev.invincible,
     }
+    self.enemies[#self.enemies + 1] = e
+    return e
 end
 
 -- Wave mode: starts the next wave when it is due, then spawns its ships
@@ -129,7 +165,7 @@ local function advanceWaves(self)
         while w.queue[w.cursor] and w.start + w.queue[w.cursor].dt <= self.tick do
             local ev = w.queue[w.cursor]
             ev.inWave = true
-            spawnEnemy(self, ev)
+            self:spawn(ev)
             w.alive = w.alive + 1
             w.cursor = w.cursor + 1
         end
@@ -165,6 +201,7 @@ end
 local function hit(self)
     local p = self.player
     self.stats.hits = self.stats.hits + 1
+    self.justHit = true
     p.invuln = HIT_INVULN
     self.flash = 18
     self:addFx("hit", p.x, p.y, 24, 46)
@@ -176,8 +213,12 @@ local function updatePlayer(self, inp)
     -- Normalised diagonals: same speed as along one axis.
     if dx ~= 0 and dy ~= 0 then dx, dy = dx * DIAG, dy * DIAG end
     local speed = inp.focus and FOCUS_SPEED or SPEED
+    local x0, y0 = p.x, p.y
     p.x = clamp(p.x + dx * speed * DT, 10, W - 10)
     p.y = clamp(p.y + dy * speed * DT, 16, H - 12)
+    if p.x ~= x0 or p.y ~= y0 then
+        self.stats.travel = self.stats.travel + math.sqrt((p.x - x0) ^ 2 + (p.y - y0) ^ 2)
+    end
     p.focus = inp.focus
     if p.invuln > 0 then p.invuln = p.invuln - 1 end
 
@@ -207,6 +248,7 @@ local function updatePlayer(self, inp)
             end
             self.bullets = {}
             self.bombCd = BOMB_COOLDOWN
+            self.justBombed = true
             if p.invuln < BOMB_INVULN then p.invuln = BOMB_INVULN end
             self:addFx("bomb", p.x, p.y, 36, 520)
             if self.phase == "run" then
@@ -217,7 +259,25 @@ local function updatePlayer(self, inp)
     end
 end
 
-local function updateEnemies(self)
+-- Direct contact between an enemy and the player.
+local function touch(self, e)
+    local p = self.player
+    if not e.dead and p.invuln <= 0 then
+        local dx, dy = math.abs(p.x - e.x), math.abs(p.y - e.y)
+        local hits
+        if e.shape == "diamond" then
+            hits = dx + dy < e.half + HIT_R
+        else
+            hits = dx < e.half + HIT_R and dy < e.half + HIT_R
+        end
+        if hits then hit(self) end
+    end
+end
+
+-- Moves the enemies and runs their emitters. Move kinds: "drift", "straight"
+-- (vx, vy per tick; vx = vy = 0 keeps the enemy still), "dive", and anything
+-- else parks (enter, hold, leave). `noContact`: the caller checks contact.
+local function updateEnemies(self, noContact)
     local p = self.player
     for _, e in ipairs(self.enemies) do
         local m = e.move
@@ -285,17 +345,7 @@ local function updateEnemies(self)
             end
         end
 
-        -- Direct contact with the player.
-        if not e.dead and p.invuln <= 0 then
-            local dx, dy = math.abs(p.x - e.x), math.abs(p.y - e.y)
-            local touch
-            if e.shape == "diamond" then
-                touch = dx + dy < e.half + HIT_R
-            else
-                touch = dx < e.half + HIT_R and dy < e.half + HIT_R
-            end
-            if touch then hit(self) end
-        end
+        if not noContact then touch(self, e) end
     end
 end
 
@@ -308,7 +358,7 @@ local function updateShots(self)
             for _, e in ipairs(self.enemies) do
                 if not e.dead and math.abs(s.x - e.x) < e.half + 2 and math.abs(s.y - e.y) < e.half + 8 then
                     s.dead = true
-                    e.hp = e.hp - 1
+                    if not e.invincible then e.hp = e.hp - 1 end
                     e.flash = 3
                     if e.hp <= 0 then
                         e.dead, e.killed = true, true
@@ -355,50 +405,95 @@ local function updateFx(self)
     compact(self.fx)
 end
 
+-- Counts the polluted columns of this tick (see COLUMN_W).
+local polluted = {}
+local function measurePollution(self)
+    local n = 0
+    for c = 0, COLUMNS - 1 do polluted[c] = false end
+    for _, b in ipairs(self.bullets) do
+        if b.y > POLLUTION_Y and b.y <= H and b.x >= 0 and b.x < W then
+            local c = math.floor(b.x / COLUMN_W)
+            if not polluted[c] then
+                polluted[c] = true
+                n = n + 1
+            end
+        end
+    end
+    self.stats.pollutionSum = self.stats.pollutionSum + n
+    self.stats.pollutionTicks = self.stats.pollutionTicks + 1
+end
+
+local function finish(self)
+    self.phase = "done"
+    local st = self.stats
+    if self.mode == "drill" then
+        local def = self.drill.def
+        local m = def.metrics(self, self.drill.state)
+        self.result = {
+            mode = "drill", drill = def.id, level = self.level, seed = self.seed,
+            hits = st.hits, bombs = st.bombs, graze = st.graze, kills = st.kills,
+            metrics = m, score = Grading.clamp(def.score(m, self.level)),
+        }
+        return
+    end
+    self.result = {
+        mode = self.mode,
+        hits = st.hits, bombs = st.bombs, graze = st.graze, kills = st.kills,
+        -- Wave mode: waves cleared, waves faced, enemies escaped,
+        -- average duration of a cleared wave (in ticks).
+        cleared = st.cleared, waves = st.waves, escaped = st.escaped,
+        avg = (st.cleared > 0) and math.floor(st.clearTicks / st.cleared + 0.5) or 0,
+        level = self.level, duration = self.duration, seed = self.seed,
+    }
+end
+
 -- Advances by one tick. `inp`: { dx, dy, fire, focus }.
 function Game:step(inp)
     if self.phase == "done" then
         updateFx(self)
         return
     end
+    self.justHit, self.justBombed = false, false
+    local running = self.phase == "run"
 
     updatePlayer(self, inp)
+    if running then self.tick = self.tick + 1 end
 
-    if self.phase == "run" then
-        self.tick = self.tick + 1
-        if self.mode == "waves" then
-            advanceWaves(self)
-        else
-            local sched = self.schedule
-            while sched[self.cursor] and sched[self.cursor].tick <= self.tick do
-                spawnEnemy(self, sched[self.cursor])
-                self.cursor = self.cursor + 1
+    if self.mode == "drill" then
+        -- Every collision with the player is resolved before the drill's
+        -- update, so update sees the hits and the bomb of the current tick
+        -- (justHit, justBombed). Enemies move after update; bullets spawned
+        -- by update or by emitters first move on the next tick.
+        updateBullets(self)
+        for _, e in ipairs(self.enemies) do touch(self, e) end
+        local def = self.drill.def
+        if running and def.update then def.update(self, self.drill.state) end
+        updateEnemies(self, true)
+        updateShots(self)
+    else
+        if running then
+            if self.mode == "waves" then
+                advanceWaves(self)
+            else
+                local sched = self.schedule
+                while sched[self.cursor] and sched[self.cursor].tick <= self.tick do
+                    self:spawn(sched[self.cursor])
+                    self.cursor = self.cursor + 1
+                end
             end
         end
+        updateEnemies(self)
+        updateShots(self)
+        updateBullets(self)
     end
-
-    updateEnemies(self)
-    updateShots(self)
-    updateBullets(self)
     if self.wave then closeWaves(self) end
     compact(self.shots)
     compact(self.enemies)
     compact(self.bullets)
+    if running then measurePollution(self) end
     updateFx(self)
 
-    if self.phase == "run" and self.tick >= self.total then
-        self.phase = "done"
-        local st = self.stats
-        self.result = {
-            mode = self.mode,
-            hits = st.hits, bombs = st.bombs, graze = st.graze, kills = st.kills,
-            -- Wave mode: waves cleared, waves faced, enemies escaped,
-            -- average duration of a cleared wave (in ticks).
-            cleared = st.cleared, waves = st.waves, escaped = st.escaped,
-            avg = (st.cleared > 0) and math.floor(st.clearTicks / st.cleared + 0.5) or 0,
-            level = self.level, duration = self.duration, seed = self.seed,
-        }
-    end
+    if running and self.tick >= self.total then finish(self) end
 end
 
 return Game

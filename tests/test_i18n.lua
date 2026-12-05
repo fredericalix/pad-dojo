@@ -48,7 +48,10 @@ return function(H)
             used = used + 1
             check(en[k] ~= nil, "key used but missing: " .. k .. " (" .. path .. ")")
         end
-        for k in src:gmatch('id = "([%w_.]+)"') do check(en[k] ~= nil, "menu label missing: " .. k) end
+        -- Menu items are labelled by their id; a drill's id is not a label.
+        if not path:find("^src/drills/") then
+            for k in src:gmatch('id = "([%w_.]+)"') do check(en[k] ~= nil, "menu label missing: " .. k) end
+        end
         -- No hard-coded accented text left outside comments.
         for line in src:gmatch("[^\n]+") do
             local code = line:gsub("%-%-.*$", "")

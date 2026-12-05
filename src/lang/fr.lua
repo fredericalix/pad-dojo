@@ -170,4 +170,9 @@ return {
     ["glow.unavailable"] = "indisponible",
     ["notice.glow"] = "Halo lumineux : %s",
     ["notice.no_glow"] = "Halo indisponible : shaders ou canvas non pris en charge",
+
+    ["drill.tap.name"] = "Tap de précision",
+    ["measure.gates"] = "Portes franchies", ["measure.overshoots"] = "Dépassements",
+    ["advice.tap.overshoot"] = "Vous dépassez la porte : tapez plus court, ou focus à l'arrivée.",
+    ["advice.tap.slow"] = "Plus vite : un tap bref, puis ne bougez plus.",
 }

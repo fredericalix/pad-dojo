@@ -157,4 +157,9 @@ return {
     ["glow.unavailable"] = "利用不可",
     ["notice.glow"] = "グロー効果：%s",
     ["notice.no_glow"] = "グロー効果は利用できません（シェーダーまたはキャンバス非対応）",
+
+    ["drill.tap.name"] = "精密タップ",
+    ["measure.gates"] = "クリアしたゲート", ["measure.overshoots"] = "行き過ぎ",
+    ["advice.tap.overshoot"] = "ゲートを通り過ぎています。短く押すか、手前で低速移動に。",
+    ["advice.tap.slow"] = "もっと速く。短く一回押して、すぐ止まる。",
 }
