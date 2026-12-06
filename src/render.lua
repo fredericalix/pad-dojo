@@ -432,12 +432,17 @@ local function drawExamPause()
     centered(T("pause.title"), top + 16, Ui.TITLE_SIZE, C.accent)
     centered(Gfx.fit(T("exam.paused"), 12, 380), top + 50, 12, C.warn)
     for i, item in ipairs(Menu.items) do
-        Ui.row(44, top + 76 + (i - 1) * rowH, 392, rowH, { label = T(item.id), selected = (i == Menu.index) })
+        Ui.row(44, top + 76 + (i - 1) * rowH, 392, rowH, {
+            label = T(item.id),
+            value = item.value and item.value() or nil,
+            adjust = item.left ~= nil,
+            selected = (i == Menu.index),
+        })
     end
     local helpY = top + 76 + rows * rowH + 20
     Gfx.color(C.line, 0.8)
     lg.rectangle("fill", 60, helpY - 10, 360, 1)
-    centered(Gfx.fit(T("drill.help_select"), 11, 392), helpY, 11, C.dim)
+    centered(Gfx.fit(T("pause.help1"), 11, 392), helpY, 11, C.dim)
     centered(Gfx.fit(T("pause.help2"), 11, 392), helpY + 16, 11, C.dim)
 end
 
@@ -448,7 +453,7 @@ local function drawPause(app)
     end
     backdrop()
     centered(T("pause.title"), 66, Ui.TITLE_SIZE, C.accent)
-    local y0, rowH = 112, 26        -- dense rows: fifteen of them
+    local y0, rowH = 112, 24        -- dense rows: seventeen of them
     for i, item in ipairs(Menu.items) do
         local value = item.value and item.value() or nil
         Ui.row(36, y0 + (i - 1) * rowH, FW - 72, rowH, {

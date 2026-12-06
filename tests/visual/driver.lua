@@ -286,7 +286,7 @@ function SCENARIOS.drill()
         end)
         wait(4.0) shot("demo-" .. id .. "-l" .. level)
         unfreeze()
-        tap("escape") tap("down") tap("down") tap("return")    -- pause, quit the drill
+        tap("escape") tap("up") tap("return")    -- pause, quit the drill
         wait(0.5)
     end
     demoOf("reach", function(g) return g.drill.state.held >= 6 end)
@@ -354,7 +354,7 @@ function SCENARIOS.drill()
     end)
     wait(10.0) shot("demo-bomb-l2-bombed")
     unfreeze()
-    tap("escape") tap("down") tap("down") tap("return")
+    tap("escape") tap("up") tap("return")
     wait(0.5)
     quit()
 end
@@ -562,7 +562,7 @@ function SCENARIOS.daily()
     tap("return")                                   -- next attempt
     wait(2.4) endRun()
     wait(1.5) tap("return")                         -- third attempt...
-    wait(0.5) tap("escape") tap("down") tap("down") tap("return")    -- ...left from the pause list
+    wait(0.5) tap("escape") tap("up") tap("return")    -- ...left from the pause list
     wait(0.6) views("overview-mid", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 } })
     -- The panel's persistent line while progress is not being saved.
     at(function() require("src.progress").writeFailed = true end)

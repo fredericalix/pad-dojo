@@ -409,7 +409,8 @@ If the graphics card cannot create the shaders or canvases, the setting shows
 ### Sound
 
 Sound effects and music each have their own level: off, low, medium (the
-default) or high.
+default) or high. Both are set in the settings, and in every pause menu
+(a drill, free play, the daily exam) without leaving the game.
 
 - **Sound effects** are computed by the program at launch, in the manner of
   8-bit sound chips; there is no sound file. In a game: your shots, an enemy

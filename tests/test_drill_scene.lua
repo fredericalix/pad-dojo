@@ -20,7 +20,7 @@ return function(H, M)
     H.tap("return") H.frame(2) H.check(s.phase == "run", "resume")
     local pad = H.pad("Pad", true) love.joystickadded(pad) love.joystickremoved(pad) H.frame(2)
     H.check(s.phase == "paused", "unplugging pauses")
-    H.tap("down") H.tap("down") H.tap("return") H.frame(12)
+    H.tap("up") H.tap("return") H.frame(12)     -- last row of the pause list: quit
     H.check(select(2, Scenes.current()) ~= "drill" and #got == 0, "quitting records nothing")
     -- A full attempt.
     Scenes.switch("drill", { drill = "tap", level = 1, source = "free", tutorial = false })
@@ -290,7 +290,7 @@ return function(H, M)
     H.frame(125) button("start")
     H.check(s.phase == "paused", "pad: Start pauses")
     button("b") H.check(s.phase == "run", "pad: B resumes")
-    button("start") button("dpdown") button("dpdown") button("a") H.frame(10)
+    button("start") button("dpup") button("a") H.frame(10)      -- last row of the pause list: quit
     H.check(scene() == "drills", "pad: quit back to the library")
     button("b") H.frame(10)
     H.check(scene() == "home", "pad: B leaves the library")

@@ -25,6 +25,7 @@ local Drills = require("src.drills")
 local Game = require("src.game")
 local Grading = require("src.grading")
 local Profiles = require("src.profiles")
+local Actions = require("src.actions")
 local Progress = require("src.progress")
 local Library = require("src.scenes.drills")
 local Input = require("src.input")
@@ -133,9 +134,20 @@ end
 -- Lists: pause and result card
 ----------------------------------------------------------------------------
 
+-- The pause list also sets the two sound levels, without leaving the drill.
 Drill.pauseList = Ui.List.new({
     { id = "drill.resume", action = function() resume() end },
     { id = "drill.retry", action = function() newAttempt(false) end },
+    {
+        id = "settings.sfx", adjust = true,
+        value = function() return T("volume." .. Profiles.data.settings.sfx) end,
+        action = function(dir) Actions.cycleSfx(dir or 1) end,
+    },
+    {
+        id = "settings.music", adjust = true,
+        value = function() return T("volume." .. Profiles.data.settings.music) end,
+        action = function(dir) Actions.cycleMusic(dir or 1) end,
+    },
     { id = "drill.quit", action = function() exit() end },
 })
 
@@ -565,7 +577,7 @@ local function drawPause()
     Ui.card(60, 196, 360, rows * rowH + 116)
     Ui.centered(T("pause.title"), 212, Ui.TITLE_SIZE, C.accent)
     Drill.pauseList:draw(68, 256, 344, rowH)
-    cardHelp({ T("drill.help_select"), T("pause.help2") }, 256 + rows * rowH + 18, 60, 360)
+    cardHelp({ T("pause.help1"), T("pause.help2") }, 256 + rows * rowH + 18, 60, 360)
 end
 
 ----------------------------------------------------------------------------

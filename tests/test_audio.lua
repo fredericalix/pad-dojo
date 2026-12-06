@@ -217,6 +217,22 @@ return function(H, M)
     H.tap("escape") H.frame(20)
     H.check(H.near(free.volume, full), "and resuming brings it back")
 
+    -- The pause menu sets both levels without leaving the game.
+    H.tap("escape")
+    local Menu = require("src.menu")
+    local at = {}
+    for i, item in ipairs(Menu.items) do at[item.id] = i end
+    H.check(at["settings.sfx"] and at["settings.music"], "free play's pause menu has both sound rows")
+    Menu.index = at["settings.music"]
+    H.tap("right") H.frame(20)
+    H.check(settings().music == 3 and H.near(free.volume, 1.00 * 0.55 * 0.35), "right raises the music, heard at once")
+    H.tap("left")
+    Menu.index = at["settings.sfx"]
+    H.tap("left")
+    H.check(settings().music == 2 and settings().sfx == 1, "left lowers a level")
+    H.tap("right")
+    H.tap("escape") H.frame(20)
+
     -- The exam has its own track.
     scenes().switch("freeplay", { exam = { mode = "session", level = 2, seed = 7, duration = 60,
         onDone = function() end, returnTo = "home" } })
@@ -236,6 +252,35 @@ return function(H, M)
     settings().music = 3
     H.frame(40)
     H.check(drill.playing and drill.plays == 2 and H.near(drill.volume, 1.00 * 0.55), "music back on: the track restarts")
+
+    -- A drill's pause list has the two rows as well, between retry and quit.
+    H.tap("escape")
+    local Drill = require("src.scenes.drill")
+    local ids = {}
+    for i, item in ipairs(Drill.pauseList.items) do ids[i] = item.id end
+    H.check(Drill.phase == "paused" and table.concat(ids, ",") == "drill.resume,drill.retry,settings.sfx,settings.music,drill.quit",
+        "drill pause list: resume, retry, sound effects, music, quit")
+    H.tap("down") H.tap("down") H.tap("left")
+    H.check(settings().sfx == 1, "left on the effects row lowers them")
+    H.tap("return")
+    H.check(settings().sfx == 2 and Drill.phase == "paused", "confirm raises them and stays in the pause list")
+    H.tap("down") H.tap("left")
+    H.check(settings().music == 2, "the music row changes the music")
+    H.tap("escape")
+    H.check(Drill.phase ~= "paused", "back resumes the drill")
+
+    -- The exam's pause menu too, between resume and abandon.
+    scenes().switch("freeplay", { exam = { mode = "session", level = 2, seed = 7, duration = 60,
+        onDone = function() end, returnTo = "home" } })
+    H.tap("return") H.frame(5) H.tap("escape")
+    Menu = require("src.menu")
+    ids = {}
+    for i, item in ipairs(Menu.items) do ids[i] = item.id end
+    H.check(table.concat(ids, ",") == "menu.resume,settings.sfx,settings.music,exam.abandon",
+        "exam pause menu: resume, sound effects, music, abandon")
+    H.tap("down") H.tap("right")
+    H.check(settings().sfx == 3, "the exam's pause menu changes the effects")
+    H.tap("escape")
 
     -- Missing files: silence, no error; one missing track does not stop the others.
     reset() musicFiles(false) H.boot()

@@ -12,18 +12,38 @@ local Menu = {
     armed = false,   -- pending confirmation before clearing the records
 }
 
+local function settings() return Profiles.data.settings end
+
+-- The two sound levels, offered in every pause menu.
+local function soundRows()
+    return {
+        id = "settings.sfx",
+        value = function() return T("volume." .. settings().sfx) end,
+        left = function() Actions.cycleSfx(-1) end,
+        right = function() Actions.cycleSfx(1) end,
+    }, {
+        id = "settings.music",
+        value = function() return T("volume." .. settings().music) end,
+        left = function() Actions.cycleMusic(-1) end,
+        right = function() Actions.cycleMusic(1) end,
+    }
+end
+
 -- `app` provides the application functions (see src/scenes/freeplay.lua).
 -- Each row carries the key of its label (`id`), translated when drawn.
--- During an exam (app.exam) the menu only resumes or abandons it.
+-- During an exam (app.exam) the menu only resumes or abandons it, and sets
+-- the sound: nothing that changes the exam.
 function Menu.build(app)
+    local sfx, music = soundRows()
     if app.exam then
         Menu.items = {
             { id = "menu.resume", confirm = app.resume },
+            sfx,
+            music,
             { id = "exam.abandon", confirm = app.abandonExam },
         }
         return
     end
-    local function settings() return Profiles.data.settings end
     Menu.items = {
         { id = "menu.resume", confirm = app.resume },
         { id = "menu.restart", confirm = app.restart },
@@ -70,6 +90,8 @@ function Menu.build(app)
             left = function() Actions.cycleLanguage(-1) end,
             right = function() Actions.cycleLanguage(1) end,
         },
+        sfx,
+        music,
         { id = "menu.table", hint = "Tab", confirm = app.openTable },
         {
             id = "menu.clear",
