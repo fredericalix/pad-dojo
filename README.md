@@ -1,8 +1,16 @@
 # Pad Dojo
 
-Pad Dojo (パッド道場) is a training bench for leverless (all-button) controllers:
-a minimal vertical shoot 'em up for trying out several button layouts, playing a
-short timed session, and comparing the layouts with each other.
+Pad Dojo (パッド道場) is a training bench for shoot 'em up players, built around
+the controller. It has two halves:
+
+- **Training**: thirteen short drills, each teaching one technique of the genre
+  (tapping, streaming, cutbacks, focus, bombs...), with a tutorial card, a
+  demonstration by a ghost ship, a score out of 100 and a grade. A daily
+  session picks four blocks for you every day; grades, belts and badges track
+  your progress.
+- **Free play**: a minimal vertical shoot 'em up for trying out button layouts
+  on leverless (all-button) controllers: timed sessions, bullet patterns or
+  enemy waves, and a table comparing four layout profiles.
 
 It is written for LÖVE 11.5 in pure Lua, with no images and no sound: everything
 is drawn with simple shapes. The interface is available in English, French and
@@ -49,114 +57,166 @@ Copy `love.app` to `/Applications`, then:
 
 ## Quick start
 
-1. The program starts in free practice: no enemies, no timer. Move around and
-   check that every button lights up its action in the panel.
-2. Press **F5** to bind the buttons of the active profile, **F1** to **F4** to
-   switch profile.
-3. Press **Enter** (or the Restart action) to start a timed session. Enemies
-   only appear during a session.
-4. Press **Tab** to compare the best results of the four profiles.
+The program opens on the home screen:
 
-## Controller
-
-Any controller seen by the system works. An XInput controller (for example a
-Haute42 running GP2040-CE) is recognised as a gamepad; otherwise the program
-reads buttons, hat and axes directly. Hot-plugging is supported.
-
-The panel always shows the identifier of the last input received:
-
-| Identifier | Meaning |
+| Menu | What it does |
 |---|---|
-| `pad:a`, `pad:dpup`, `pad:leftshoulder` | button of a recognised gamepad |
-| `pad:leftx+`, `pad:triggerleft+` | axis or trigger of a recognised gamepad |
-| `joy:b3` | button 3 of a raw joystick |
-| `joy:h1u` | hat 1 pushed up (`u`, `d`, `l`, `r`) |
-| `joy:a2-` | axis 2 pushed in the negative direction |
-| `key:space` | keyboard key |
+| Daily session | four blocks picked for you every day (about ten minutes) |
+| Drills | the library: one technique at a time, with a demonstration |
+| Free play | the layout bench: bullet patterns or enemy waves |
+| Progress | grades, belts and badges |
+| Settings | bindings, profiles, language, display |
+| Quit | leave (everything is already saved) |
 
-All ten actions can be rebound, directions included: a direction can be placed
-on any button. If two opposite directions are held at the same time, the last
-input wins.
+Menus are driven with the directions (or the arrow keys), **Fire** or **Enter**
+to confirm, **Focus** or **Esc** to go back. Every screen shows its keys at the
+bottom.
 
-As long as the directions stay on the D-pad, the controller firmware cleans up
-opposite directions itself (SOCD setting) before the program sees them. Once
-they are placed on other buttons, the rule above applies.
+1. Open **Settings**, choose **Remap inputs** and bind your controller (see
+   [Remap mode](#remap-mode-f5)).
+2. Open **Drills** and start with *Precision tap*: read the card, watch the
+   demonstration, then play the attempt.
+3. Come back every day for the **Daily session**.
 
-## Keyboard
+The panel beside the playfield (under it in TATE) shows the active profile,
+the state of the screen, the ten actions lit up as they are pressed, the
+direction held and the identifier of the last raw input.
 
-### Fixed keys
+## Drills
 
-| Key | Effect |
+Each drill lasts 40 or 45 seconds, has three levels, and ends with a score
+from 0 to 100, a grade, the measures behind the score and one line of advice.
+There is no death: a hit costs points. The library shows the drills theme by
+theme; the "#" column is the recommended order, and the first drill never
+attempted is marked as the next one.
+
+| # | Theme | Drill | Length | What it trains |
+|---|---|---|---|---|
+| 1 | Pad control | Precision tap | 40 s | one short tap moves the ship a few pixels: stop exactly where you aim |
+| 2 | Pad control | Reach the mark | 40 s | cross the screen at full speed, then stop dead on a spot |
+| 6 | Pad control | Focus switch | 45 s | focus to thread the narrow gaps, full speed for the long moves |
+| 3 | Aimed shots | Tap-dodge | 45 s | a small tap aside makes an aimed burst miss, without leaving your spot |
+| 5 | Aimed shots | Streaming | 45 s | drift slowly and steadily so that aimed shots land behind you in one tidy line |
+| 9 | Aimed shots | Cutback | 45 s | before running out of room, flick toward the wall to open a gap and cut back through it |
+| 13 | Aimed shots | Herding | 45 s | misdirection: be away when the emitter aims, then slip into the spot it left clean |
+| 4 | Static shots | Safe lanes | 40 s | sit in the middle of a static pattern's lane, and change lane when it shifts |
+| 11 | Static shots | Static and aimed | 45 s | stay in the lane between fixed fans and dodge each aimed shot with a small step |
+| 10 | Reading | Bullet rain | 45 s | read random groups of bullets while they are high and drift early into the gap |
+| 12 | Reading | Look ahead | 45 s | watch the emitters at the top and cross over before their wall drops |
+| 7 | Attack and bombs | Priority target | 45 s | get under the flashing big ship and focus your fire to destroy it before it shoots |
+| 8 | Attack and bombs | Reflex bomb | 45 s | when a wall has no gap, bomb at once (a bomb you die with is wasted) |
+
+A drill opened for the first time starts with its **tutorial card** (what the
+technique is, when to use it, the usual mistake), followed by a
+**demonstration** of up to 15 seconds by a ghost ship (Fire or Enter skips it),
+then a 3-2-1 countdown and the attempt. The result card offers Retry, Next
+level, Replay the tutorial and Back. Most drills use a fixed seed per level,
+so the demonstration shows the very layout you are about to face; Priority
+target, Reflex bomb, Bullet rain and Look ahead draw a new one at every attempt.
+Only Reflex bomb gives bombs (unlimited); the other drills give none.
+
+## Grades and belts
+
+### Grades
+
+| Grade | Score |
 |---|---|
-| F1 to F4 | select the layout profile |
-| F5 | bind the buttons of the active profile |
-| F6 | rename the active profile |
-| F7 | change difficulty (Easy, Normal, Hard) |
-| F8 | session duration: 60 or 120 seconds |
-| F9 | new random seed |
-| F10 | screen rotation (TATE): none, 90° clockwise, 90° counter-clockwise |
-| F11 | fullscreen |
-| F12 | language: English, French, Japanese |
-| Backspace | training mode: bullet patterns or enemy waves |
-| Tab | comparison table of the four profiles |
-| Enter | start or restart the session, confirm in menus |
-| Esc | pause menu, or close the current screen |
+| S | 95 and more |
+| A | 80 to 94 |
+| B | 60 to 79 |
+| C | 40 to 59 |
+| none | under 40 |
 
-All these settings are also in the pause menu, which can be driven from the
-controller (handy on a laptop where the F keys need the Fn key).
+The **usual score** of a drill level is the median of its last five scores
+(the lower middle one when there are four); it exists from the third attempt.
+It is what the library, the progress screen and the belts use, so one lucky
+run does not change your grade. The progress screen also shows the best score
+and the **regularity**: the share of the last ten scores at 60 or more (B or
+better).
 
-### Keyboard fallback (playing without a controller)
+In the grade cells, a dash means "never tried" and a dim dot means "tried,
+but below C". Before the third attempt, the library and the progress screen
+show the best grade, dimmed.
 
-These keys are identified by their physical position. The AZERTY column gives
-the matching key on a French keyboard.
+### Belts
 
-| Action | QWERTY | AZERTY |
-|---|---|---|
-| Up, Down, Left, Right | arrow keys | arrow keys |
-| Fire | Z | W |
-| Focus | Left Shift | Left Shift |
-| Bomb | X | X |
-| Autofire | C | C |
-| Pause | P | P |
-| Restart | R | R |
+Each drill earns points at each of its three levels from its usual grade:
+C 1, B 2, A 3, S 4, so 12 points per drill at most. A belt is the share of the
+points reached, per theme (the drills of the theme) and overall (all thirteen
+drills):
 
-They can be rebound just like the controller inputs.
+| Belt | From |
+|---|---|
+| White | 0% |
+| Yellow | 10% |
+| Orange | 25% |
+| Green | 40% |
+| Blue | 55% |
+| Brown | 75% |
+| Black | 90% |
 
-## Languages (F12)
+Belts and the daily picks count every layout together. The progress screen can
+filter the skills, grades and curves by layout profile (all layouts, F1 to F4).
 
-The program starts in English on first use. F12, or the "Language" row of the
-pause menu, cycles through English, French and Japanese. The choice is kept in
-the save file.
+## Badges
 
-LÖVE's default font has no Japanese glyphs, so the project bundles Noto Sans JP
-(`assets/fonts/NotoSansJP-Regular.otf`, 4.5 MB), distributed under the SIL Open
-Font License 1.1: the licence text is in `assets/fonts/OFL.txt` and must stay
-with the font if the project is redistributed. Rendering is therefore the same
-on Windows, Ubuntu and macOS.
+Twenty badges, earned once and never lost:
 
-Latin text keeps LÖVE's default font; Noto Sans JP is only used for Japanese
-characters. Profile names can also be typed in Japanese, whatever the interface
-language.
+| Badge | How to earn it |
+|---|---|
+| First Steps | Finish your first training attempt. |
+| Dojo Student | Read the tutorial of all 13 drills. |
+| Flawless Form | Score 95 or more in a drill (grade S). |
+| Pad Whisperer | Usual score of 80 or more at level 1 in every Pad control drill. |
+| Sharpshooter | Usual score of 80 or more at level 1 in every Aimed shots drill. |
+| Steady Hands | Usual score of 80 or more at level 1 in every Static shots drill. |
+| Bullet Reader | Usual score of 80 or more at level 1 in every Reading drill. |
+| Demolition Crew | Usual score of 80 or more at level 1 in every Attack and bombs drill. |
+| Black Belt | Reach the black belt (90% of the points) in one theme. |
+| Grand Master | Reach the black belt in all five themes. |
+| Three in a Row | Train three days in a row. |
+| Full Week | Train seven days in a row. |
+| Iron Habit | Train 30 days in a row. |
+| Hundred Runs | Finish 100 attempts. |
+| Dojo Veteran | Finish 500 attempts. |
+| Clean Sheet | Complete a whole daily session without being hit once. |
+| Bomb Sense | Score 95 or more in Reflex bomb at level 3. |
+| Both Hands | Score 80 or more on the same drill and level with two different layouts. |
+| Daily Starter | Complete the daily session once. |
+| Regular | Complete the daily session 10 times. |
 
-If the font file is removed, the program still works: Japanese is simply no
-longer offered.
+A day counts toward a streak when some training time was recorded on it
+(drill attempts, daily exams and free-play sessions all count).
 
-## Remap mode (F5)
+## Daily session
 
-The program asks for the ten actions one after the other and captures the next
-input, whatever it is: button, hat direction, axis or keyboard key. A controller
-input replaces the action's controller binding, a keyboard key replaces its
-keyboard binding.
+Once a day, the program plans four blocks from your history. The plan is kept
+for the whole day: every attempt is saved at once, and a session left halfway
+resumes where it stopped.
 
-- **Tab**: skip the action and keep its current binding.
-- **Esc**: cancel without changing anything.
-- At the end, a summary reports conflicts (the same input for two actions).
-  **Backspace** starts over, **Enter** saves.
+1. **Warm-up**: a Pad control drill, rotating from day to day (Precision tap,
+   Reach the mark, Focus switch).
+2. **Weak point**: the drill with the lowest usual score if it is under 60;
+   otherwise the first drill never tried; otherwise the lowest one.
+3. **Review**: the least recently practised drill whose usual score is 60 or
+   more; failing that, the most recently practised drill; failing that, the
+   next drill in the recommended order.
+4. **Exam**: one 60-second free-play run at your free-play difficulty, bullet
+   patterns one day and enemy waves the next, with a seed that changes every
+   day. Its score: 100, minus 12 per hit and 4 per bomb (bullet patterns);
+   the share of waves cleared, minus 8 per hit (enemy waves); between 0 and 100.
 
-## Sessions and measures
+The three drill blocks are three different drills, three attempts each, at the
+lowest level whose usual score is missing or under 80 (level 3 once all three
+are at 80 or more). The exam can be abandoned from its pause menu, which
+records nothing; the language key (F12) is inactive during the exam. The
+summary at the end shows the grades of the day, the belts before and after,
+and the badges earned.
 
-On launch, the program is in free practice: no enemies, no timer. **Restart**
-or **Enter** starts a timed session; **Restart** starts it again at any time.
+## Free play
+
+Free play is the original layout bench. **Restart** or **Enter** starts a timed
+session; **Restart** starts it again at any time.
 
 - There is no death and no game over: a hit increments a counter and gives a
   short invulnerability.
@@ -169,7 +229,7 @@ or **Enter** starts a timed session; **Restart** starts it again at any time.
   duration. Ranking: fewer hits, then fewer bombs, then more enemies destroyed,
   then more grazes.
 
-## Enemy waves mode
+### Enemy waves mode
 
 **Backspace** (outside a session) or the "Mode" row of the pause menu switches
 between two kinds of training:
@@ -201,34 +261,229 @@ cleared wave, enemies escaped, hits. The records of this mode are separate from
 those of the bullet patterns; the comparison table shows those of the current
 mode. Ranking: more waves cleared, then fewer hits, then fewer enemies escaped.
 
-## Save file
+## Controller
 
-Profiles, settings and records are saved automatically to `save.lua`, in LÖVE's
-save directory:
+Any controller seen by the system works. An XInput controller (for example a
+Haute42 running GP2040-CE) is recognised as a gamepad; otherwise the program
+reads buttons, hat and axes directly. Hot-plugging is supported; unplugging
+the controller pauses a drill or a session.
+
+The panel always shows the identifier of the last input received:
+
+| Identifier | Meaning |
+|---|---|
+| `pad:a`, `pad:dpup`, `pad:leftshoulder` | button of a recognised gamepad |
+| `pad:leftx+`, `pad:triggerleft+` | axis or trigger of a recognised gamepad |
+| `joy:b3` | button 3 of a raw joystick |
+| `joy:h1u` | hat 1 pushed up (`u`, `d`, `l`, `r`) |
+| `joy:a2-` | axis 2 pushed in the negative direction |
+| `key:space` | keyboard key |
+
+All ten actions can be rebound, directions included: a direction can be placed
+on any button. If two opposite directions are held at the same time, the last
+input wins.
+
+As long as the directions stay on the D-pad, the controller firmware cleans up
+opposite directions itself (SOCD setting) before the program sees them. Once
+they are placed on other buttons, the rule above applies.
+
+## Keyboard
+
+### Fixed keys
+
+Everywhere:
+
+| Key | Effect |
+|---|---|
+| F11 | fullscreen |
+| F12 | language: English, French, Japanese (inactive during the daily exam) |
+
+In free play:
+
+| Key | Effect |
+|---|---|
+| F1 to F4 | select the layout profile |
+| F5 | bind the buttons of the active profile |
+| F6 | rename the active profile |
+| F7 | change difficulty (Easy, Normal, Hard) |
+| F8 | session duration: 60 or 120 seconds |
+| F9 | new random seed |
+| F10 | screen rotation (TATE): none, 90° clockwise, 90° counter-clockwise |
+| Backspace | training mode: bullet patterns or enemy waves |
+| Tab | comparison table of the four profiles |
+| Enter | start or restart the session, confirm in menus |
+| Esc | pause menu, or close the current screen |
+
+All these settings are also in the Settings screen and in free play's pause
+menu, which can be driven from the controller (handy on a laptop where the F
+keys need the Fn key).
+
+### Keyboard fallback (playing without a controller)
+
+These keys are identified by their physical position. The AZERTY column gives
+the matching key on a French keyboard.
+
+| Action | QWERTY | AZERTY |
+|---|---|---|
+| Up, Down, Left, Right | arrow keys | arrow keys |
+| Fire | Z | W |
+| Focus | Left Shift | Left Shift |
+| Bomb | X | X |
+| Autofire | C | C |
+| Pause | P | P |
+| Restart | R | R |
+
+They can be rebound just like the controller inputs.
+
+## Settings
+
+| Row | Values |
+|---|---|
+| Profile | F1 to F4 |
+| Remap inputs | see below |
+| Rename profile | up to 16 characters, Japanese included |
+| Difficulty | Easy, Normal, Hard (free play and the daily exam) |
+| Session length | 60 or 120 s (free play) |
+| Seed | free play's seed |
+| Screen rotation (TATE) | none, 90° clockwise, 90° counter-clockwise; rotated, the panel moves under the playfield |
+| Glow | off, low, high (see below) |
+| Language | English, French, Japanese |
+| Fullscreen | on, off |
+| Clear profile records | clears the free-play records of the active profile (training progress is kept) |
+
+### Glow
+
+The playfield can be post-processed: a vignette, a shockwave when a bomb goes
+off, and a bloom around the bright shapes. **Low** uses one soft, wide bloom;
+**high** (the default) adds a second, finer one. **Off** draws the playfield
+directly. Text is never blurred, and the game plays the same with glow off.
+If the graphics card cannot create the shaders or canvases, the setting shows
+"unavailable" and the game runs without glow.
+
+## Languages (F12)
+
+The program starts in English on first use. F12, or the "Language" row of the
+settings, cycles through English, French and Japanese. The choice is kept in
+the save file.
+
+LÖVE's default font has no Japanese glyphs, so the project bundles Noto Sans JP
+(`assets/fonts/NotoSansJP-Regular.otf`, 4.5 MB), distributed under the SIL Open
+Font License 1.1: the licence text is in `assets/fonts/OFL.txt` and must stay
+with the font if the project is redistributed. Rendering is therefore the same
+on Windows, Ubuntu and macOS.
+
+Latin text keeps LÖVE's default font; Noto Sans JP is only used for Japanese
+characters. Profile names can also be typed in Japanese, whatever the interface
+language.
+
+If the font file is removed, the program still works: Japanese is simply no
+longer offered.
+
+## Remap mode (F5)
+
+The program asks for the ten actions one after the other and captures the next
+input, whatever it is: button, hat direction, axis or keyboard key. A controller
+input replaces the action's controller binding, a keyboard key replaces its
+keyboard binding.
+
+- **Tab**: skip the action and keep its current binding.
+- **Esc**: cancel without changing anything.
+- At the end, a summary reports conflicts (the same input for two actions).
+  **Backspace** starts over, **Enter** saves.
+
+## Save files
+
+Everything is saved automatically in LÖVE's save directory:
 
 - Windows: `%APPDATA%\LOVE\shmup-training`
 - Ubuntu: `~/.local/share/love/shmup-training`
 - macOS: `~/Library/Application Support/LOVE/shmup-training`
 
-Deleting this file resets everything. A `sauvegarde.lua` file written by an
-earlier version is still read when `save.lua` does not exist yet; delete both
-to reset.
+| File | Content |
+|---|---|
+| `save.lua` | profiles, bindings, settings, free-play records |
+| `progress.lua` | training history: every drill attempt and daily exam (the last 5000 are kept), tutorials read, badges, training time per day, today's daily session |
+| `progress.bak.lua` | the previous valid `progress.lua`, copied before each save |
+| `progress.bad.lua` | a `progress.lua` that could not be read, set aside before it is replaced |
+
+`progress.lua` is protected against accidents:
+
+- Before each save, the valid file on disk is copied to `progress.bak.lua`. If
+  `progress.lua` is missing or unreadable at launch, the backup is loaded, so an
+  interrupted write costs at most the last change.
+- An unreadable `progress.lua` is copied to `progress.bad.lua` before the first
+  save replaces it.
+- A file written by a newer version of Pad Dojo is never overwritten: that
+  launch runs read-only (progress is kept in memory until you quit), and a
+  notice says so.
+
+Deleting `save.lua` resets the profiles and settings; deleting the `progress`
+files resets the training history. A `sauvegarde.lua` file written by an
+earlier version is still read when `save.lua` does not exist yet.
+
+## Tests
+
+The automated tests run with plain Lua 5.1, against a strict fake `love`
+module, from the project folder:
+
+```
+lua tests/run.lua
+```
+
+They print `N checks passed` and exit with status 1 on the first failing check.
+They cover the drills (scores of a tuned autopilot and of bad players for every
+drill and level), grading, progress, badges, the daily session and every scene.
+
+The visual checks run the real LÖVE on a temporary copy of the project, under a
+test save identity (`shmup-training-test`), so the real save is never read or
+changed:
+
+```
+tests/visual.sh <scenario>
+```
+
+The screenshots are copied to `/tmp/paddojo-shots/<scenario>/`. The scenarios
+are defined in `tests/visual/driver.lua`: `freeplay`, `glow`, `drill`,
+`progresscap`, `progress`, `daily`, and `all`, which shows every screen in the
+three languages, with and without rotation. Set `LOVE_BIN` to use another LÖVE
+executable.
 
 ## Project structure
 
 | File | Role |
 |---|---|
 | `conf.lua` | window, vsync, save directory |
-| `main.lua` | LÖVE callbacks, 60 Hz fixed-step loop, state machine |
-| `src/input.lua` | raw inputs, bindings, action state |
-| `src/remap.lua` | remap mode |
-| `src/profiles.lua` | profiles, settings, records, save file |
+| `main.lua` | LÖVE callbacks, 60 Hz fixed-step loop, global keys, scenes |
+| `src/scenes.lua` | scene manager, fades and notices |
+| `src/scenes/home.lua` | home screen |
+| `src/scenes/drills.lua` | drill library |
+| `src/scenes/drill.lua` | one drill: tutorial, demonstration, attempt, result |
+| `src/scenes/daily.lua` | daily session: overview, blocks, summary |
+| `src/scenes/progress.lua` | progress screen: overview, badges, detail |
+| `src/scenes/settings.lua` | settings screen |
+| `src/scenes/freeplay.lua` | free play: game, pause, remap, rename, comparison table, daily exam |
+| `src/drills/` | the thirteen drills (`init.lua` is the registry; `floor.lua` is a helper) |
+| `src/pilot.lua` | autopilot helpers for the drills' ghost demonstrations |
+| `src/grading.lua` | grades, usual score, belts, exam score |
+| `src/progress.lua` | training history and its file |
+| `src/badges.lua` | badge rules |
+| `src/daily.lua` | daily session plan |
+| `src/recap.lua` | the player's standing, for the menu panels |
 | `src/game.lua` | game logic and measures |
 | `src/patterns.lua` | bullet patterns and schedule of the patterns mode |
 | `src/waves.lua` | formations of the enemy waves mode |
-| `src/menu.lua` | pause menu |
+| `src/input.lua` | raw inputs, bindings, action state |
+| `src/nav.lua` | menu navigation commands |
+| `src/actions.lua` | setting changes shared by every screen |
+| `src/remap.lua` | remap mode |
+| `src/menu.lua` | free play's pause menu |
+| `src/profiles.lua` | profiles, settings, records, save file |
+| `src/serial.lua` | data files written as Lua tables |
 | `src/render.lua` | scaling, rotation, playfield, overlays |
+| `src/glow.lua` | glow post-process |
 | `src/panel.lua` | information panel |
-| `src/gfx.lua` | palette, fonts and text |
-| `src/i18n.lua` | interface strings in the three languages |
+| `src/ui.lua` | shared interface components |
+| `src/gfx.lua` | palette, fonts, text and line breaking |
+| `src/i18n.lua`, `src/lang/` | interface strings in the three languages |
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
+| `tests/` | test runner, fake `love` module, test files, visual checks |
