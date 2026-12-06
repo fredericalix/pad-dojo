@@ -213,12 +213,15 @@ return {
     ["drill.cutback.mistake"] = "Streaming into the corner and turning too late, straight into the stream.",
 
     ["drill.herd.name"] = "Herding",
-    ["advice.herd.spread"] = "Bullets everywhere: be on one side when each volley leaves.",
-    ["advice.herd.hits"] = "Hit: step just beside the middle bullet of each fan.",
+    ["measure.zone"] = "Time in the zone (%)",
+    ["measure.baited"] = "Baited streams",
+    ["advice.herd.bait"] = "Not baited: you were in or too near the zone when it took aim. Wait left of the zone.",
+    ["advice.herd.late"] = "Into the zone sooner: move the moment the aim locks, and go back out once the stream has landed.",
+    ["advice.herd.hits"] = "Hit: once the aim locks, go straight into the zone, clear of the stream.",
     ["advice.herd.clean"] = "Well herded. Try the next level.",
-    ["drill.herd.what"] = "Misdirection: bait the aimed volleys to one side, so they pile up there and the rest stays open.",
-    ["drill.herd.when"] = "Against wide aimed fans that would cover the whole screen if you sat in the middle.",
-    ["drill.herd.mistake"] = "Dodging in the middle and spreading the volleys over the whole screen.",
+    ["drill.herd.what"] = "Misdirection: be away from your spot when the emitter takes aim, then slip into the spot it left clean.",
+    ["drill.herd.when"] = "When aimed fire would bury the place you need to stay in.",
+    ["drill.herd.mistake"] = "Waiting in your spot while it aims, so the whole stream lands on it.",
 
     -- Drill screen
     ["drill.state.tutorial"] = "TUTORIAL", ["drill.state.demo"] = "DEMONSTRATION",

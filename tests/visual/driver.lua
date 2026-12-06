@@ -181,7 +181,8 @@ function SCENARIOS.drill()
     -- Demonstrations at level 2: reach (frozen while the ghost holds inside
     -- the mark, to see the progress arc), focus (frozen as the ghost threads
     -- a row), then the aimed-shot drills a few seconds in, once the pattern
-    -- is established (cutback: frozen half-way through its first cutback).
+    -- is established (cutback: frozen half-way through its first cutback;
+    -- herd: frozen while a stream lands on the bait side).
     local function demoOf(id, cond)
         at(function()
             require("src.scenes").switch("drill", { drill = id, level = 2, source = "free", returnTo = "drills" })
@@ -212,7 +213,13 @@ function SCENARIOS.drill()
         local ps = g.drill.state.pilot
         return ps.phase == "back" and math.abs(g.player.x - ps.from) >= 25
     end)
-    demoOf("herd", established)
+    demoOf("herd", function(g)          -- a stream landing on the bait side, the ghost in the zone
+        if g.drill.state.phase ~= "stream" or g.player.x < 300 then return false end
+        for _, b in ipairs(g.bullets) do
+            if b.y > 420 then return true end
+        end
+        return false
+    end)
     quit()
 end
 

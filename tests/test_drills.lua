@@ -153,7 +153,8 @@ return function(H)
         stream = { { hits = 0, pollution = 1, travel = 0 }, { hits = 2, pollution = 1, travel = 0 },
             { hits = 0, pollution = 4, travel = 0 } },
         cutback = { { hits = 0, reversals = 5 }, { hits = 2, reversals = 1 }, { hits = 2, reversals = 5 } },
-        herd = { { hits = 0, pollution = 1 }, { hits = 2, pollution = 1 }, { hits = 0, pollution = 8 } },
+        herd = { { hits = 0, zone = 95, baited = 9, cycles = 9 }, { hits = 1, zone = 95, baited = 9, cycles = 9 },
+            { hits = 0, zone = 50, baited = 4, cycles = 9 }, { hits = 0, zone = 50, baited = 9, cycles = 9 } },
     }
     for id, list in pairs(cases) do
         local seen, n = {}, 0
@@ -220,24 +221,44 @@ return function(H)
         H.check(stuck.score < 60, "cutback L" .. level .. ": staying against the limit scores below B (got " .. stuck.score .. ")")
     end
 
-    -- herd: micro-dodging in the middle spreads the volleys over the screen.
+    -- herd: the bait rule, then four drivers. The human-like drivers react
+    -- to each phase change (the lock, the tail having landed). The camper
+    -- sits in the zone at every lock and dodges as it likes; the bait-only
+    -- driver baits correctly but never goes into the zone.
     local herd = Drills.get("herd")
-    local centreFirst = { R = { "slowR", "stay", "slowL", "fastR", "fastL" }, L = { "slowL", "stay", "slowR", "fastL", "fastR" } }
+    H.check(herd.BAIT_MAX_X > 240 and herd.BAIT_MAX_X < 246, "herd: bait threshold from the geometry (got " .. herd.BAIT_MAX_X .. ")")
+    local function phaseOf(st) return st.phase end
+    local function dodgeToward(g, inp, x)
+        local p = g.player
+        if math.abs(x - p.x) > 3.5 and Pilot.pathClear(g, p.x, p.y, (x > p.x and 1 or -1) * Game.SPEED_TICK, 12, 3)
+            and Pilot.clear(g, x, p.y, 40, 3) then
+            Pilot.toward(inp, g, x, p.y, 10)
+        else
+            Pilot.dodge(g, inp)
+        end
+    end
     for level = 1, 3 do
-        local centre = run(herd, level, Drills.seed(herd, level, 1), function(g, _, inp)
-            local x, prefer = g.player.x, nil
-            if x < 237 then prefer = centreFirst.R elseif x > 243 then prefer = centreFirst.L end
-            Pilot.dodge(g, inp, { prefer = prefer })
-        end)
+        local seed = Drills.seed(herd, level, 1)
         local a = pilots.herd[level]
-        print(string.format("herd L%d: centre %d (%d hits, pollution %.1f) | pilot pollution %.1f",
-            level, centre.score, centre.hits, centre.metrics.pollution, a.metrics.pollution))
-        H.check(centre.score < a.score, "herd L" .. level .. ": staying in the middle scores lower (" .. centre.score .. " vs " .. a.score .. ")")
+        local fast = run(herd, level, seed, humanLike(herd, 15, 3, phaseOf))
+        local slow = run(herd, level, seed, humanLike(herd, 36, 4, phaseOf))
+        local camper = run(herd, level, seed, function(g, _, inp) dodgeToward(g, inp, 360) end)
+        local baitOnly = run(herd, level, seed, function(g, _, inp) dodgeToward(g, inp, 232) end)
+        print(string.format("herd L%d zone / baited / score: pilot %d/%d/%d | fast %d/%d/%d | slow %d/%d/%d | camper %d/%d/%d | bait only %d/%d/%d",
+            level, a.metrics.zone, a.metrics.baited, a.score, fast.metrics.zone, fast.metrics.baited, fast.score,
+            slow.metrics.zone, slow.metrics.baited, slow.score, camper.metrics.zone, camper.metrics.baited, camper.score,
+            baitOnly.metrics.zone, baitOnly.metrics.baited, baitOnly.score))
+        H.check(fast.score >= 95, "herd L" .. level .. ": fast human-like scores S (got " .. fast.score .. ")")
+        if level <= 2 then
+            H.check(slow.score >= 60, "herd L" .. level .. ": slow human-like scores B or better (got " .. slow.score .. ")")
+        end
+        H.check(camper.score < 40, "herd L" .. level .. ": camping in the zone scores below C (got " .. camper.score .. ")")
+        H.check(baitOnly.score < 40, "herd L" .. level .. ": baiting without going in scores below C (got " .. baitOnly.score .. ")")
     end
 
     -- Fairness: no bullet spawns within 150 units of the ship (also for a ship
     -- flying up to the emitters); single aimed shots go at the ship, a burst
-    -- keeps the line of its first bullet, a fan's middle bullet is aimed.
+    -- or a herd stream keeps the line of its first, aimed bullet.
     local atan2 = math.atan2 or math.atan
     local function climb(g, _, inp) inp.dy = -1 end
     for _, id in ipairs(aimedIds) do
@@ -268,8 +289,12 @@ return function(H)
                     local prev = spawned[i - 1]
                     local follows = prev and prev.x == s.x and prev.angle == s.angle and s.tick - prev.tick == 4
                     if not aimed and not follows then bad = bad + 1 end
-                elseif i % 5 == 3 and not aimed then
-                    bad = bad + 1
+                elseif i % 5 == 3 then
+                    -- herd: the first fan of a stream is aimed, the others
+                    -- keep its line.
+                    local prev = spawned[i - 5]
+                    local first = not prev or s.tick - prev.tick > 4
+                    if (first and not aimed) or (not first and s.angle ~= prev.angle) then bad = bad + 1 end
                 end
             end
             local who = driver == climb and "climbing ship" or "pilot"

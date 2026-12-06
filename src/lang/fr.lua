@@ -226,12 +226,15 @@ return {
     ["drill.cutback.mistake"] = "Streamer jusque dans le coin et faire demi-tour trop tard, en plein dans le flot.",
 
     ["drill.herd.name"] = "Herding",
-    ["advice.herd.spread"] = "Des tirs partout : soyez d'un côté quand chaque salve part.",
-    ["advice.herd.hits"] = "Touché : décalez-vous juste à côté du tir central de chaque éventail.",
+    ["measure.zone"] = "Temps dans la zone (%)",
+    ["measure.baited"] = "Flots appâtés",
+    ["advice.herd.bait"] = "Pas d'appât : vous étiez dans la zone ou trop près quand il a visé. Attendez à sa gauche.",
+    ["advice.herd.late"] = "Entrez plus tôt dans la zone : partez dès que la visée se fige, ressortez une fois le flot tombé.",
+    ["advice.herd.hits"] = "Touché : dès que la visée se fige, filez droit dans la zone, loin du flot.",
     ["advice.herd.clean"] = "Bien rabattu. Passez au niveau suivant.",
-    ["drill.herd.what"] = "Misdirection : attirez les salves visées d'un côté, elles s'y entassent et le reste reste libre.",
-    ["drill.herd.when"] = "Face à de larges éventails visés qui couvriraient tout l'écran si vous restiez au milieu.",
-    ["drill.herd.mistake"] = "Esquiver au milieu et étaler les salves sur tout l'écran.",
+    ["drill.herd.what"] = "Misdirection : soyez loin de votre place quand l'émetteur vise, puis glissez-vous dans la place qu'il a laissée libre.",
+    ["drill.herd.when"] = "Quand des tirs visés enseveliraient l'endroit où vous devez rester.",
+    ["drill.herd.mistake"] = "Attendre à sa place pendant qu'il vise : tout le flot tombe dessus.",
 
     -- Écran d'exercice
     ["drill.state.tutorial"] = "TUTORIEL", ["drill.state.demo"] = "DÉMONSTRATION",
