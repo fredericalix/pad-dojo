@@ -13,7 +13,7 @@ local atan2 = math.atan2 or math.atan
 -- row, so no bullet ever spawns within 150 units of it.
 local PERIOD = { 210, 180, 150 }    -- ticks between two waves
 local FIRST = 30                    -- tick of the first wave
-local FLASH = { 90, 92, 72 }        -- the big ship flashes this long, then fires (L2, L3: the human anchors)
+local FLASH = { 97, 92, 72 }        -- the big ship flashes this long, then fires (L2, L3: the human anchors; L1: no less time than L2)
 local KILL = { 50, 45, 40 }         -- ticks for focused fire from below the start row to destroy it
 local BIG_Y, BIG_HALF = 80, 24      -- row of the big ships; half-size of the "big" shape in src/game.lua
 local DIST = { 60, 100 }            -- distance of a new big ship from the ship's x (100: the human anchors)
