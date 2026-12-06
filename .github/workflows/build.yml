@@ -1,0 +1,106 @@
+# Tests the game, then builds its packages for Windows, macOS and Linux.
+#
+#   push to main   -> the packages are artifacts of the run (Actions tab)
+#   tag v*         -> the packages are also attached to a GitHub release
+#
+# The packaging itself is tools/package.sh, which also runs on a developer
+# machine. Everything is built on one Linux runner: no package is compiled,
+# each one is the official LÖVE build with the game archive attached.
+
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write   # the release step attaches the packages to a release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Lua
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.4
+
+      - name: Check the syntax
+        run: |
+          for f in main.lua conf.lua $(find src tests -name '*.lua'); do
+            luac5.4 -p "$f"
+          done
+
+      - name: Run the tests
+        run: lua5.4 tests/run.lua
+
+      - name: Name the build
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the packages
+        run: tools/package.sh love windows macos linux
+
+      # One artifact per package, uploaded as-is so that a download is the
+      # package itself and not a zip around it.
+      - name: Upload the game archive
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pad-dojo-${{ env.VERSION }}.love
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the Windows package
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pad-dojo-${{ env.VERSION }}-windows-x64.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the macOS package
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pad-dojo-${{ env.VERSION }}-macos.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the Linux package
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pad-dojo-${{ env.VERSION }}-linux-x86_64.AppImage
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "Pad Dojo $GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi

@@ -18,10 +18,31 @@ Japanese; the only bundled asset is the Japanese font.
 
 ## Running it
 
+There are two ways: a ready-made package, which needs nothing else, or the
+project folder run with LÖVE.
+
+### Ready-made packages
+
+The packages are built by GitHub Actions (see [Packages](#packages)): from a
+release of the repository, or from the artifacts of the latest run on `main`.
+They are not signed, so each system asks for a confirmation the first time.
+
+| System | File | First launch |
+|---|---|---|
+| Windows 64-bit | `pad-dojo-<version>-windows-x64.zip` | unzip, run `PadDojo.exe`; on the SmartScreen warning choose "More info", then "Run anyway" |
+| macOS (Intel and Apple silicon) | `pad-dojo-<version>-macos.zip` | unzip, open `Pad Dojo.app`; macOS refuses, then allow it in System Settings > Privacy & Security > "Open Anyway" |
+| Linux x86_64 | `pad-dojo-<version>-linux-x86_64.AppImage` | `chmod +x` the file, then run it |
+| any, with LÖVE 11.5 installed | `pad-dojo-<version>.love` | `love pad-dojo-<version>.love` |
+
+A package keeps its save files in another folder than the project run with
+LÖVE: see [Save files](#save-files).
+
+### From the project folder
+
 You need LÖVE 11.5 (<https://love2d.org>). Start the program with the `love`
 command followed by the project folder.
 
-### Windows
+#### Windows
 
 1. Install LÖVE 11.5 with the installer from the website.
 2. In a terminal:
@@ -32,7 +53,7 @@ command followed by the project folder.
 
    You can also drag the project folder onto `love.exe`.
 
-### Ubuntu
+#### Ubuntu
 
 ```
 sudo apt install love
@@ -47,7 +68,7 @@ chmod +x love-11.5-x86_64.AppImage
 ./love-11.5-x86_64.AppImage /path/to/shmup-training
 ```
 
-### macOS
+#### macOS
 
 Copy `love.app` to `/Applications`, then:
 
@@ -406,11 +427,17 @@ keyboard binding.
 
 ## Save files
 
-Everything is saved automatically in LÖVE's save directory:
+Everything is saved automatically in LÖVE's save directory. A package and the
+project run with LÖVE do not share it:
 
-- Windows: `%APPDATA%\LOVE\shmup-training`
-- Ubuntu: `~/.local/share/love/shmup-training`
-- macOS: `~/Library/Application Support/LOVE/shmup-training`
+| System | Project folder or `.love` file run with LÖVE | Package |
+|---|---|---|
+| Windows | `%APPDATA%\LOVE\shmup-training` | `%APPDATA%\shmup-training` |
+| Linux | `~/.local/share/love/shmup-training` | `~/.local/share/shmup-training` |
+| macOS | `~/Library/Application Support/LOVE/shmup-training` | `~/Library/Application Support/shmup-training` |
+
+To carry your progress from one to the other, copy the files of one folder
+into the other while the program is closed.
 
 | File | Content |
 |---|---|
@@ -465,6 +492,40 @@ are defined in `tests/visual/driver.lua`: `freeplay`, `glow`, `drill`,
 three languages, with and without rotation. Set `LOVE_BIN` to use another LÖVE
 executable.
 
+## Packages
+
+`tools/package.sh` builds the packages into `dist/`:
+
+```
+tools/package.sh                  # the four packages
+tools/package.sh love windows     # only some of them
+VERSION=v1.2.0 tools/package.sh   # name them (default: git describe)
+```
+
+Nothing is compiled. Each package is the official LÖVE 11.5 build of its
+platform, downloaded into `build/cache/` and checked against a SHA-256 written
+in the script, with the game archive attached: appended to `love.exe` on
+Windows, placed in the application bundle on macOS, placed in the AppImage on
+Linux. The script needs `zip`, `unzip`, `curl` and `python3`. The `love`,
+`windows` and `macos` targets run on Linux and macOS; the `linux` target needs
+an x86_64 Linux machine, because it runs the official AppImage and
+`appimagetool` to repack it.
+
+`.github/workflows/build.yml` runs the tests, then this script, on GitHub
+Actions:
+
+- on every push to `main`, the four packages are artifacts of the run, kept
+  14 days (Actions tab, signed in);
+- on a tag that starts with `v`, they are also attached to a GitHub release
+  named after the tag:
+
+  ```
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+
+The packages keep the LÖVE icon, and they are not signed or notarized.
+
 ## Project structure
 
 | File | Role |
@@ -504,3 +565,5 @@ executable.
 | `src/i18n.lua`, `src/lang/` | interface strings in the three languages |
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
 | `tests/` | test runner, fake `love` module, test files, visual checks |
+| `tools/package.sh` | builds the Windows, macOS and Linux packages |
+| `.github/workflows/build.yml` | tests and packages on GitHub Actions |
