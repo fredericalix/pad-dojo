@@ -1,6 +1,7 @@
 # Pad Dojo: tutorials, drills and progress tracking
 
-Design document, 2026-12-05. Status: awaiting approval.
+Design document, 2026-12-05. Status: implemented; the README describes the
+program as it is.
 
 ## Intent
 

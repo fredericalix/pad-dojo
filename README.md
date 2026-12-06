@@ -23,8 +23,9 @@ project folder run with LÖVE.
 
 ### Ready-made packages
 
-The packages are built by GitHub Actions (see [Packages](#packages)): from a
-release of the repository, or from the artifacts of the latest run on `main`.
+Download a package from the
+[releases page](https://github.com/fredericalix/pad-dojo/releases). The
+packages are built by GitHub Actions (see [Packages](#packages)).
 They are not signed, so each system asks for a confirmation the first time.
 
 | System | File | First launch |
@@ -48,7 +49,7 @@ command followed by the project folder.
 2. In a terminal:
 
    ```
-   "C:\Program Files\LOVE\love.exe" C:\path\to\shmup-training
+   "C:\Program Files\LOVE\love.exe" C:\path\to\pad-dojo
    ```
 
    You can also drag the project folder onto `love.exe`.
@@ -57,7 +58,7 @@ command followed by the project folder.
 
 ```
 sudo apt install love
-love /path/to/shmup-training
+love /path/to/pad-dojo
 ```
 
 Check the version with `love --version`. If the distribution package is older
@@ -65,7 +66,7 @@ than 11.5, use the AppImage from the website:
 
 ```
 chmod +x love-11.5-x86_64.AppImage
-./love-11.5-x86_64.AppImage /path/to/shmup-training
+./love-11.5-x86_64.AppImage /path/to/pad-dojo
 ```
 
 #### macOS
@@ -73,7 +74,7 @@ chmod +x love-11.5-x86_64.AppImage
 Copy `love.app` to `/Applications`, then:
 
 ```
-/Applications/love.app/Contents/MacOS/love /path/to/shmup-training
+/Applications/love.app/Contents/MacOS/love /path/to/pad-dojo
 ```
 
 ## Quick start
@@ -566,4 +567,5 @@ The packages keep the LÖVE icon, and they are not signed or notarized.
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
 | `tests/` | test runner, fake `love` module, test files, visual checks |
 | `tools/package.sh` | builds the Windows, macOS and Linux packages |
+| `docs/design.md` | design document of the training part: research, goals, choices |
 | `.github/workflows/build.yml` | tests and packages on GitHub Actions |
