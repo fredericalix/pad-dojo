@@ -421,7 +421,8 @@ return function(H, M)
     end
     -- The score queries are computed once per history generation: a record
     -- made after a query shows in the next one, as does a trimmed or a
-    -- loaded history; the same list is shared while nothing changes.
+    -- loaded history. Each call returns a fresh copy of the scores, so a
+    -- caller that sorts or extends it cannot spoil the next queries.
     M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
     H.boot()
     P = require("src.progress")
@@ -431,7 +432,15 @@ return function(H, M)
     end
     rec(50) rec(60)
     H.check(#P.scores("reach", 2) == 2 and P.usual("reach", 2) == nil and P.best("reach", 2) == 60, "two attempts")
-    H.check(P.scores("reach", 2) == P.scores("reach", 2), "the list is shared while the history is unchanged")
+    local mine = P.scores("reach", 2)
+    H.check(mine ~= P.scores("reach", 2), "every call returns its own list")
+    table.sort(mine, function(a, b) return a > b end)
+    mine[#mine + 1] = 100
+    mine[#mine + 1] = 100
+    H.check(table.concat(P.scores("reach", 2), ",") == "50,60" and P.usual("reach", 2) == nil
+        and P.best("reach", 2) == 60, "sorting or extending a returned list changes no later query")
+    table.remove(P.scores("reach", 2), 1)
+    H.check(#P.scores("reach", 2) == 2, "removing from a returned list changes no later query")
     rec(90)
     H.check(#P.scores("reach", 2) == 3 and P.usual("reach", 2) == 60 and P.best("reach", 2) == 90,
         "a record after a query shows in the next query")

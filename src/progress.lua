@@ -304,11 +304,13 @@ local function figures(drill, level, profile)
     return f
 end
 
--- Scores of a drill level, oldest first; `profile` nil: every layout. The
--- list is shared by every caller until the history changes: read it, never
--- modify it.
+-- Scores of a drill level, oldest first; `profile` nil: every layout. A
+-- fresh copy on every call: the memoised list behind usual and best stays
+-- out of the callers' reach.
 function Progress.scores(drill, level, profile)
-    return figures(drill, level, profile).scores
+    local out = {}
+    for i, s in ipairs(figures(drill, level, profile).scores) do out[i] = s end
+    return out
 end
 
 function Progress.usual(drill, level, profile)

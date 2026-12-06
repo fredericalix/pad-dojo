@@ -582,7 +582,14 @@ local function fitReport()
             if total > 8 then report(lang, "drill." .. id, total .. " tutorial lines in all") end
             local n = lines(T("drill." .. id .. ".what"), 13, 384)
             if n > 3 then report(lang, "drill." .. id .. ".what", n .. " lines in the library card") end
-            wide(lang, "drill." .. id .. ".name", T("drill." .. id .. ".name"), 16, 232)
+            local name = T("drill." .. id .. ".name")
+            wide(lang, "drill." .. id .. ".name", name, 16, 232)
+            -- The drill panel's first cell: the name as caption, the level as
+            -- value (side panel: half of 272 less 8; bottom panel: the compact
+            -- cell's 140 less the level and a 6-unit gap).
+            wide(lang, "drill." .. id .. ".name (side panel)", name, 10, 128)
+            wide(lang, "drill." .. id .. ".name (bottom panel)", name, 10,
+                140 - Gfx.width(T("drill.level", 3), 13) - 6)
         end
         for key in pairs(I18n.keys("en")) do
             if key:match("^advice%.") then
@@ -629,10 +636,13 @@ function SCENARIOS.all()
 
     -- Tutorial cards (none seen yet in the test identity), level 1.
     local Drills = require("src.drills")
+    -- Every card rotated once: fr and ja alternately (the first one in both).
     for i, id in ipairs(Drills.ORDER) do
         go("drill", { drill = id, level = 1, source = "free", returnTo = "drills" })
-        local list = SIDE
-        if i == 1 then list = FULL end
+        local list = FULL
+        if i > 1 then
+            list = { SIDE[1], SIDE[2], SIDE[3], { i % 2 == 0 and "ja" or "fr", 1 } }
+        end
         views(string.format("tutorial-%02d-%s", i, id), list)
     end
 
