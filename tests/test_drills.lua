@@ -18,12 +18,13 @@ return function(H)
     end
     -- A pilot with human handicaps: neutral inputs for `reaction` ticks after
     -- the target (targetOf(state)) changes, then the pilot is consulted only
-    -- every `hold` ticks and its inputs repeated in between.
+    -- every `hold` ticks and its inputs repeated in between. Without
+    -- `targetOf`, the reaction delay applies once, at the start.
     local function humanLike(def, reaction, hold, targetOf)
         local target, wait, left = {}, 0, 0
         local saved = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
         return function(g, state, inp)
-            local t = targetOf(state)
+            local t = targetOf and targetOf(state)
             if t ~= target then target, wait, left = t, reaction, 0 end
             if wait > 0 then
                 wait = wait - 1
@@ -120,6 +121,161 @@ return function(H)
             level, idle.hits, held.hits, held.score, noFocus.hits, noFocus.score))
         if level == 3 then
             H.check(noFocus.score < held.score, "focus L3: never focusing scores lower (" .. noFocus.score .. " vs " .. held.score .. ")")
+        end
+    end
+
+    -- Aimed-shot drills.
+    H.check(#Drills.byTheme("aimed") == 4, "four aimed drills")
+    local Pilot = require("src.pilot")
+    local aimedIds = { "tapdodge", "stream", "cutback", "herd" }
+    local pilots = {}
+    for _, id in ipairs(aimedIds) do
+        local def = Drills.get(id)
+        pilots[id] = {}
+        for level = 1, 3 do
+            local seed = Drills.seed(def, level, 1)
+            local a, idle = run(def, level, seed, def.pilot), run(def, level, seed, nil)
+            pilots[id][level] = a
+            -- Feasibility: the pilot with its inputs held 3 ticks (a human tap).
+            local held = run(def, level, seed, humanLike(def, 0, 3))
+            print(string.format("%s L%d: pilot %d (%d hits) | held 3 ticks %d (%d hits) | idle %d (%d hits)",
+                id, level, a.score, a.hits, held.score, held.hits, idle.score, idle.hits))
+            if level == 1 then H.check(held.score >= 80, id .. " L1 held 3 ticks scores A (got " .. held.score .. ")") end
+            if level == 2 then H.check(held.score >= 60, id .. " L2 held 3 ticks scores B (got " .. held.score .. ")") end
+        end
+        H.check(def.advice(pilots[id][1].metrics, 1) ~= def.advice(run(def, 1, Drills.seed(def, 1, 1), nil).metrics, 1),
+            id .. ": different advice for the pilot and an idle player")
+    end
+    -- Every advice case has its text (metrics chosen to reach each case).
+    local cases = {
+        tapdodge = { { hits = 0, travel = 100, bursts = 10 }, { hits = 1, travel = 100, bursts = 10 },
+            { hits = 0, travel = 300, bursts = 10 } },
+        stream = { { hits = 0, pollution = 1, travel = 0 }, { hits = 2, pollution = 1, travel = 0 },
+            { hits = 0, pollution = 4, travel = 0 } },
+        cutback = { { hits = 0, reversals = 5 }, { hits = 2, reversals = 1 }, { hits = 2, reversals = 5 } },
+        herd = { { hits = 0, pollution = 1 }, { hits = 2, pollution = 1 }, { hits = 0, pollution = 8 } },
+    }
+    for id, list in pairs(cases) do
+        local seen, n = {}, 0
+        for _, m in ipairs(list) do
+            local key = Drills.get(id).advice(m, 1)
+            hasText(key, id)
+            if not seen[key] then seen[key], n = true, n + 1 end
+        end
+        H.check(n == #list, id .. ": one advice per case (got " .. n .. ")")
+    end
+
+    -- Moves toward x at full speed (focused within 10 units), nothing within 2.
+    local function toward(g, inp, x)
+        if math.abs(x - g.player.x) > 2 then Pilot.toward(inp, g, x, g.player.y, 10) end
+    end
+
+    -- tapdodge: dodging every burst with a 40-unit full-speed dash goes over
+    -- the travel budget.
+    local tapdodge = Drills.get("tapdodge")
+    for level = 1, 3 do
+        local seen, target, dir = 0, nil, 1
+        local dash = run(tapdodge, level, Drills.seed(tapdodge, level, 1), function(g, st, inp)
+            local x = g.player.x
+            if st.bursts ~= seen then
+                seen = st.bursts
+                if math.abs(x - 240) > 120 then dir = x > 240 and -1 or 1 end
+                target = x + 40 * dir
+            end
+            if target then toward(g, inp, target) end
+        end)
+        local a = pilots.tapdodge[level]
+        print(string.format("tapdodge L%d: 40-unit dashes score %d (%d hits, travel %d) | pilot travel %d",
+            level, dash.score, dash.hits, dash.metrics.travel, a.metrics.travel))
+        H.check(dash.score < a.score and dash.score < 80,
+            "tapdodge L" .. level .. ": long dashes score lower and below A (" .. dash.score .. " vs " .. a.score .. ")")
+    end
+
+    -- stream: dashing left and right at full speed all the time spreads the
+    -- stream over the screen.
+    local stream = Drills.get("stream")
+    for level = 1, 3 do
+        local dir = 1
+        local wild = run(stream, level, Drills.seed(stream, level, 1), function(g, _, inp)
+            if g.player.x >= 470 then dir = -1 elseif g.player.x <= 10 then dir = 1 end
+            inp.dx = dir
+        end)
+        local a = pilots.stream[level]
+        print(string.format("stream L%d: wild %d (%d hits, pollution %.1f) | pilot pollution %.1f",
+            level, wild.score, wild.hits, wild.metrics.pollution, a.metrics.pollution))
+        H.check(wild.score < a.score, "stream L" .. level .. ": dashing about scores lower (" .. wild.score .. " vs " .. a.score .. ")")
+    end
+
+    -- cutback: the pilot cuts back at least three times; streaming to a limit
+    -- and staying against it gets hit.
+    local cutback = Drills.get("cutback")
+    for level = 1, 3 do
+        local a = pilots.cutback[level]
+        H.check(a.metrics.reversals >= 3, "cutback L" .. level .. ": pilot reversals >= 3 (got " .. a.metrics.reversals .. ")")
+        local stuck = run(cutback, level, Drills.seed(cutback, level, 1), function(g, st, inp)
+            if st.pilot.phase == "stream" then cutback.pilot(g, st, inp) else inp.dx = st.pilot.dir end
+        end)
+        print(string.format("cutback L%d: pilot %d reversals | stays at the limit %d (%d hits)",
+            level, a.metrics.reversals, stuck.score, stuck.hits))
+        H.check(stuck.score < 60, "cutback L" .. level .. ": staying against the limit scores below B (got " .. stuck.score .. ")")
+    end
+
+    -- herd: micro-dodging in the middle spreads the volleys over the screen.
+    local herd = Drills.get("herd")
+    local centreFirst = { R = { "slowR", "stay", "slowL", "fastR", "fastL" }, L = { "slowL", "stay", "slowR", "fastL", "fastR" } }
+    for level = 1, 3 do
+        local centre = run(herd, level, Drills.seed(herd, level, 1), function(g, _, inp)
+            local x, prefer = g.player.x, nil
+            if x < 237 then prefer = centreFirst.R elseif x > 243 then prefer = centreFirst.L end
+            Pilot.dodge(g, inp, { prefer = prefer })
+        end)
+        local a = pilots.herd[level]
+        print(string.format("herd L%d: centre %d (%d hits, pollution %.1f) | pilot pollution %.1f",
+            level, centre.score, centre.hits, centre.metrics.pollution, a.metrics.pollution))
+        H.check(centre.score < a.score, "herd L" .. level .. ": staying in the middle scores lower (" .. centre.score .. " vs " .. a.score .. ")")
+    end
+
+    -- Fairness: no bullet spawns within 150 units of the ship (also for a ship
+    -- flying up to the emitters); single aimed shots go at the ship, a burst
+    -- keeps the line of its first bullet, a fan's middle bullet is aimed.
+    local atan2 = math.atan2 or math.atan
+    local function climb(g, _, inp) inp.dy = -1 end
+    for _, id in ipairs(aimedIds) do
+        local def = Drills.get(id)
+        for _, driver in ipairs({ def.pilot, climb }) do
+            local g = Game.new()
+            g:configureDrill(def, 2, Drills.seed(def, 2, 1))
+            local spawned, nearest = {}, math.huge
+            g.spawnBullet = function(self, x, y, angle, speed, kind)
+                local p = self.player
+                nearest = math.min(nearest, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2))
+                spawned[#spawned + 1] = { x = x, y = y, angle = angle, aim = atan2(p.y - y, p.x - x), tick = self.tick }
+                return Game.spawnBullet(self, x, y, angle, speed, kind)
+            end
+            g:start()
+            local inp = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
+            while g.phase == "run" do
+                inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
+                driver(g, g.drill.state, inp)
+                g:step(inp)
+            end
+            local bad = 0
+            for i, s in ipairs(spawned) do
+                local aimed = math.abs(s.angle - s.aim) < 1e-9
+                if id == "stream" or id == "cutback" then
+                    if not aimed then bad = bad + 1 end
+                elseif id == "tapdodge" then
+                    local prev = spawned[i - 1]
+                    local follows = prev and prev.x == s.x and prev.angle == s.angle and s.tick - prev.tick == 4
+                    if not aimed and not follows then bad = bad + 1 end
+                elseif i % 5 == 3 and not aimed then
+                    bad = bad + 1
+                end
+            end
+            local who = driver == climb and "climbing ship" or "pilot"
+            H.check(#spawned > 0 or driver == climb, id .. ": bullets fired")
+            H.check(nearest >= 150, id .. ", " .. who .. ": no bullet spawned within 150 units (got " .. nearest .. ")")
+            H.check(bad == 0, id .. ", " .. who .. ": bullets aimed at the ship (" .. bad .. " not)")
         end
     end
 

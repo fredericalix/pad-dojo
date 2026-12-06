@@ -51,7 +51,9 @@ local function spawnRow(game, state)
     state.lastGap, state.nextNarrow = gap, not narrow
 end
 
--- Height of a row's bullets after the current tick's move.
+-- Current height of a row's bullets. In drill mode bullets move before the
+-- drill's update, so this holds both in update and in the pilot (between
+-- two steps); the row's first move comes on the tick after it is spawned.
 local function rowY(game, row) return ROW_Y + row.vy * (game.tick - row.tick) end
 
 return {
