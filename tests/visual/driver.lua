@@ -176,12 +176,23 @@ function SCENARIOS.drill()
         end
     end
     at(function()
-        record("tap", 1, { 70, 75, 78 })            -- usual score 75
+        -- Usual score 75. Added to the history directly: recording them would
+        -- earn "first steps" here, and the real attempt on the card must earn it.
+        local Progress = require("src.progress")
+        for _, score in ipairs({ 70, 75, 78 }) do
+            Progress.data.attempts[#Progress.data.attempts + 1] = { t = Progress.clock(), d = "tap", l = 1, s = score,
+                h = 0, p = require("src.profiles").data.active, src = "free", m = {} }
+        end
         local g = require("src.scenes.drill").runGame
         g.drill.state.gates = 40                    -- an A (83), to see a grade badge, "+8" and a new best
         g.tick = g.total - 30
     end)
-    wait(1.5) both("result")
+    wait(1.5) both("result")                        -- first steps earned by this attempt: one badge line
+    -- Worst case: five new badges (three lines and "+2") on the card.
+    at(function()
+        require("src.scenes.drill").last.badges = { "first_steps", "first_s", "theme_control", "both_hands", "grand_master" }
+    end)
+    wait(0.3) both("result-badges")
     -- Back to the library with grades from recorded attempts: tap S, B and
     -- C dimmed (one attempt), reach C and A dimmed (two attempts), tapdodge
     -- none (the next drill). The file is read back first (LuaJIT path).

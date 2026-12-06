@@ -58,6 +58,9 @@ local function tell(key)
     Scenes.notify(I18n.t(key), true)
 end
 
+-- Badges needs Progress: required when first used, not at load time.
+local function Badges() return require("src.badges") end
+
 local function fresh()
     return { version = Progress.VERSION, attempts = {}, tutorials = {}, badges = {}, days = {}, daily = nil, dailyCount = 0 }
 end
@@ -216,18 +219,30 @@ function Progress.record(a)
         Progress.data.attempts = kept
     end
     addSeconds((a.ticks or 0) / 60)
+    local earned = Badges().check()
     Progress.save()
-    return attempt
+    -- A copy: the badges are for the result card, not for the history file.
+    local result = {}
+    for k, v in pairs(attempt) do result[k] = v end
+    result.badges = earned
+    return result
+end
+
+-- Badges earned outside an attempt are announced; one save covers both.
+local function saveAndAnnounce()
+    local earned = Badges().check()
+    Progress.save()
+    Badges().announce(earned)
 end
 
 function Progress.addTime(seconds)
-    if addSeconds(seconds) then Progress.save() end
+    if addSeconds(seconds) then saveAndAnnounce() end
 end
 
 function Progress.sawTutorial(id)
     if Progress.data.tutorials[id] then return end
     Progress.data.tutorials[id] = true
-    Progress.save()
+    saveAndAnnounce()
 end
 
 function Progress.hasSeen(id) return Progress.data.tutorials[id] == true end

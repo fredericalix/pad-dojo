@@ -43,7 +43,7 @@ function love.load()
     Scenes.register("freeplay", Freeplay)
     Scenes.register("drills", Library)
     Scenes.register("drill", Drill)
-    Drill.onAttempt = function(a) Progress.record(a) end
+    Drill.onAttempt = function(a) return Progress.record(a) end
     Scenes.switch("home")
 
     Input.listener = Scenes.press

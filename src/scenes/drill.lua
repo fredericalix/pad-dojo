@@ -39,7 +39,8 @@ local GRADE_REVEAL = 18     -- ticks of the grade's reveal animation
 local Drill = {
     -- function(payload), called when an attempt reaches the result card with
     -- { drill, level, score, metrics, hits, source, ticks }. Set by progress
-    -- tracking; a paused-then-quit or retried attempt never calls it.
+    -- tracking; a paused-then-quit or retried attempt never calls it. May
+    -- return the recorded attempt: its `badges` (ids) go on the result card.
     onAttempt = nil,
     phase = nil,
     game = nil,     -- the game on screen: demoGame during the demo, else runGame
@@ -181,7 +182,10 @@ local function finishAttempt()
     }
     Drill.resultList = resultList()
     setPhase("result")
-    if Drill.onAttempt then Drill.onAttempt(payload) end
+    if Drill.onAttempt then
+        local recorded = Drill.onAttempt(payload)
+        Drill.last.badges = type(recorded) == "table" and recorded.badges or nil
+    end
 end
 
 ----------------------------------------------------------------------------
@@ -404,6 +408,18 @@ local function drawCountdown()
     Ui.centered(drillName() .. "  -  " .. T("drill.level", Drill.level), 336, 12, C.dim)
 end
 
+-- A small badge mark: a gold diamond with a dark core and a light centre.
+local BADGE_LINES, BADGE_H = 3, 22
+local function drawBadgeMark(cx, cy)
+    local function diamond(r, color)
+        Gfx.color(color)
+        lg.polygon("fill", cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy)
+    end
+    diamond(8, C.warn)
+    diamond(5, C.panel)
+    diamond(2.5, C.warn)
+end
+
 local function ease(t) return 1 - (1 - t) * (1 - t) end
 
 local function drawResult()
@@ -411,12 +427,23 @@ local function drawResult()
     dim(0.66)
     local shown = def.shown
     local rows = #Drill.resultList.items
-    local top = 60
     -- Under the score: the difference with the usual score, once it exists.
     local versus = last.usual and T("result.vs_usual", string.format("%+d", last.score - last.usual), last.usual)
+    -- New badges: a line each (three at most, "+N" on the last), under the advice.
+    local badges = last.badges or {}
+    local badgeLines = math.min(#badges, BADGE_LINES)
+    local top = 60
     local measuresY = top + 136 + (versus and 18 or 0)
+    local height = measuresY - top + #shown * 26 + 12 + 46 + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
+        + rows * 34 + 18 + 16 * (Drill.attempts and 1 or 2) + 8
+    -- A tall card moves up rather than off the screen.
+    if top + height > FH - 12 then
+        top = FH - 12 - height
+        measuresY = top + 136 + (versus and 18 or 0)
+    end
     local adviceY = measuresY + #shown * 26 + 12
-    local rowsY = adviceY + 46
+    local badgesY = adviceY + 46
+    local rowsY = badgesY + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
     local helpY = rowsY + rows * 34 + 18
     local help = Drill.attempts and { T("ui.help_home") } or { T("drill.help_select"), T("ui.help_back") }
     local bottom = helpY + #help * 16 + 8
@@ -460,6 +487,19 @@ local function drawResult()
 
     Gfx.color(C.warn)
     Gfx.text(T(last.advice), 72, adviceY, 13, "left", 336)
+
+    for i = 1, badgeLines do
+        local y = badgesY + (i - 1) * BADGE_H
+        drawBadgeMark(84, y + 8)
+        local id = badges[i]
+        local more = (i == BADGE_LINES and #badges > BADGE_LINES) and T("badge.more", #badges - BADGE_LINES) or nil
+        Gfx.color(C.text)
+        Gfx.text(Gfx.fit(T("badge." .. id .. ".name"), 13, more and 240 or 290), 100, y, 13)
+        if more then
+            Gfx.color(C.dim)
+            Gfx.text(more, 100, y + 1, 12, "right", 308)
+        end
+    end
 
     Drill.resultList:draw(44, rowsY, 392, 34)
     cardHelp(help, helpY, 36, 408)
