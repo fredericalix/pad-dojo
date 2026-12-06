@@ -199,14 +199,18 @@ finished the next day; an older unfinished one is replaced by today's plan).
 
 1. **Warm-up**: a Pad control drill, rotating from day to day (Precision tap,
    Reach the mark, Focus switch).
-2. **Weak point**: the drill with the lowest usual score at its level, if it
-   is under 60; otherwise the next drill to discover: a drill never tried (in
-   the recommended order), then a drill promoted to a level it has not played
-   three times yet (the least recently practised first); otherwise the drill
-   with the lowest usual score. Ties go to the least recently practised drill.
-3. **Review**: the least recently practised drill whose usual score at its
-   highest level with one is 60 or more; failing that, the most recently
-   practised drill; failing that, the next drill in the recommended order.
+2. **Weak point**: among the drills whose usual score at their level is under
+   60, the one with the lowest grade (no grade before C), then the least
+   recently practised, so that several weak drills take turns. With no such
+   drill, the next drill to discover: a drill never tried (in the recommended
+   order), then a drill promoted to a level it has not played three times yet
+   (the least recently practised first). Otherwise the drill with the lowest
+   usual score (ties: the least recently practised).
+3. **Review**: after a weak drill, the next drill to discover while there is
+   one (a weak drill never holds discovery back). Otherwise the least recently
+   practised drill whose usual score at its highest level with one is 60 or
+   more; failing that, the most recently practised drill; failing that, the
+   next drill in the recommended order.
 4. **Exam**: one 60-second free-play run at your free-play difficulty, bullet
    patterns one day and enemy waves the next, with a seed that changes every
    day. Its score: 100, minus 12 per hit and 4 per bomb (bullet patterns);

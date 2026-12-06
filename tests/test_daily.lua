@@ -92,8 +92,34 @@ return function(H, M)
     end
     past("stream", 70) past("combo", 75) past("herd", 20)
     local p = D.plan(day)
+    local untried
+    for _, id in ipairs(require("src.drills").ORDER) do
+        if not untried and id ~= p.blocks[1].drill and P.count(id) == 0 then untried = id end
+    end
+    H.check(p.blocks[2].drill == "herd" and p.blocks[3].drill == untried,
+        "weak point under 60 first, then the first untried drill while there is one")
+    -- Every drill tried: after the weak point, the oldest drill at 60+.
+    for _, id in ipairs(require("src.drills").ORDER) do
+        if P.count(id) == 0 then past(id, 65) end
+    end
+    p = D.plan(day)
     H.check(p.blocks[2].drill == "herd" and p.blocks[3].drill == "stream",
-        "weak point under 60 first, then the oldest drill at 60+ for review")
+        "every drill tried: weak point under 60, then the oldest drill at 60+ for review")
+    -- Weak drills by grade first (none before C), then the least recently practised.
+    P.data.attempts = {}
+    past("lanes", 30) past("stream", 50) past("cutback", 35) past("rain", 45)
+    p = D.plan(day)
+    H.check(p.blocks[2].drill == "lanes", "weak point: no grade before C, the least recently practised first")
+    past("lanes", 30)
+    p = D.plan(day)
+    H.check(p.blocks[2].drill == "cutback", "weak point: then the other drill without a grade")
+    past("cutback", 10)
+    p = D.plan(day)
+    H.check(p.blocks[2].drill == "lanes" and P.usual("cutback", 1) < P.usual("lanes", 1),
+        "weak point: a lower score does not keep the block (least recent first)")
+    for _, id in ipairs({ "lanes", "cutback" }) do past(id, 75) end
+    p = D.plan(day)
+    H.check(p.blocks[2].drill == "stream", "weak point: the C drills once no drill is without a grade")
 
     ------------------------------------------------------------------------
     -- Resume (review focus 3), the change of day (review focus 4).
@@ -296,9 +322,9 @@ return function(H, M)
     ------------------------------------------------------------------------
     local ORDER = require("src.drills").ORDER
     -- Plays `days` sessions; scoreOf(drill, day, level) gives every attempt's
-    -- score. Returns picks[day] = { { drill, level, weakUsual } x3 }, where
-    -- weakUsual is the usual score of `watch` at its level when the plan
-    -- was made.
+    -- score. Returns picks[day] = { { drill, level } x3, usual = { [id] = n } },
+    -- `usual` holding, for each id of the list `watch`, its usual score at its
+    -- level when the plan was made.
     local function simulate(days, scoreOf, watch)
         clearProgress() H.boot()
         P, D = require("src.progress"), require("src.daily")
@@ -311,11 +337,11 @@ return function(H, M)
             clock = os.time({ year = first.year, month = first.month, day = first.day + day - 1, hour = 12 })
             local plan = D.current()
             H.check(plan.date == P.today() and plan.index == 1, "simulation: a new plan every day")
-            local watched = watch and P.usual(watch, D.level(watch))
-            picks[day] = {}
+            picks[day] = { usual = {} }
+            for _, id in ipairs(watch or {}) do picks[day].usual[id] = P.usual(id, D.level(id)) end
             for b = 1, 3 do
                 local block = plan.blocks[b]
-                picks[day][b] = { drill = block.drill, level = block.level, watched = watched }
+                picks[day][b] = { drill = block.drill, level = block.level }
                 for _ = 1, block.attempts do
                     clock = clock + 60
                     local score = scoreOf(block.drill, day, block.level)
@@ -340,43 +366,84 @@ return function(H, M)
         end
         return true
     end
-    -- (a) Always 85: rotation after the first two weeks, level 3 within 60 days.
-    local picks = simulate(60, function() return 85 end)
-    for from = 15, 60 - 13 do
-        local ok, missing = allPicked(picks, from, from + 13)
-        H.check(ok, "always 85: every drill in days " .. from .. "-" .. (from + 13) .. " (missing " .. tostring(missing) .. ")")
-    end
-    local atThree = {}
-    for day = 1, 60 do
-        for b = 1, 3 do
-            if picks[day][b].level == 3 then atThree[picks[day][b].drill] = true end
+    -- Every drill picked in every window of `width` days from day `from`.
+    local function rotates(picks, from, width, label)
+        for start = from, #picks - width + 1 do
+            local ok, missing = allPicked(picks, start, start + width - 1)
+            H.check(ok, label .. ": every drill in days " .. start .. "-" .. (start + width - 1)
+                .. " (missing " .. tostring(missing) .. ")")
         end
     end
+    local function inPlan(day, id)
+        for b = 1, 3 do
+            if day[b].drill == id then return true end
+        end
+        return false
+    end
+    -- Drills played at level 3 in `picks`.
+    local function atThree(picks)
+        local out = {}
+        for _, day in ipairs(picks) do
+            for b = 1, 3 do
+                if day[b].level == 3 then out[day[b].drill] = true end
+            end
+        end
+        return out
+    end
+    -- (a) Always 85: rotation after the first two weeks, level 3 within 60 days.
+    local picks = simulate(60, function() return 85 end)
+    rotates(picks, 15, 14, "always 85")
+    local three = atThree(picks)
     for _, id in ipairs(ORDER) do
-        H.check(atThree[id], "always 85: " .. id .. " played at level 3 within 60 days")
+        H.check(three[id], "always 85: " .. id .. " played at level 3 within 60 days")
     end
     -- (b) Always 70: every drill in every fortnight, from the first day.
     picks = simulate(60, function() return 70 end)
-    for from = 1, 60 - 13 do
-        local ok, missing = allPicked(picks, from, from + 13)
-        H.check(ok, "always 70: every drill in days " .. from .. "-" .. (from + 13) .. " (missing " .. tostring(missing) .. ")")
-    end
-    -- (c) 30 on stream (85 elsewhere) for three weeks, then 75: stream is
-    -- the weak point every day its usual score is under 60.
-    picks = simulate(40, function(id, day) return id == "stream" and (day <= 21 and 30 or 75) or 85 end, "stream")
-    local weakDays, after = 0, nil
-    for day = 1, 40 do
-        local watched = picks[day][2].watched
-        if watched and watched < 60 then
-            H.check(picks[day][2].drill == "stream", "one drill at 30: the weak point on day " .. day)
-            weakDays = weakDays + 1
-        elseif watched and not after then
-            after = day
+    rotates(picks, 1, 14, "always 70")
+    -- (c) Stuck at 30 on stream, 85 elsewhere: every drill proposed within
+    -- three weeks, the others climb to level 3, stream is in every plan
+    -- made while its usual score is under 60.
+    picks = simulate(60, function(id) return id == "stream" and 30 or 85 end, { "stream" })
+    local ok, missing = allPicked(picks, 1, 21)
+    H.check(ok, "stuck at 30 on one drill: every drill proposed within 21 days (missing " .. tostring(missing) .. ")")
+    three = atThree(picks)
+    for _, id in ipairs(ORDER) do
+        if id ~= "stream" then
+            H.check(three[id], "stuck at 30 on one drill: " .. id .. " played at level 3 within 60 days")
         end
     end
-    H.check(weakDays >= 15 and after and after > 21, "one drill at 30: weak point until its usual reaches 60 ("
-        .. weakDays .. " days, released on day " .. tostring(after) .. ")")
-    H.check(picks[after][2].drill ~= "stream", "one drill at 30: then the weak point moves on")
+    local weakDays = 0
+    for n, day in ipairs(picks) do
+        if day.usual.stream and day.usual.stream < 60 then
+            H.check(inPlan(day, "stream"), "stuck at 30 on one drill: stream in the plan on day " .. n)
+            weakDays = weakDays + 1
+        end
+    end
+    H.check(weakDays >= 50, "stuck at 30 on one drill: stream under 60 on most days (" .. weakDays .. ")")
+    -- Stuck at 30 on two drills: they take turns as the weak point.
+    picks = simulate(60, function(id) return (id == "stream" or id == "herd") and 30 or 85 end, { "stream", "herd" })
+    ok, missing = allPicked(picks, 1, 21)
+    H.check(ok, "stuck at 30 on two drills: every drill proposed within 21 days (missing " .. tostring(missing) .. ")")
+    local both
+    for n, day in ipairs(picks) do
+        if not both and day.usual.stream and day.usual.herd then both = n end
+    end
+    H.check(both and both <= 21, "stuck at 30 on two drills: both have a usual score by day 21 (" .. tostring(both) .. ")")
+    for start = both, #picks - 2 do
+        for _, id in ipairs({ "stream", "herd" }) do
+            local seen = false
+            for n = start, start + 2 do
+                if picks[n][2].drill == id then seen = true end
+            end
+            H.check(seen, "stuck at 30 on two drills: " .. id .. " weak point in days " .. start .. "-" .. (start + 2))
+        end
+    end
+    -- A beginner at 45 everywhere: every drill proposed within three weeks,
+    -- then none left aside for more than 14 days.
+    picks = simulate(60, function() return 45 end)
+    ok, missing = allPicked(picks, 1, 21)
+    H.check(ok, "beginner at 45: every drill proposed within 21 days (missing " .. tostring(missing) .. ")")
+    rotates(picks, 22, 14, "beginner at 45")
 
     ------------------------------------------------------------------------
     -- Drill scene: the per-call attempt hook.

@@ -1,10 +1,12 @@
 -- Daily session: four blocks picked for the player once per day, resumable,
 -- stored in Progress.data.daily.
 --   1 warm-up     a pad-control drill, rotating from day to day
---   2 weak point  the drill with the lowest usual score under 60; else the
---                 next drill to discover; else the lowest usual score
---   3 review      the least recently practised drill already at B or better
---                 at its highest level with a usual score
+--   2 weak point  among drills under 60 at their level, the lowest grade
+--                 (none before C), then the least recently practised; else
+--                 the next drill to discover; else the lowest usual score
+--   3 review      after a weak drill, the next drill to discover if any;
+--                 else the least recently practised drill already at B or
+--                 better at its highest level with a usual score
 --   4 exam        one 60 s free-play run, patterns one day, waves the next
 -- Drill blocks are three attempts each at Daily.level; every attempt
 -- advances the plan at once (a player who quits after two attempts resumes
@@ -136,16 +138,46 @@ end
 local function toDiscover(id) return usualAt(id) == nil end
 local function neverAttempted(id) return Progress.count(id) == 0 end
 
--- Weak point: the lowest usual score under 60; else the first drill to
--- discover (never-attempted ones first, in order, then the least recently
--- practised); else the lowest usual score.
-local function weakPoint(others)
-    local id, score = lowest(others)
-    if id and score < 60 then return id end
-    for _, other in ipairs(others) do
-        if neverAttempted(other) then return other end
+-- The first drill of `ids` to discover: never-attempted ones first, in
+-- order, then the least recently practised; nil when there is none.
+local function discovery(ids)
+    for _, id in ipairs(ids) do
+        if neverAttempted(id) then return id end
     end
-    return leastRecent(others, toDiscover) or id or others[1]
+    return leastRecent(ids, toDiscover)
+end
+
+-- Rank of a usual score under 60 by its grade: 0 without a grade (under
+-- 40), 1 for a C.
+local function gradeRank(usual)
+    return Grading.grade(usual) == nil and 0 or 1
+end
+
+-- The weak drill of `ids`: among those whose usual score at their level is
+-- under 60, the lowest grade first (no grade before C), then the least
+-- recently practised, then the first in order; nil when none is under 60.
+-- Several weak drills take turns instead of one keeping the block.
+local function weakest(ids)
+    local pick, pickRank, pickTime
+    for _, id in ipairs(ids) do
+        local u = usualAt(id)
+        if u and u < 60 then
+            local rank, t = gradeRank(u), lastTime(id)
+            if not pick or rank < pickRank or (rank == pickRank and t < pickTime) then
+                pick, pickRank, pickTime = id, rank, t
+            end
+        end
+    end
+    return pick
+end
+
+-- Weak point: the weakest drill (see weakest); else the first drill to
+-- discover; else the lowest usual score. Returns the drill and true when
+-- it is a weak drill.
+local function weakPoint(others)
+    local weak = weakest(others)
+    if weak then return weak, true end
+    return discovery(others) or lowest(others) or others[1], false
 end
 
 -- Review: the least recently practised drill whose standing is 60 or more;
@@ -194,8 +226,11 @@ function Daily.plan(date)
         end
         return out
     end
-    local weak = weakPoint(without({ [warmup] = true }))
-    local again = review(without({ [warmup] = true, [weak] = true }), order, weak)
+    local weak, isWeak = weakPoint(without({ [warmup] = true }))
+    -- After a weak drill, block 3 goes on discovering while there is a
+    -- drill to discover: a weak drill never holds discovery back.
+    local rest = without({ [warmup] = true, [weak] = true })
+    local again = isWeak and discovery(rest) or review(rest, order, weak)
     return {
         date = date, index = 1, hits = 0,
         blocks = {
