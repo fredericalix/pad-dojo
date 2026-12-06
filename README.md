@@ -112,7 +112,9 @@ technique is, when to use it, the usual mistake), followed by a
 then a 3-2-1 countdown and the attempt. The result card offers Retry, Next
 level, Replay the tutorial and Back. Most drills use a fixed seed per level,
 so the demonstration shows the very layout you are about to face; Priority
-target, Reflex bomb, Bullet rain and Look ahead draw a new one at every attempt.
+target, Reflex bomb, Bullet rain and Look ahead draw a new one at every attempt
+(the count goes on from one visit and one launch to the next, so a layout does
+not come back), and their demonstration plays a layout of its own.
 Only Reflex bomb gives bombs (unlimited); the other drills give none.
 
 ## Grades and belts
@@ -192,15 +194,19 @@ A day counts toward a streak when some training time was recorded on it
 
 Once a day, the program plans four blocks from your history. The plan is kept
 for the whole day: every attempt is saved at once, and a session left halfway
-resumes where it stopped.
+resumes where it stopped (a session started late in the evening can be
+finished the next day; an older unfinished one is replaced by today's plan).
 
 1. **Warm-up**: a Pad control drill, rotating from day to day (Precision tap,
    Reach the mark, Focus switch).
-2. **Weak point**: the drill with the lowest usual score if it is under 60;
-   otherwise the first drill never tried; otherwise the lowest one.
-3. **Review**: the least recently practised drill whose usual score is 60 or
-   more; failing that, the most recently practised drill; failing that, the
-   next drill in the recommended order.
+2. **Weak point**: the drill with the lowest usual score at its level, if it
+   is under 60; otherwise the next drill to discover: a drill never tried (in
+   the recommended order), then a drill promoted to a level it has not played
+   three times yet (the least recently practised first); otherwise the drill
+   with the lowest usual score. Ties go to the least recently practised drill.
+3. **Review**: the least recently practised drill whose usual score at its
+   highest level with one is 60 or more; failing that, the most recently
+   practised drill; failing that, the next drill in the recommended order.
 4. **Exam**: one 60-second free-play run at your free-play difficulty, bullet
    patterns one day and enemy waves the next, with a seed that changes every
    day. Its score: 100, minus 12 per hit and 4 per bomb (bullet patterns);
@@ -208,7 +214,9 @@ resumes where it stopped.
 
 The three drill blocks are three different drills, three attempts each, at the
 lowest level whose usual score is missing or under 80 (level 3 once all three
-are at 80 or more). The exam can be abandoned from its pause menu, which
+are at 80 or more). Between two attempts of a block, the result card also
+offers Back to the session (or press Focus / Esc): the block resumes at its
+next attempt. The exam can be abandoned from its pause menu, which
 records nothing; the language key (F12) is inactive during the exam. The
 summary at the end shows the grades of the day, the belts before and after,
 and the badges earned.
@@ -412,10 +420,14 @@ Everything is saved automatically in LÖVE's save directory:
   `progress.lua` is missing or unreadable at launch, the backup is loaded, so an
   interrupted write costs at most the last change.
 - An unreadable `progress.lua` is copied to `progress.bad.lua` before the first
-  save replaces it.
+  save replaces it; when no backup can stand in for it, a notice at launch
+  says so and names `progress.bad.lua`.
 - A file written by a newer version of Pad Dojo is never overwritten: that
   launch runs read-only (progress is kept in memory until you quit), and a
-  notice says so.
+  notice at launch says so.
+- While progress is not being saved (a read-only launch, or a save that
+  failed), a red line in the panel says so on every screen, until a save
+  succeeds.
 
 Deleting `save.lua` resets the profiles and settings; deleting the `progress`
 files resets the training history. A `sauvegarde.lua` file written by an
