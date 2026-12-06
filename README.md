@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="400" alt="Pad Dojo logo: a red torii gate with the player's ship and bullets under it, next to the words PAD DOJO">
+</p>
+
 # Pad Dojo
 
 Pad Dojo (パッド道場) is a training bench for shoot 'em up players, built around
@@ -570,7 +574,8 @@ The packages keep the LÖVE icon, and they are not signed or notarized.
 | `src/gfx.lua` | palette, fonts, text and line breaking |
 | `src/i18n.lua`, `src/lang/` | interface strings in the three languages |
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
-| `docs/images/` | the screenshot of this file |
+| `docs/images/` | the logo and the screenshot of this file |
+| `tools/logo.py` | draws the pixel-art logo (`docs/images/logo.png`) |
 | `tests/` | test runner, fake `love` module, test files, visual checks |
 | `tools/package.sh` | builds the Windows, macOS and Linux packages |
 | `docs/design.md` | design document of the training part: research, goals, choices |
