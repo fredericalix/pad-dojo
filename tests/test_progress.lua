@@ -419,6 +419,36 @@ return function(H, M)
         end
         return "nil"
     end
+    -- The score queries are computed once per history generation: a record
+    -- made after a query shows in the next one, as does a trimmed or a
+    -- loaded history; the same list is shared while nothing changes.
+    M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
+    H.boot()
+    P = require("src.progress")
+    local function rec(score, layout)
+        require("src.profiles").data.active = layout or 1
+        P.record({ drill = "reach", level = 2, score = score, metrics = {}, hits = 0, source = "free", ticks = 0 })
+    end
+    rec(50) rec(60)
+    H.check(#P.scores("reach", 2) == 2 and P.usual("reach", 2) == nil and P.best("reach", 2) == 60, "two attempts")
+    H.check(P.scores("reach", 2) == P.scores("reach", 2), "the list is shared while the history is unchanged")
+    rec(90)
+    H.check(#P.scores("reach", 2) == 3 and P.usual("reach", 2) == 60 and P.best("reach", 2) == 90,
+        "a record after a query shows in the next query")
+    rec(95, 2)
+    H.check(P.best("reach", 2, 1) == 90 and P.best("reach", 2, 2) == 95 and P.best("reach", 2) == 95
+        and #P.scores("reach", 2, 2) == 1, "per-layout queries follow the new record too")
+    local max = P.MAX
+    P.MAX = 3
+    rec(10)
+    H.check(table.concat(P.scores("reach", 2), ",") == "90,95,10", "a trimmed history shows at once")
+    P.MAX = max
+    P.load()
+    H.check(table.concat(P.scores("reach", 2), ",") == "90,95,10" and P.usual("reach", 2) == 90,
+        "a loaded history is queried afresh")
+    require("src.profiles").data.active = 1
+    M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
+
     M.files["save.lua"] = nil
     H.boot()
     local Profiles = require("src.profiles")

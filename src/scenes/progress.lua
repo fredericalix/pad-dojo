@@ -171,8 +171,10 @@ end
 -- Drawing
 ----------------------------------------------------------------------------
 
+-- Wider cards than the other menu scenes: the tables need the room. The
+-- content keeps the common margin.
 local CARD_X, CARD_W = 24, 432
-local INNER_X, INNER_W = 40, 400
+local INNER_X, INNER_W = Ui.MARGIN, 400
 
 local function caption(str, x, y)
     Gfx.color(C.dim)
@@ -223,7 +225,7 @@ local function drawGauge(x, y, w, h, ratio, belt)
     end
 end
 
-local SKILL_Y, SKILL_H = 110, 19
+local SKILL_Y, SKILL_H = 110, 19         -- dense rows: the whole table fits one page
 local DRILL_Y, DRILL_H = 233, 19
 local CELL, CELL_SIZE = 34, 17
 local CELLS_X = CARD_X + CARD_W - 8 - 3 * CELL
@@ -277,8 +279,8 @@ local function drawDrills()
 end
 
 local function drawOverview()
-    Ui.title("progress.title", 10)
-    drawTabs(58)
+    Ui.title("progress.title", true)     -- the tabs stand where the rule would
+    drawTabs(Ui.RULE_Y)
     Ui.card(CARD_X, 80, CARD_W, 26)
     Ui.row(CARD_X + 4, 82, CARD_W - 8, 22, {
         label = T("progress.layout"), value = filterName(), selected = (Prog.list.index == 1),
@@ -315,8 +317,8 @@ local function wrapLines(str, size, width, maxLines)
 end
 
 local function drawBadges()
-    Ui.title("progress.title", 10)
-    drawTabs(58)
+    Ui.title("progress.title", true)     -- the tabs stand where the rule would
+    drawTabs(Ui.RULE_Y)
     local list = Badges.LIST
     local rows = math.ceil(#list / COLS)
     Ui.card(CARD_X, GRID_Y - 4, CARD_W, rows * BADGE_H + 8)
@@ -402,9 +404,10 @@ local CURVE_Y, STATS_Y = 124, 350
 local function drawDetail()
     local st = Prog.stats()
     local def = Drills.get(Prog.drill)
-    Ui.centered(Gfx.fit(T("drill." .. Prog.drill .. ".name"), 22, 420), 12, 22, C.accent)
-    Ui.centered(T("theme." .. def.theme) .. "   -   " .. T("progress.note", filterName()), 44, 11, C.dim)
-    drawLevels(70)
+    Ui.titleText(T("drill." .. Prog.drill .. ".name"), true)
+    Ui.centered(Gfx.fit(T("theme." .. def.theme) .. "   -   " .. T("progress.note", filterName()), 11, INNER_W),
+        Ui.RULE_Y - 2, 11, C.dim)
+    drawLevels(76)
 
     Ui.card(CARD_X, CURVE_Y - 14, CARD_W, 216)
     caption(T("progress.curve", CURVE_SCORES), INNER_X, CURVE_Y - 6)

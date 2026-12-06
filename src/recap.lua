@@ -1,6 +1,7 @@
 -- The player's standing in a few words, for the information panel of the
--- menu scenes (home, progress, daily session): overall belt, today's
--- training, days in a row, badges earned. Never filtered by layout.
+-- menu scenes (home, library, progress, daily session, settings): overall
+-- belt, today's training, days in a row, badges earned, this week's
+-- training. Never filtered by layout.
 local Badges = require("src.badges")
 local Grading = require("src.grading")
 local Progress = require("src.progress")
@@ -20,6 +21,11 @@ function Recap.earnedCount()
         if Progress.data.badges[id] then n = n + 1 end
     end
     return n
+end
+
+-- The panel note of the menu scenes: this week's training time.
+function Recap.weekNote()
+    return T("progress.note_home", Recap.minutes(Progress.weekSeconds()))
 end
 
 -- Four panel lines: belt, today, streak, badges.

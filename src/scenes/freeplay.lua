@@ -2,13 +2,15 @@
 -- table) as a state machine inside one scene.
 -- enter args: `open` ("remap", "rename" or "table") opens that overlay on
 -- entry; `returnTo` (scene name) is switched to when that overlay closes.
--- `exam` = { mode, level, seed, onDone, returnTo } plays the daily session's
--- exam instead: one 60 s run with those settings, whatever free play's are.
+-- `exam` = { mode, level, seed, duration, onDone, returnTo } plays the daily
+-- session's exam instead: one run of `duration` seconds with those
+-- settings, whatever free play's are.
 -- The settings, the profiles and the comparison table are out of reach
--- (pause menu: resume or abandon; restart does nothing), nothing is
--- submitted to the records nor saved, and the result card's confirm calls
--- onDone(result) once. Abandoning switches to returnTo (default "daily")
--- and reports nothing.
+-- (pause menu: resume or abandon; restart does nothing; F12 does not change
+-- the language, which would write save.lua), nothing is submitted to the
+-- records nor saved, and the result card's confirm calls onDone(result)
+-- once. Abandoning switches to returnTo (default "daily") and reports
+-- nothing.
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Progress = require("src.progress")
@@ -26,7 +28,6 @@ local utf8 = require("utf8")
 local T = I18n.t
 
 local NAME_MAX = 16
-local EXAM_SECONDS = 60
 
 local app = {
     state = "game",    -- "game", "pause", "remap", "rename" or "table"
@@ -57,7 +58,7 @@ end
 local function resetSession()
     local e = app.exam
     if e then
-        app.game:configure(e.level, EXAM_SECONDS, e.seed, e.mode)
+        app.game:configure(e.level, e.duration, e.seed, e.mode)
     else
         local s = Profiles.data.settings
         app.game:configure(s.difficulty, s.duration, s.seed, s.mode)
@@ -237,7 +238,8 @@ function Freeplay:enter(args)
     if exam then
         assert(not open, "freeplay: an exam opens no overlay")
         assert((exam.mode == "session" or exam.mode == "waves") and type(exam.level) == "number"
-            and type(exam.seed) == "number" and type(exam.onDone) == "function", "freeplay: incomplete exam")
+            and type(exam.seed) == "number" and type(exam.duration) == "number"
+            and type(exam.onDone) == "function", "freeplay: incomplete exam")
     end
     app.exam, app.examHanded, app.doneTick = exam, false, 0
     app.state, app.back, app.returnTo = "game", "game", nil
@@ -331,9 +333,11 @@ end
 ----------------------------------------------------------------------------
 
 -- Keys the shell must not handle itself (F11, F12): text entry and remapping
--- take every key, and the language stays fixed while the table is open.
+-- take every key; the language stays fixed while the table is open, and
+-- during an exam (changing it writes save.lua, which an exam never does).
 function Freeplay:ownsKey(key)
-    return app.state == "rename" or app.state == "remap" or (key == "f12" and app.state == "table")
+    return app.state == "rename" or app.state == "remap"
+        or (key == "f12" and (app.state == "table" or app.exam ~= nil))
 end
 
 local function renameKey(key)

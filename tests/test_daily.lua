@@ -92,10 +92,8 @@ return function(H, M)
     end
     past("stream", 70) past("combo", 75) past("herd", 20)
     local p = D.plan(day)
-    if p.blocks[1].drill ~= "stream" then
-        H.check(p.blocks[2].drill == "herd" and p.blocks[3].drill == "stream",
-            "weak point under 60 first, then the oldest drill at 60+ for review")
-    end
+    H.check(p.blocks[2].drill == "herd" and p.blocks[3].drill == "stream",
+        "weak point under 60 first, then the oldest drill at 60+ for review")
 
     ------------------------------------------------------------------------
     -- Resume (review focus 3), the change of day (review focus 4).
@@ -165,12 +163,21 @@ return function(H, M)
     H.check(last.src == "exam" and last.d == "exam." .. cur.blocks[4].mode and last.s == 100 and last.l == cur.blocks[4].level,
         "the exam is recorded with the source exam")
     H.check(recorded and recorded.s == 100 and cur.blocks[4].score == 100, "exam score 100")
-    local beltsAfter = { P.belt(nil) }
-    for _, theme in ipairs(require("src.drills").THEMES) do beltsAfter[#beltsAfter + 1] = P.belt(theme) end
-    H.check(same(beltsBefore, beltsAfter), "an exam scored 100 changes no belt")
     H.check(P.todaySeconds() - secondsBefore == 60, "the exam adds 60 s of training, once")
     H.check(M.files["save.lua"] == saveBefore, "save.lua holds no new best record after the exam")
     H.check(#P.data.attempts == 1, "only the exam is in the history (the attempts were counted by hand)")
+    -- Three more exams at 100: the exam now has a usual score of 100, yet
+    -- no belt moves and First S is not earned (exams count for neither).
+    local exam = cur.blocks[4]
+    for _ = 1, 3 do
+        P.record({ drill = "exam." .. exam.mode, level = exam.level, score = 100, metrics = {}, hits = 0,
+            source = "exam", ticks = 0 })
+    end
+    H.check(P.usual("exam." .. exam.mode, exam.level) == 100, "four exams at 100: a usual score of 100")
+    local beltsAfter = { P.belt(nil) }
+    for _, theme in ipairs(require("src.drills").THEMES) do beltsAfter[#beltsAfter + 1] = P.belt(theme) end
+    H.check(same(beltsBefore, beltsAfter), "exams scored 100 change no belt")
+    H.check(P.data.badges.first_s == nil, "exams scored 100 never earn First S")
     -- Reloaded: the finished plan and its fields survive the file.
     H.boot()
     P, D = require("src.progress"), require("src.daily")
@@ -309,13 +316,23 @@ return function(H, M)
     H.check(A.game.phase == "ready", "exam: a ready card first")
     H.tap("r") H.tap("tab") H.tap("backspace") H.tap("f7") H.tap("f1") H.tap("f5")
     H.check(A.game.phase == "ready" and A.state == "game" and settings.mode ~= A.game.mode, "exam: restart, table, mode and F keys do nothing")
+    -- F12 would change the language and write save.lua: free play keeps it
+    -- during an exam, on every card and in the pause menu.
+    local I18n = require("src.i18n")
+    local lang = I18n.lang
+    H.tap("f12")
+    H.check(I18n.lang == lang and settings.lang == lang and M.files["save.lua"] == before, "exam ready: F12 does nothing")
     H.tap("return")
     H.check(A.game.phase == "run", "exam: Enter starts")
     H.tap("r")
     H.check(A.game.phase == "run" and A.game.tick > 0, "exam: restart does nothing while running")
+    H.tap("f12")
+    H.check(I18n.lang == lang and M.files["save.lua"] == before, "exam running: F12 does nothing")
     H.tap("escape")
     local Menu = require("src.menu")
     H.check(A.state == "pause" and #Menu.items == 2 and Menu.items[2].id == "exam.abandon", "exam pause: resume and abandon")
+    H.tap("f12")
+    H.check(I18n.lang == lang and A.state == "pause" and M.files["save.lua"] == before, "exam pause: F12 does nothing")
     H.frame(3)
     H.tap("down") H.tap("return") H.frame(5)
     H.check(scene() == "daily" and cur.index == 4 and cur.blocks[4].done == false and #P.data.attempts == attemptsBefore,
@@ -327,6 +344,8 @@ return function(H, M)
     local secondsBefore2 = P.todaySeconds()
     H.frame(3)
     H.check(A.game.phase == "done" and A.lastResult and A.lastResult.score ~= nil, "exam over: its result card")
+    H.tap("f12")
+    H.check(I18n.lang == lang and M.files["save.lua"] == before, "exam result: F12 does nothing")
     H.tap("return")
     H.check(scene() == "freeplay", "the exam card ignores input for a moment")
     H.frame(40)
@@ -379,6 +398,26 @@ return function(H, M)
     H.check(scene() == "home", "pad: B goes home")
     love.joystickremoved(pad)
     M.joysticks[1] = nil
+
+    ------------------------------------------------------------------------
+    -- Overview left open past midnight on a plan never started: confirm
+    -- shows the new day's plan instead of starting a block of another plan.
+    ------------------------------------------------------------------------
+    clearProgress() H.boot()
+    Scenes, P, D = require("src.scenes"), require("src.progress"), require("src.daily")
+    P.clock = function() return now end
+    H.tap("return")
+    local shown = Scenes.current().plan
+    H.check(scene() == "daily" and shown.date == P.today() and shown.index == 1, "overview: today's plan")
+    now = now + 86400
+    H.tap("return")
+    local refreshed = Scenes.current().plan
+    H.check(scene() == "daily" and refreshed ~= shown and refreshed.date == P.today() and refreshed.date ~= shown.date
+        and refreshed.blocks[1].done == 0 and Scenes.current().page == "overview",
+        "after midnight: the overview shows the new plan, nothing started")
+    H.tap("return")
+    H.check(scene() == "drill" and require("src.scenes.drill").args.drill == refreshed.blocks[1].drill,
+        "confirm again: the new plan's first block starts")
 
     ------------------------------------------------------------------------
     -- Drawing: overview, exam (ready, running, pause, result), summary,

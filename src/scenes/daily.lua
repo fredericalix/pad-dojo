@@ -1,10 +1,13 @@
 -- Daily session scene: today's four blocks (warm-up, weak point, review,
 -- exam) on an overview, then a summary once the exam is over.
 -- Overview: the current block is highlighted; confirm starts it (or resumes
--- it where the player left), back returns home and keeps the plan. A drill
--- block opens the drill scene for the attempts left, each one advancing the
--- plan as soon as it ends; the exam opens free play in exam mode. Both come
--- back here, so the rhythm is overview, block, overview... summary.
+-- it where the player left), back returns home and keeps the plan. If the
+-- plan to play is no longer the one on screen (an unstarted plan of an
+-- earlier day, confirmed after midnight), confirm shows the new one
+-- instead of starting anything. A drill block opens the drill scene for the
+-- attempts left, each one advancing the plan as soon as it ends; the exam
+-- opens free play in exam mode. Both come back here, so the rhythm is
+-- overview, block, overview... summary.
 -- Summary: the day's grade per block, the belts that changed, the badges
 -- earned and the hits taken; confirm or back returns home. Opening the
 -- scene again the same day shows the summary: one session per day.
@@ -35,18 +38,20 @@ local Scene = {
 
 local BLOCKS = 4
 
-local function finished(plan) return plan.index > BLOCKS end
+local finished = Daily.isFinished
+
+local function show(plan)
+    Scene.plan = plan
+    Scene.page = finished(plan) and "summary" or "overview"
+end
 
 function Scene:enter(args)
     args = args or {}
-    local plan
     if args.summary and Daily.finished() then
-        plan = Progress.data.daily
+        show(Progress.data.daily)
     else
-        plan = Daily.current()
+        show(Daily.current())
     end
-    Scene.plan = plan
-    Scene.page = finished(plan) and "summary" or "overview"
 end
 
 ----------------------------------------------------------------------------
@@ -67,7 +72,8 @@ end
 local function startExam(block)
     Scenes.switch("freeplay", {
         exam = {
-            mode = block.mode, level = block.level, seed = block.seed, returnTo = "daily",
+            mode = block.mode, level = block.level, seed = block.seed, duration = Daily.examSeconds(block),
+            returnTo = "daily",
             onDone = function(result)
                 Daily.examDone(result)
                 Scenes.switch("daily", { summary = true })
@@ -78,9 +84,8 @@ end
 
 local function startBlock()
     local plan = Daily.current()
-    Scene.plan = plan
-    if finished(plan) then
-        Scene.page = "summary"
+    if plan ~= Scene.plan or finished(plan) then
+        show(plan)
         return
     end
     local block = plan.blocks[plan.index]
@@ -130,7 +135,7 @@ end
 
 local function blockInfo(block)
     if block.kind == "exam" then
-        return T("daily.exam_info", T("diff." .. block.level), Daily.EXAM_SECONDS)
+        return T("daily.exam_info", T("diff." .. block.level), Daily.examSeconds(block))
     end
     return T("daily.drill_info", block.level, block.attempts)
 end
@@ -198,8 +203,8 @@ end
 -- Overview
 ----------------------------------------------------------------------------
 
-local CARD_X, CARD_W = 32, 416
-local CARD_Y, ROW_H = 106, 64
+local CARD_X, CARD_W = Ui.CARD_X, Ui.CARD_W
+local CARD_Y, ROW_H = Ui.TOP_SUB, 64     -- three-line rows: kind, name, details
 local MARK_X = 70
 
 local function drawBlock(plan, i, y)
@@ -215,8 +220,7 @@ local function drawBlock(plan, i, y)
     local right = CARD_X + CARD_W - 22
     local reserve
     if done then
-        local score = blockScore(block)
-        Ui.grade(score and Grading.grade(score) or nil, right - 30, cy - 15, 30)
+        Ui.scoreGrade(blockScore(block), right - 30, cy - 15, 30)
         Gfx.color(C.good)
         local label = T("daily.state.done")
         Gfx.text(label, right - 40 - Gfx.width(label, 12), cy - 8, 12)
@@ -244,8 +248,8 @@ local function drawBlock(plan, i, y)
 end
 
 local function drawOverview(plan)
-    Ui.title("daily.title", 28)
-    Ui.centered(T("daily.progress", math.min(plan.index, BLOCKS), BLOCKS), 80, 12, C.dim)
+    Ui.title("daily.title")
+    Ui.subtitle(T("daily.progress", math.min(plan.index, BLOCKS), BLOCKS))
     Ui.card(CARD_X, CARD_Y, CARD_W, BLOCKS * ROW_H + 16)
     -- The thread between the step markers.
     Gfx.color(C.line, 0.7)
@@ -254,24 +258,29 @@ local function drawOverview(plan)
         drawBlock(plan, i, CARD_Y + 8 + (i - 1) * ROW_H)
     end
 
-    -- What the current block is about.
+    -- What the current block is about, in a card as in the drill library.
     local block = plan.blocks[plan.index]
-    local y = CARD_Y + BLOCKS * ROW_H + 16 + 16
+    local what, info
     if block.kind == "drill" then
         local def = Drills.get(block.drill)
-        Gfx.color(C.text)
-        Gfx.text(T("drill." .. block.drill .. ".what"), 44, y, 13, "left", 392)
-        Gfx.color(C.dim)
-        Gfx.text(T("drill.level_info", block.level, def.duration[block.level]), 44, y + 38, 11)
+        what = T("drill." .. block.drill .. ".what")
+        info = T("drill.level_info", block.level, def.duration[block.level])
     else
-        Gfx.color(C.text)
-        Gfx.text(T("daily.exam_what", T("mode." .. block.mode), Daily.EXAM_SECONDS), 44, y, 13, "left", 392)
-        Gfx.color(C.dim)
-        Gfx.text(T(block.mode == "waves" and "exam.formula_waves" or "exam.formula_session"), 44, y + 38, 11)
+        what = T("daily.exam_what", T("mode." .. block.mode), Daily.examSeconds(block))
+        info = T(block.mode == "waves" and "exam.formula_waves" or "exam.formula_session")
     end
-    local resume = plan.index > 1 or plan.blocks[1].done > 0
+    local textW = CARD_W - 32
+    local h = Gfx.textHeight(what, 13, textW)
+    local y = CARD_Y + BLOCKS * ROW_H + 16 + 14
+    Ui.card(CARD_X, y, CARD_W, h + 50)
+    Gfx.color(C.text)
+    Gfx.text(what, CARD_X + 16, y + 14, 13, "left", textW)
+    Gfx.color(C.dim)
+    Gfx.text(Gfx.fit(info, 11, textW), CARD_X + 16, y + h + 22, 11)
+    -- Resuming: the current block already has attempts done.
+    local resume = block.kind == "drill" and block.done > 0
     Ui.centered(Gfx.fit(T(resume and "daily.go_resume" or "daily.go_start"), 15, 420),
-        y + 78, 15, C.accent)
+        y + h + 50 + 20, 15, C.accent)
     Ui.footer({ T("daily.help_back") })
 end
 
@@ -279,8 +288,8 @@ end
 -- Summary
 ----------------------------------------------------------------------------
 
-local SUM_X, SUM_W = 24, 432
-local IN_X, IN_W = 40, 400
+local SUM_X, SUM_W = Ui.CARD_X, Ui.CARD_W
+local IN_X, IN_W = Ui.MARGIN, Ui.CARD_W - 16
 
 local function drawGrades(plan, top)
     local rowH = 32
@@ -294,7 +303,7 @@ local function drawGrades(plan, top)
             lg.rectangle("fill", IN_X, y, IN_W, 1)
         end
         local score = blockScore(block)
-        Ui.grade(score and Grading.grade(score) or nil, IN_X + IN_W - 24, cy - 12, 24)
+        Ui.scoreGrade(score, IN_X + IN_W - 24, cy - 12, 24)
         -- The scores behind the grade.
         local detail
         if block.kind == "exam" then
@@ -407,9 +416,9 @@ local function drawBadges(plan, top)
 end
 
 local function drawSummary(plan)
-    Ui.title("daily.summary_title", 20)
-    Ui.centered(T("daily.summary_date", plan.date), 72, 11, C.dim)
-    local y = drawGrades(plan, 94)
+    Ui.title("daily.summary_title")
+    Ui.subtitle(T("daily.summary_date", plan.date))
+    local y = drawGrades(plan, Ui.TOP_SUB)
     y = drawBelts(plan, y + 10)
     y = drawBadges(plan, y + 10)
     local hits = plan.hits or 0

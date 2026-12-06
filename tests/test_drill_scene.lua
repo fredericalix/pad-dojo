@@ -97,6 +97,30 @@ return function(H, M)
     H.frame(40) H.tap("return")
     H.check(s.phase == "countdown" and not called, "free loop: retry, onDone untouched")
 
+    -- The result card counts the score up: the score drawn at the card's
+    -- large size reaches the final score 30 ticks after the card appears.
+    local Gfx = require("src.gfx")
+    local text, drawnScore = Gfx.text, nil
+    Gfx.text = function(str, x, y, size, ...)
+        if size == 56 then drawnScore = tonumber(str) end
+        return text(str, x, y, size, ...)
+    end
+    Scenes.switch("drill", { drill = "tap", level = 1, source = "free", tutorial = false })
+    s = Scenes.current() H.frame(125 + 40 * 60 - 10)
+    s.runGame.drill.state.gates = 40
+    local guard = 0
+    while s.phase ~= "result" and guard < 30 do H.frame(1) guard = guard + 1 end
+    H.check(s.phase == "result" and s.phaseTick == 0 and s.last.score > 50, "a scoring attempt reaches its card")
+    H.frame(10)
+    H.check(drawnScore and drawnScore < s.last.score and Drill.shownScore() == drawnScore, "10 ticks in, the score is counting up")
+    H.frame(19)
+    H.check(s.phaseTick == 29 and drawnScore < s.last.score, "29 ticks in, still counting")
+    H.frame(1)
+    H.check(s.phaseTick == 30 and drawnScore == s.last.score, "the final score is shown 30 ticks after the card appears")
+    H.frame(20)
+    H.check(drawnScore == s.last.score, "and it stays")
+    Gfx.text = text
+
     -- Programming errors fail loudly.
     local ok, err = pcall(Scenes.switch, "drill", { drill = "nosuchdrill", level = 1 })
     H.check(not ok and tostring(err):find("unknown drill: nosuchdrill", 1, true), "unknown drill: clear error")

@@ -10,6 +10,7 @@ local Nav = require("src.nav")
 local Scenes = require("src.scenes")
 local Render = require("src.render")
 local Ui = require("src.ui")
+local Recap = require("src.recap")
 
 local T = I18n.t
 
@@ -97,8 +98,6 @@ Settings.list = Ui.List.new({
     },
 })
 
-local ROW_H = 38
-
 function Settings:enter()
     armed = false
 end
@@ -130,12 +129,12 @@ end
 function Settings:draw()
     local L = Render.begin()
     Ui.page()
-    Ui.title("settings.title", 40)
+    Ui.title("settings.title")
     local n = #Settings.list.items
-    Ui.card(28, 104, 424, n * ROW_H + 16)
-    Settings.list:draw(36, 112, 408, ROW_H)
+    Ui.card(Ui.CARD_X, Ui.TOP, Ui.CARD_W, n * Ui.ROW_H + 16)
+    Settings.list:draw(Ui.MARGIN, Ui.TOP + 8, Ui.CARD_W - 16, Ui.ROW_H)
     Ui.footer({ T("ui.help_adjust"), T("ui.help_back") })
-    Render.finish(L, { state = T("panel.state_settings") })
+    Render.finish(L, { state = T("panel.state_settings"), lines = Recap.summary(), note = Recap.weekNote() })
 end
 
 return Settings

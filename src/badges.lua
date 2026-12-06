@@ -17,7 +17,8 @@
 --   grand_master  black belt in all five themes
 --   streak_<n>    a streak of n days or more
 --   attempts_<n>  n attempts or more in the history (exams included)
---   clean_sheet   granted by the exam (Badges.grant)
+--   clean_sheet   granted (Badges.grant) when a whole daily session ends
+--                 without a hit, drills and exam together
 --   bomb_sense    a drill attempt of bomb at level 3 scoring 95 or more
 --   both_hands    two drill attempts of one drill and level scoring 80 or
 --                 more with different layouts
@@ -132,9 +133,9 @@ function Badges.check()
     return out
 end
 
--- Earns a badge by hand (clean_sheet comes from the exam). Returns true when
--- newly earned; an unknown id stores nothing. Saves progress; does not
--- announce (see announce).
+-- Earns a badge by hand (clean_sheet, at the end of a daily session without
+-- a hit). Returns true when newly earned; an unknown id stores nothing.
+-- Saves progress; does not announce (see announce).
 function Badges.grant(id)
     if not KNOWN[id] or Progress.data.badges[id] then return false end
     Progress.data.badges[id] = Progress.clock()

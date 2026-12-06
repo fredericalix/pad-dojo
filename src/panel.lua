@@ -9,9 +9,12 @@
 --   isDown     function(action) -> boolean, direction() -> dx, dy: inputs
 --              shown in the action list and the cross (default: live Input)
 --   autoFire   boolean: shows the autofire state (free play)
---   help       one or two help lines (default: the global keys)
+--   help       one or two help lines (default: the global keys); in the
+--              bottom layout a line too long is split at its wide gaps
 --   note       line under the profile name (default: free play's
---              difficulty, session length and seed)
+--              difficulty, session length and seed), noteShort its
+--              shorter version when it does not fit
+-- In the bottom layout the measures are one column of label and value.
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -22,21 +25,23 @@ local C = Gfx.C
 local lg = love.graphics
 local T = I18n.t
 
-local function caption(str, x, y)
+local function caption(str, x, y, w)
     Gfx.color(C.dim)
-    Gfx.text(str, x, y, 10)
+    Gfx.text(w and Gfx.fit(str, 10, w) or str, x, y, 10)
 end
 
 local function sectionProfile(model, x, y, w)
     local d = Profiles.data
-    caption(T("panel.profile"), x, y)
+    caption(T("panel.profile"), x, y, w)
     Gfx.color(C.accent)
     Gfx.text("F" .. d.active, x, y + 14, 17)
     Gfx.color(C.text)
     Gfx.text(Gfx.fit(Profiles.active().name, 17, w - 32), x + 30, y + 14, 17)
     Gfx.color(C.dim)
     if model.note then
-        Gfx.text(Gfx.fit(model.note, 11, w), x, y + 40, 11)
+        local note = model.note
+        if model.noteShort and Gfx.width(note, 11) > w then note = model.noteShort end
+        Gfx.text(Gfx.fit(note, 11, w), x, y + 40, 11)
         return
     end
     local s = d.settings
@@ -48,16 +53,36 @@ local function sectionProfile(model, x, y, w)
     Gfx.text(line, x, y + 40, 11)
 end
 
+-- A measure on two lines: caption, then the value (smaller when it would
+-- not fit at full size).
 local function cell(title, value, color, x, y, w)
-    caption(Gfx.fit(title, 10, w), x, y)
+    caption(title, x, y, w)
     Gfx.color(color or C.text)
-    Gfx.text(Gfx.fit(tostring(value), 16, w), x, y + 12, 16)
+    local str = tostring(value)
+    if Gfx.width(str, 16) <= w then
+        Gfx.text(str, x, y + 12, 16)
+    else
+        Gfx.text(Gfx.fit(str, 13, w), x, y + 14, 13)
+    end
 end
 
-local function sectionStats(model, x, y, w)
+-- A measure on one line: label on the left, value on the right.
+local COMPACT_H = 17
+local function compactCell(title, value, color, x, y, w)
+    local str = tostring(value)
+    local vw = math.min(Gfx.width(str, 13), w * 0.45)
+    caption(title, x, y + 2, w - vw - 6)
+    Gfx.color(color or C.text)
+    Gfx.text(Gfx.fit(str, 13, vw), x, y, 13, "right", w)
+end
+
+local function sectionStats(model, x, y, w, compact)
     if model.state then
+        -- A long state shrinks a little before it gets cut.
+        local size = 10
+        while size > 8 and Gfx.width(model.state, size) > w do size = size - 1 end
         Gfx.color(model.stateColor or C.accent)
-        Gfx.text(model.state, x, y, 10)
+        Gfx.text(Gfx.fit(model.state, size, w), x, y + 10 - size, size)
     end
     local top = y + 18
     if model.clock then
@@ -68,12 +93,20 @@ local function sectionStats(model, x, y, w)
     local half = w / 2
     for i, line in ipairs(model.lines or {}) do
         if i > 4 then break end
-        local cx = x + ((i - 1) % 2) * half
-        local cy = top + math.floor((i - 1) / 2) * 32
-        cell(line[1], line[2], line[3], cx, cy, half - 8)
+        local cx, meterY, meterW
+        if compact then
+            local cy = top + (i - 1) * COMPACT_H
+            compactCell(line[1], line[2], line[3], x, cy, w)
+            cx, meterY, meterW = x, cy + 15, w
+        else
+            local cy = top + math.floor((i - 1) / 2) * 32
+            cx = x + ((i - 1) % 2) * half
+            cell(line[1], line[2], line[3], cx, cy, half - 8)
+            meterY, meterW = cy + 30, half - 12
+        end
         if line[4] and line[4] > 0 then
             Gfx.color(C.warn)
-            lg.rectangle("fill", cx, cy + 30, (half - 12) * math.min(1, line[4]), 2)
+            lg.rectangle("fill", cx, meterY, meterW * math.min(1, line[4]), 2)
         end
     end
 end
@@ -86,9 +119,9 @@ local function sectionActions(model, x, y, w, showKey)
     local padX = x + 98
     local keyX = x + w - 62
     local padW = (showKey and keyX or (x + w)) - padX - 4
-    caption(T("panel.actions"), x, y)
-    caption(T("panel.pad_col"), padX, y)
-    if showKey then caption(T("panel.key_col"), keyX, y) end
+    caption(T("panel.actions"), x, y, padX - x - 4)
+    caption(T("panel.pad_col"), padX, y, padW)
+    if showKey then caption(T("panel.key_col"), keyX, y, x + w - keyX) end
     for i, a in ipairs(Input.ACTIONS) do
         local ry = y + 18 + (i - 1) * 17
         local on = isDown(a)
@@ -115,7 +148,7 @@ end
 -- direction held but overridden by last-input priority.
 local function sectionCross(model, x, y, w)
     local isDown = model.isDown or Input.isDown
-    caption(T("panel.direction"), x, y)
+    caption(T("panel.direction"), x, y, w)
     local dx, dy = (model.direction or Input.direction)()
     local cx, cy, a = x + 32, y + 50, 18
     local arms = {
@@ -147,7 +180,7 @@ local function sectionCross(model, x, y, w)
 end
 
 local function sectionLast(x, y, w)
-    caption(T("panel.last"), x, y)
+    caption(T("panel.last"), x, y, w)
     if Input.lastRaw then
         local fresh = (love.timer.getTime() - Input.lastRawAt) < 0.25
         Gfx.color(fresh and C.good or C.accent)
@@ -159,7 +192,7 @@ local function sectionLast(x, y, w)
 end
 
 local function sectionPad(x, y, w)
-    caption(T("panel.pad"), x, y)
+    caption(T("panel.pad"), x, y, w)
     local name, gamepad = Input.padInfo()
     if name then
         Gfx.color(C.text)
@@ -174,14 +207,27 @@ local function sectionPad(x, y, w)
     end
 end
 
-local function sectionHelp(model, x, y, w)
+-- Help lines; with `split`, a line too long for the width is cut at its
+-- wide gaps (three spaces) into several lines, up to `maxLines` in all.
+local function sectionHelp(model, x, y, w, split, maxLines)
     if Profiles.error then
         Gfx.color(C.bad)
         Gfx.text(Gfx.fit(T("panel.save_error"), 10, w), x, y, 10)
         return
     end
+    local lines = {}
+    for _, line in ipairs(model.help or { T("panel.help_global") }) do
+        if split and Gfx.width(line, 10) > w then
+            for part in (line .. "   "):gmatch("(.-)%s%s%s+") do
+                if part ~= "" then lines[#lines + 1] = part end
+            end
+        else
+            lines[#lines + 1] = line
+        end
+    end
     Gfx.color(C.dim)
-    for i, line in ipairs(model.help or { T("panel.help_global") }) do
+    for i, line in ipairs(lines) do
+        if maxLines and i > maxLines then break end
         Gfx.text(Gfx.fit(line, 10, w), x, y + (i - 1) * 13, 10)
     end
 end
@@ -213,8 +259,8 @@ function Panel.draw(model, x, y, w, h, mode)
     else
         -- Three columns below the playfield.
         sectionProfile(model, x + 10, y + 8, 140)
-        sectionStats(model, x + 10, y + 68, 140)
-        sectionHelp(model, x + 10, y + 190, 140)
+        sectionStats(model, x + 10, y + 68, 140, true)
+        sectionHelp(model, x + 10, y + 190, 140, true, 4)
         sectionActions(model, x + 162, y + 8, 174, false)
         sectionCross(model, x + 348, y + 8, 124)
         sectionLast(x + 348, y + 100, 124)

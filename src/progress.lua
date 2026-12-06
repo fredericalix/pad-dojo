@@ -256,8 +256,11 @@ local function valid(a)
         and type(a.s) == "number" and a.s == a.s
 end
 
--- Index of the history, rebuilt when the attempts list changes:
--- byLevel["id|level"] = valid attempts in order; count[id]; last[id].
+-- Index of the history, rebuilt when the attempts list changes (an attempt
+-- added, the list trimmed or another list loaded: a new generation):
+-- byLevel["id|level"] = valid attempts in order; count[id]; last[id];
+-- memo["id|level|profile"] = { scores, usual, best }, filled by the queries
+-- during the generation.
 local index = { list = nil, n = -1, tail = nil }
 
 local function indexed()
@@ -278,29 +281,42 @@ local function indexed()
             end
         end
     end
-    index = { list = list, n = n, tail = list[n], byLevel = byLevel, count = count, last = last }
+    index = { list = list, n = n, tail = list[n], byLevel = byLevel, count = count, last = last, memo = {} }
     return index
 end
 
--- Scores of a drill level, oldest first; `profile` nil: every layout.
-function Progress.scores(drill, level, profile)
-    local out = {}
-    for _, a in ipairs(indexed().byLevel[drill .. "|" .. level] or {}) do
-        if profile == nil or a.p == profile then out[#out + 1] = a.s end
+-- Figures of a drill level under a layout filter, computed once per
+-- generation of the index.
+local function figures(drill, level, profile)
+    local idx = indexed()
+    local key = drill .. "|" .. level .. "|" .. tostring(profile)
+    local f = idx.memo[key]
+    if f then return f end
+    local scores, best = {}, nil
+    for _, a in ipairs(idx.byLevel[drill .. "|" .. level] or {}) do
+        if profile == nil or a.p == profile then
+            scores[#scores + 1] = a.s
+            if not best or a.s > best then best = a.s end
+        end
     end
-    return out
+    f = { scores = scores, usual = Grading.usual(scores), best = best }
+    idx.memo[key] = f
+    return f
+end
+
+-- Scores of a drill level, oldest first; `profile` nil: every layout. The
+-- list is shared by every caller until the history changes: read it, never
+-- modify it.
+function Progress.scores(drill, level, profile)
+    return figures(drill, level, profile).scores
 end
 
 function Progress.usual(drill, level, profile)
-    return Grading.usual(Progress.scores(drill, level, profile))
+    return figures(drill, level, profile).usual
 end
 
 function Progress.best(drill, level, profile)
-    local best
-    for _, s in ipairs(Progress.scores(drill, level, profile)) do
-        if not best or s > best then best = s end
-    end
-    return best
+    return figures(drill, level, profile).best
 end
 
 -- Attempts of a drill id, every layout and source.

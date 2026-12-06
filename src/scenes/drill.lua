@@ -37,7 +37,6 @@ local FW, FH = Game.W, Game.H
 local DEMO_TICKS = 900      -- longest demonstration
 local COUNT_FROM, COUNT_STEP = 3, 40
 local RESULT_GUARD = 30     -- ticks during which the result card ignores input
-local GRADE_REVEAL = 18     -- ticks of the grade's reveal animation
 
 local Drill = {
     -- function(payload), called when an attempt reaches the result card with
@@ -353,12 +352,25 @@ local function drawField(under)
     end
 end
 
--- One tutorial section: a coloured caption and up to two lines of text.
+-- Tutorial sections: a coloured caption over the text, laid out one under
+-- the other with even gaps.
+local SECTION_X, SECTION_W, SECTION_GAP = 64, 352, 16
+local SECTIONS = {
+    { "drill.what_title", "what", C.accent }, { "drill.when_title", "when", C.accent },
+    { "drill.mistake_title", "mistake", C.warn },
+}
+
+local function sectionHeight(text)
+    return 17 + Gfx.textHeight(text, 14, SECTION_W)
+end
+
+-- Draws one section from `y`; returns the y after it.
 local function section(captionKey, text, y, color)
     Gfx.color(color)
-    Gfx.text(T(captionKey), 64, y, 11)
+    Gfx.text(T(captionKey), SECTION_X, y, 11)
     Gfx.color(C.text)
-    Gfx.text(text, 64, y + 17, 14, "left", 352)
+    Gfx.text(text, SECTION_X, y + 17, 14, "left", SECTION_W)
+    return y + sectionHeight(text)
 end
 
 -- Key help at the bottom of a card, under a thin rule: the page footer
@@ -372,19 +384,32 @@ local function cardHelp(lines, y, x, w)
     end
 end
 
+-- The card keeps clear of the ship (its top is at y 535): a long text moves
+-- the card up rather than down.
+local TUTORIAL_TOP, TUTORIAL_BOTTOM = 76, 516
+
 local function drawTutorial()
     local id = Drill.def.id
+    local texts, body = {}, 0
+    for i, sec in ipairs(SECTIONS) do
+        texts[i] = T("drill." .. id .. "." .. sec[2])
+        body = body + sectionHeight(texts[i])
+    end
+    body = body + (#SECTIONS - 1) * SECTION_GAP
+    local height = 120 + body + 24 + 54
+    local top = math.min(TUTORIAL_TOP, TUTORIAL_BOTTOM - height)
     dim(0.62)
-    Ui.card(36, 76, 408, 420)
-    Ui.centered(T("theme." .. Drill.def.theme), 94, 12, C.accent)
-    Ui.centered(drillName(), 112, 26, C.text)
-    Ui.centered(T("drill.level_info", Drill.level, Drill.runGame.duration), 150, 12, C.dim)
+    Ui.card(36, top, 408, height)
+    Ui.centered(T("theme." .. Drill.def.theme), top + 18, 12, C.accent)
+    Ui.centered(Gfx.fit(drillName(), 26, 380), top + 36, 26, C.text)
+    Ui.centered(T("drill.level_info", Drill.level, Drill.runGame.duration), top + 74, 12, C.dim)
     Gfx.color(C.accent)
-    lg.rectangle("fill", FW / 2 - 24, 176, 48, 2)
-    section("drill.what_title", T("drill." .. id .. ".what"), 196, C.accent)
-    section("drill.when_title", T("drill." .. id .. ".when"), 278, C.accent)
-    section("drill.mistake_title", T("drill." .. id .. ".mistake"), 360, C.warn)
-    cardHelp({ T("drill.help_tutorial"), T("drill.help_back") }, 454, 36, 408)
+    lg.rectangle("fill", FW / 2 - 24, top + 100, 48, 2)
+    local y = top + 120
+    for i, sec in ipairs(SECTIONS) do
+        y = section(sec[1], texts[i], y, sec[3]) + SECTION_GAP
+    end
+    cardHelp({ T("drill.help_tutorial"), T("drill.help_back") }, top + height - 46, 36, 408)
 end
 
 -- A thin translucent strip along the bottom edge: the cues of the drills
@@ -415,8 +440,13 @@ end
 
 -- New badges: one line each, with the badge's medal.
 local BADGE_LINES, BADGE_H = 3, 22
+local ADVICE_W = 336
 
-local function ease(t) return 1 - (1 - t) * (1 - t) end
+-- The score shown on the result card: it counts up as the card appears.
+function Drill.shownScore()
+    if not Drill.last then return nil end
+    return Ui.countUp(Drill.last.score, Drill.phase == "result" and Drill.phaseTick or Ui.SCORE_COUNT)
+end
 
 local function drawResult()
     local last, def = Drill.last, Drill.def
@@ -428,19 +458,23 @@ local function drawResult()
     -- New badges: a line each (three at most, "+N" on the last), under the advice.
     local badges = last.badges or {}
     local badgeLines = math.min(#badges, BADGE_LINES)
+    local advice = T(last.advice)
+    -- Two lines are kept for the advice (a third one pushes what follows).
+    local adviceH = math.max(2, #Gfx.wrap(advice, 13, ADVICE_W)) * Gfx.lineHeight(13) + 10
+    local rowH = Ui.ROW_H
     local top = 60
     local measuresY = top + 136 + (versus and 18 or 0)
-    local height = measuresY - top + #shown * 26 + 12 + 46 + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
-        + rows * 34 + 18 + 16 * (Drill.attempts and 1 or 2) + 8
+    local height = measuresY - top + #shown * 26 + 12 + adviceH + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
+        + rows * rowH + 18 + 16 * (Drill.attempts and 1 or 2) + 8
     -- A tall card moves up rather than off the screen.
     if top + height > FH - 12 then
         top = FH - 12 - height
         measuresY = top + 136 + (versus and 18 or 0)
     end
     local adviceY = measuresY + #shown * 26 + 12
-    local badgesY = adviceY + 46
+    local badgesY = adviceY + adviceH
     local rowsY = badgesY + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
-    local helpY = rowsY + rows * 34 + 18
+    local helpY = rowsY + rows * rowH + 18
     local help = Drill.attempts and { T("ui.help_home") } or { T("drill.help_select"), T("ui.help_back") }
     local bottom = helpY + #help * 16 + 8
     Ui.card(36, top, 408, bottom - top)
@@ -462,15 +496,13 @@ local function drawResult()
         Gfx.text(Gfx.fit(T("result.best"), 11, 140), 76 + Gfx.width(T("drill.score"), 11) + 12, top + 44, 11)
     end
     Gfx.color(C.text)
-    Gfx.text(tostring(last.score), 72, top + 56, 56)
+    Gfx.text(tostring(Drill.shownScore()), 72, top + 56, 56)
     if versus then
         local diff = last.score - last.usual
         Gfx.color(diff > 0 and C.good or (diff < 0 and C.warn or C.dim))
         Gfx.text(Gfx.fit(versus, 12, 224), 76, top + 126, 12)
     end
-    local t = ease(math.min(1, Drill.phaseTick / GRADE_REVEAL))
-    local size = 60 * (1.5 - 0.5 * t)
-    Ui.grade(last.grade, 348 - size / 2, top + 92 - size / 2, size, t)
+    Ui.gradeReveal(last.grade, 348, top + 92, 60, Drill.phaseTick)
 
     Gfx.color(C.line, 0.8)
     lg.rectangle("fill", 64, measuresY - 10, FW - 128, 1)
@@ -483,7 +515,7 @@ local function drawResult()
     end
 
     Gfx.color(C.warn)
-    Gfx.text(T(last.advice), 72, adviceY, 13, "left", 336)
+    Gfx.text(advice, 72, adviceY, 13, "left", ADVICE_W)
 
     for i = 1, badgeLines do
         local y = badgesY + (i - 1) * BADGE_H
@@ -498,17 +530,17 @@ local function drawResult()
         end
     end
 
-    Drill.resultList:draw(44, rowsY, 392, 34)
+    Drill.resultList:draw(44, rowsY, 392, rowH)
     cardHelp(help, helpY, 36, 408)
 end
 
 local function drawPause()
     dim(0.72)
-    local rows = #Drill.pauseList.items
-    Ui.card(60, 196, 360, rows * 38 + 116)
-    Ui.centered(T("pause.title"), 212, 22, C.accent)
-    Drill.pauseList:draw(68, 256, 344, 38)
-    cardHelp({ T("drill.help_select"), T("pause.help2") }, 256 + rows * 38 + 18, 60, 360)
+    local rows, rowH = #Drill.pauseList.items, Ui.ROW_H
+    Ui.card(60, 196, 360, rows * rowH + 116)
+    Ui.centered(T("pause.title"), 212, Ui.TITLE_SIZE, C.accent)
+    Drill.pauseList:draw(68, 256, 344, rowH)
+    cardHelp({ T("drill.help_select"), T("pause.help2") }, 256 + rows * rowH + 18, 60, 360)
 end
 
 ----------------------------------------------------------------------------
@@ -542,6 +574,7 @@ local function panelModel(under)
     local model = {
         state = T("drill.state." .. Drill.phase), stateColor = PHASE_COLOR[Drill.phase],
         note = T("panel.drill_note", g.duration, g.seed),
+        noteShort = T("panel.drill_note_short", g.duration, g.seed),
         lines = lines,
     }
     if PAUSABLE[under] then

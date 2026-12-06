@@ -14,6 +14,20 @@ local T = I18n.t
 
 local FW, FH = Game.W, Game.H
 
+-- Page layout shared by the menu scenes: the title (size and position), the
+-- accent rule under it, the subtitle line, where the first card starts (with
+-- and without a subtitle), the outer margin of the content and the cards
+-- around it, the height of a one-line menu row and the key-help footer.
+Ui.TITLE_Y, Ui.TITLE_SIZE = 24, 22
+Ui.RULE_Y = Ui.TITLE_Y + 34
+Ui.SUBTITLE_Y = 66
+Ui.TOP, Ui.TOP_SUB = 80, 92
+Ui.MARGIN = 40
+Ui.CARD_X = Ui.MARGIN - 8
+Ui.CARD_W = FW - 2 * Ui.CARD_X
+Ui.ROW_H = 38
+Ui.FOOTER_Y = 540
+
 ----------------------------------------------------------------------------
 -- Rows
 ----------------------------------------------------------------------------
@@ -148,22 +162,38 @@ end
 -- Page elements
 ----------------------------------------------------------------------------
 
--- Background of a full-page scene: the empty playfield with a faint grid.
-function Ui.page()
-    Gfx.color(C.field)
-    lg.rectangle("fill", 0, 0, FW, FH)
-    Gfx.color(C.grid, 0.45)
+-- The playfield's static grid: faint accent lines every GRID_STEP units.
+-- Pages draw it a little brighter (`alpha`) than the playfield does.
+Ui.GRID_STEP, Ui.GRID_A = 60, 0.06
+
+function Ui.grid(alpha)
+    Gfx.color(C.accent, alpha or Ui.GRID_A)
     lg.setLineWidth(1)
-    for gy = 40, FH - 1, 40 do lg.line(0, gy, FW, gy) end
-    for gx = 40, FW - 1, 40 do lg.line(gx, 0, gx, FH) end
+    for x = Ui.GRID_STEP, FW - 1, Ui.GRID_STEP do lg.line(x, 0, x, FH) end
+    for y = Ui.GRID_STEP, FH - 1, Ui.GRID_STEP do lg.line(0, y, FW, y) end
+end
+
+-- Background of a full-page scene: the empty playfield and its grid.
+function Ui.page()
+    Gfx.color(C.bg)
+    lg.rectangle("fill", 0, 0, FW, FH)
+    Ui.grid(0.09)
     Gfx.color(C.line)
     lg.rectangle("line", 0, 0, FW, FH)
 end
 
--- Screen title, centred, with a short accent rule below it.
-function Ui.title(textKey, y)
-    Ui.centered(T(textKey), y, 26, C.accent)
-    lg.rectangle("fill", FW / 2 - 24, y + 40, 48, 2)
+-- Screen title (already translated), centred at Ui.TITLE_Y, with a short
+-- accent rule under it unless `noRule` (a page whose tabs take its place).
+function Ui.titleText(str, noRule)
+    Ui.centered(Gfx.fit(str, Ui.TITLE_SIZE, FW - 2 * Ui.MARGIN), Ui.TITLE_Y, Ui.TITLE_SIZE, C.accent)
+    if not noRule then lg.rectangle("fill", FW / 2 - 24, Ui.RULE_Y, 48, 2) end
+end
+
+function Ui.title(textKey, noRule) Ui.titleText(T(textKey), noRule) end
+
+-- One line under the title's rule (already translated), dimmed.
+function Ui.subtitle(str)
+    Ui.centered(Gfx.fit(str, 12, FW - 2 * Ui.MARGIN), Ui.SUBTITLE_Y, 12, C.dim)
 end
 
 -- Text centred across the playfield (already translated).
@@ -228,15 +258,56 @@ function Ui.grade(grade, x, y, size, alpha)
     Gfx.text(grade, x, y + (size - th) / 2, letterSize, "center", size)
 end
 
--- Grade cell of a drill level: the usual score's grade once it exists, else
--- the best score's grade dimmed (provisional), else the neutral cell.
-function Ui.levelGrade(usual, best, x, y, size)
-    if usual then
-        Ui.grade(Grading.grade(usual), x, y, size)
+-- Grade cell of a score: its grade; a score under C gives the neutral cell
+-- with a dim dot (tried, no grade yet); no score (nil) gives the neutral
+-- cell with a dash (never tried). `alpha` as for Ui.grade.
+function Ui.scoreGrade(score, x, y, size, alpha)
+    local grade = score and Grading.grade(score)
+    if grade or score == nil then
+        Ui.grade(grade, x, y, size, alpha)
         return
     end
-    local grade = best and Grading.grade(best)
-    Ui.grade(grade, x, y, size, grade and 0.4 or 1)
+    alpha = alpha or 1
+    local r = size * 0.18
+    Gfx.color(C.line, 0.25 * alpha)
+    lg.rectangle("fill", x, y, size, size, r, r)
+    lg.setLineWidth(1)
+    Gfx.color(C.line, alpha)
+    lg.rectangle("line", x, y, size, size, r, r)
+    Gfx.color(C.dim, 0.8 * alpha)
+    lg.circle("fill", x + size / 2, y + size / 2, math.max(1.5, size * 0.09))
+end
+
+-- Grade cell of a drill level: the usual score's grade once it exists, else
+-- the best score's grade dimmed (provisional), else the neutral cell (a dot
+-- when the level was tried without reaching C, a dash when never tried).
+function Ui.levelGrade(usual, best, x, y, size)
+    if usual then
+        Ui.scoreGrade(usual, x, y, size)
+        return
+    end
+    Ui.scoreGrade(best, x, y, size, (best and Grading.grade(best)) and 0.4 or 1)
+end
+
+-- Reveal of a result card: the score counts up over SCORE_COUNT ticks while
+-- the grade, centred on its place, shrinks from 1.6 times its size and fades
+-- in over GRADE_REVEAL ticks. Cosmetic only: input is never held by it.
+Ui.SCORE_COUNT, Ui.GRADE_REVEAL = 30, 18
+
+local function easeOut(t) return 1 - (1 - t) * (1 - t) end
+
+-- The score shown `ticks` after the card appeared.
+function Ui.countUp(score, ticks)
+    if ticks >= Ui.SCORE_COUNT then return score end
+    return math.floor(score * easeOut(math.max(0, ticks) / Ui.SCORE_COUNT))
+end
+
+-- The grade of `score` (as Ui.grade: nil is the neutral dash) centred on
+-- (cx, cy) at its final `size`, `ticks` after the card appeared.
+function Ui.gradeReveal(grade, cx, cy, size, ticks)
+    local t = easeOut(math.min(1, math.max(0, ticks) / Ui.GRADE_REVEAL))
+    local s = size * (1.6 - 0.6 * t)
+    Ui.grade(grade, cx - s / 2, cy - s / 2, s, t)
 end
 
 ----------------------------------------------------------------------------
@@ -571,7 +642,7 @@ end
 -- already translated); kept above the notice area.
 function Ui.footer(lines)
     for i, line in ipairs(lines) do
-        Ui.centered(line, 540 + (i - 1) * 18, 11, C.dim)
+        Ui.centered(Gfx.fit(line, 11, FW - 16), Ui.FOOTER_Y + (i - 1) * 18, 11, C.dim)
     end
 end
 

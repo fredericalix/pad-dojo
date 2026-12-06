@@ -125,6 +125,7 @@ return {
 
     ["menu.home"] = "Back to dojo",
     ["panel.help_global"] = "F11 fullscreen   F12 language",
+    ["panel.help_fullscreen"] = "F11 fullscreen",
     ["panel.state_home"] = "MAIN MENU",
     ["panel.state_settings"] = "SETTINGS",
     ["ui.help_home"] = "Up / Down: select     Fire or Enter: confirm",
@@ -213,10 +214,10 @@ return {
     ["drill.cutback.mistake"] = "Streaming into the corner and turning too late, straight into the stream.",
 
     ["drill.herd.name"] = "Herding",
-    ["measure.zone"] = "Time in the zone (%)",
+    ["measure.zone"] = "Time in zone (%)",
     ["measure.baited"] = "Baited streams",
     ["advice.herd.bait"] = "Not baited: you were in or too near the zone when it took aim. Wait left of the zone.",
-    ["advice.herd.late"] = "Into the zone sooner: move the moment the aim locks, and go back out once the stream has landed.",
+    ["advice.herd.late"] = "Into the zone sooner: move as soon as the aim locks, leave once the stream has landed.",
     ["advice.herd.hits"] = "Hit: once the aim locks, go straight into the zone, clear of the stream.",
     ["advice.herd.clean"] = "Well herded. Try the next level.",
     ["drill.herd.what"] = "Misdirection: be away from your spot when the emitter takes aim, then slip into the spot it left clean.",
@@ -236,7 +237,7 @@ return {
     ["advice.combo.dash"] = "Hit after long dashes: stay inside your lane, a small step is enough.",
     ["advice.combo.travel"] = "Too much movement: one short step per aimed shot, and never leave the lane.",
     ["advice.combo.clean"] = "Clean and economical. Try the next level.",
-    ["drill.combo.what"] = "Stay in the lane between the fixed fans and dodge each aimed shot with a small step inside it.",
+    ["drill.combo.what"] = "Stay in the lane between the fixed fans and dodge each aimed shot with a small step.",
     ["drill.combo.when"] = "When a turret's aimed shots come through a static pattern.",
     ["drill.combo.mistake"] = "Dashing far from an aimed shot, straight into the fans.",
 
@@ -258,10 +259,10 @@ return {
     ["drill.lookahead.mistake"] = "Watching your own ship and moving only when the wall is already falling.",
 
     ["drill.priority.name"] = "Priority target",
-    ["measure.timely"] = "Downed before firing",
+    ["measure.timely"] = "Downed in time",
     ["measure.total"] = "Big ships",
     ["measure.kills"] = "Ships destroyed",
-    ["advice.priority.late"] = "Too late: a big ship fired first. Leave the small ones, get under the flashing one at once and focus your fire.",
+    ["advice.priority.late"] = "Too late: a big ship fired. Ignore the small ones, get under the flashing one and focus your fire.",
     ["advice.priority.hits"] = "Hit: once a big ship gets to fire, keep moving aside from its stream.",
     ["advice.priority.clean"] = "Every big ship down in time. Try the next level.",
     ["drill.priority.what"] = "When a big ship starts flashing, drop everything: get right under it and focus your fire to destroy it before it shoots.",
@@ -302,6 +303,7 @@ return {
     ["drill.attempt_of"] = "Attempt %d of %d",
     ["drill.panel_help"] = "Pause or Esc: pause",
     ["panel.drill_note"] = "Drill - %d s - seed %d",
+    ["panel.drill_note_short"] = "Drill - %d s - #%d",
 
     -- Drill library
     ["panel.state_drills"] = "DRILLS",
@@ -356,7 +358,7 @@ return {
     ["badge.clean_sheet.name"] = "Clean Sheet",
     ["badge.clean_sheet.how"] = "Complete a whole daily session without being hit once.",
     ["badge.bomb_sense.name"] = "Bomb Sense",
-    ["badge.bomb_sense.how"] = "Score 95 or more in Bomb at level 3.",
+    ["badge.bomb_sense.how"] = "Score 95 or more in Reflex bomb at level 3.",
     ["badge.both_hands.name"] = "Both Hands",
     ["badge.both_hands.how"] = "Score 80 or more on the same drill and level with two different layouts.",
     ["badge.regular_1.name"] = "Daily Starter",
@@ -411,7 +413,7 @@ return {
     ["daily.state.next"] = "Up next", ["daily.state.todo"] = "To do",
     ["daily.drill_info"] = "Level %d  -  %d attempts",
     ["daily.exam_info"] = "%s  -  %d s",
-    ["daily.exam_what"] = "%s for %d s, at your free-play difficulty, on the layout of the day.",
+    ["daily.exam_what"] = "%s for %d s at your free-play difficulty. The seed changes every day.",
     ["daily.go_start"] = "Fire or Enter: start", ["daily.go_resume"] = "Fire or Enter: resume",
     ["daily.help_back"] = "Focus or Esc: back to the dojo (the session is kept)",
     ["daily.summary_title"] = "SESSION COMPLETE",

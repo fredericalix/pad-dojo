@@ -54,7 +54,6 @@ end
 -- colour and a thin near-white line inside it.
 local OUTLINE_W, CORE_W = 2.5, 1
 local FILL_A, CORE_A = 0.12, 0.85
-local GRID_STEP, GRID_A = 60, 0.06
 local GHOST_A = 0.45                -- player drawn as a ghost
 local DASH, GAP = 5, 4              -- dashed outline of the ghost
 local NO_OPTS = {}
@@ -89,13 +88,6 @@ local function dashed(...)
             d = e + GAP
         end
     end
-end
-
-local function drawGrid()
-    Gfx.color(C.accent, GRID_A)
-    lg.setLineWidth(1)
-    for x = GRID_STEP, FW - 1, GRID_STEP do lg.line(x, 0, x, FH) end
-    for y = GRID_STEP, FH - 1, GRID_STEP do lg.line(0, y, FW, y) end
 end
 
 local function drawEnemy(e, tick)
@@ -169,7 +161,7 @@ function Render.drawGame(game, tick, opts)
     opts = opts or NO_OPTS
     Gfx.color(C.bg)
     lg.rectangle("fill", 0, 0, FW, FH)
-    drawGrid()
+    Ui.grid()
 
     -- Player shots: thin neon bars, dimmer than the enemy bullets.
     for _, s in ipairs(game.shots) do
@@ -291,7 +283,7 @@ local function drawResults(app)
     if not r then return end
     local waves = (r.mode == "waves")
     backdrop(0.82)
-    centered(T("results.title"), 84, 24, C.accent)
+    centered(T("results.title"), 84, Ui.TITLE_SIZE, C.accent)
     centered("F" .. Profiles.data.active .. " - " .. Profiles.active().name, 120, 15)
     centered(T("mode." .. r.mode), 144, 12, C.text)
     centered(T("panel.settings", T("diff." .. r.level), r.duration, r.seed), 162, 12, C.dim)
@@ -341,8 +333,6 @@ end
 -- Daily exam (free play with app.exam)
 ----------------------------------------------------------------------------
 
-local EXAM_GRADE_REVEAL = 18    -- ticks of the grade's reveal animation
-
 local function examFormula(mode)
     return T(mode == "waves" and "exam.formula_waves" or "exam.formula_session")
 end
@@ -377,17 +367,15 @@ end
 local function drawExamReady(app)
     local g = app.game
     Ui.card(48, 146, 384, 236)
-    centered(T("exam.title"), 162, 22, C.warn)
+    centered(T("exam.title"), 162, Ui.TITLE_SIZE, C.warn)
     centered(Gfx.fit(T("mode." .. g.mode), 15, 356), 198, 15, C.text)
     centered(Gfx.fit(examSettings(g), 12, 356), 222, 12, C.dim)
     rule(250)
     Gfx.color(C.text)
-    Gfx.text(examFormula(g.mode), 72, 262, 12, "center", FW - 144)
+    Gfx.text(examFormula(g.mode), 62, 262, 12, "center", 356)
     centered(Gfx.fit(T("exam.start", g.duration), 13, 356), 324, 13, C.accent)
     centered(Gfx.fit(T("exam.keys"), 11, 356), 348, 11, C.dim)
 end
-
-local function ease(t) return 1 - (1 - t) * (1 - t) end
 
 local function drawExamResult(app)
     local info = app.lastResult
@@ -396,18 +384,17 @@ local function drawExamResult(app)
     backdrop(0.7)
     local top = 120
     Ui.card(56, top, 368, 336)
-    centered(T("exam.result_title"), top + 16, 22, C.warn)
+    centered(T("exam.result_title"), top + 16, Ui.TITLE_SIZE, C.warn)
     centered(Gfx.fit(T("mode." .. r.mode) .. "  -  " .. examSettings(app.game), 12, 340), top + 50, 12, C.dim)
 
-    -- Score and grade side by side, as on a drill's result card.
+    -- Score and grade side by side, revealed as on a drill's result card.
+    local ticks = app.tick - app.doneTick
     Gfx.color(C.dim)
     Gfx.text(T("drill.score"), 92, top + 80, 11)
     Gfx.text(T("drill.grade"), 300, top + 80, 11, "center", 96)
     Gfx.color(C.text)
-    Gfx.text(tostring(score), 88, top + 92, 56)
-    local t = ease(math.min(1, (app.tick - app.doneTick) / EXAM_GRADE_REVEAL))
-    local size = 60 * (1.5 - 0.5 * t)
-    Ui.grade(Grading.grade(score), 348 - size / 2, top + 128 - size / 2, size, t)
+    Gfx.text(tostring(Ui.countUp(score, ticks)), 88, top + 92, 56)
+    Ui.gradeReveal(Grading.grade(score), 348, top + 128, 60, ticks)
 
     -- The numbers behind the score.
     rule(top + 176)
@@ -439,15 +426,15 @@ end
 
 local function drawExamPause()
     backdrop(0.72)
-    local rows = #Menu.items
+    local rows, rowH = #Menu.items, Ui.ROW_H
     local top = 196
-    Ui.card(36, top, 408, rows * 38 + 146)
-    centered(T("pause.title"), top + 16, 22, C.accent)
+    Ui.card(36, top, 408, rows * rowH + 146)
+    centered(T("pause.title"), top + 16, Ui.TITLE_SIZE, C.accent)
     centered(Gfx.fit(T("exam.paused"), 12, 380), top + 50, 12, C.warn)
     for i, item in ipairs(Menu.items) do
-        Ui.row(44, top + 76 + (i - 1) * 38, 392, 38, { label = T(item.id), selected = (i == Menu.index) })
+        Ui.row(44, top + 76 + (i - 1) * rowH, 392, rowH, { label = T(item.id), selected = (i == Menu.index) })
     end
-    local helpY = top + 76 + rows * 38 + 20
+    local helpY = top + 76 + rows * rowH + 20
     Gfx.color(C.line, 0.8)
     lg.rectangle("fill", 60, helpY - 10, 360, 1)
     centered(Gfx.fit(T("drill.help_select"), 11, 392), helpY, 11, C.dim)
@@ -460,8 +447,8 @@ local function drawPause(app)
         return
     end
     backdrop()
-    centered(T("pause.title"), 66, 24, C.accent)
-    local y0, rowH = 112, 26
+    centered(T("pause.title"), 66, Ui.TITLE_SIZE, C.accent)
+    local y0, rowH = 112, 26        -- dense rows: fifteen of them
     for i, item in ipairs(Menu.items) do
         local value = item.value and item.value() or nil
         Ui.row(36, y0 + (i - 1) * rowH, FW - 72, rowH, {
@@ -482,7 +469,7 @@ local function drawRemap(app)
     local conflicts, involved = Remap.conflicts()
     local currentPad, currentKey = Remap.current()
 
-    centered(T("remap.title"), 28, 18, C.accent)
+    centered(T("remap.title"), 24, Ui.TITLE_SIZE, C.accent)
     centered("F" .. Profiles.data.active .. " - " .. Profiles.active().name, 54, 12, C.dim)
 
     if summary then
@@ -561,7 +548,7 @@ end
 
 local function drawRename(app)
     backdrop()
-    centered(T("rename.title", Profiles.data.active), 220, 18, C.accent)
+    centered(T("rename.title", Profiles.data.active), 218, Ui.TITLE_SIZE, C.accent)
     Gfx.color(C.panel)
     lg.rectangle("fill", 90, 262, 300, 40, 4, 4)
     Gfx.color(C.accent)
@@ -578,7 +565,7 @@ local function drawTable(app)
     local d = Profiles.data
     local duration, mode = d.settings.duration, d.settings.mode
     local waves = (mode == "waves")
-    centered(T("table.title"), 30, 20, C.accent)
+    centered(T("table.title"), 26, Ui.TITLE_SIZE, C.accent)
     centered(T(waves and "table.subtitle_waves" or "table.subtitle", duration), 58, 12, C.dim)
 
     local cols = { 190, 240, 290, 345 }   -- left edge of 60-wide, right-aligned columns
@@ -697,25 +684,26 @@ end
 ----------------------------------------------------------------------------
 
 -- Panel content for free play: session status, time left and measures.
--- `noteW`: room for the note line under the profile name.
-local function examPanelModel(app, model, noteW)
+-- During an exam F12 does nothing (see Freeplay:ownsKey), and its result
+-- card only offers to continue.
+local function examPanelModel(app, model)
     local g = app.game
+    local first = T("exam.panel_help")
     if g.phase == "run" then
         model.state, model.stateColor = T("exam.state_run"), C.good
     elseif g.phase == "done" then
         model.state, model.stateColor = T("exam.state_done"), C.accent
+        first = T("exam.continue")
     else
         model.state, model.stateColor = T("exam.state_ready"), C.warn
     end
     model.note = T("exam.note", examSettings(g))
-    if Gfx.width(model.note, 11) > noteW then
-        model.note = T("panel.settings_short", T("diff." .. g.level), g.duration, g.seed)
-    end
-    model.help = { T("exam.panel_help"), T("panel.help_global") }
+    model.noteShort = T("panel.settings_short", T("diff." .. g.level), g.duration, g.seed)
+    model.help = { first, T("panel.help_fullscreen") }
     return model
 end
 
-local function panelModel(app, L)
+local function panelModel(app)
     local g = app.game
     local state, color = T("panel.ready"), C.warn
     if g.phase == "run" then
@@ -751,7 +739,7 @@ local function panelModel(app, L)
         autoFire = g.autoFire,
         help = { T("panel.help1"), T("panel.help2") },
     }
-    if app.exam then return examPanelModel(app, model, L.mode == "side" and SIDE_W - 28 or 140) end
+    if app.exam then return examPanelModel(app, model) end
     return model
 end
 
@@ -777,7 +765,7 @@ function Render.draw(app)
     end
     if app.exam then drawExamMarker() end
 
-    Render.finish(L, panelModel(app, L))
+    Render.finish(L, panelModel(app))
 end
 
 return Render

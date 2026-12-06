@@ -7,6 +7,10 @@ return function(H)
     H.check(G.usual({ 10, 90, 50 }) == 50, "median of three")
     H.check(G.usual({ 10, 90, 50, 70 }) == 50, "lower middle of four")
     H.check(G.usual({ 0, 0, 100, 90, 80, 70, 60 }) == 80, "only the last five count")
+    -- Progress shares its score lists between callers: usual must not touch them.
+    local scores = { 90, 10, 70, 30, 50, 20 }
+    G.usual(scores)
+    H.check(table.concat(scores, ",") == "90,10,70,30,50,20", "usual leaves its argument untouched")
     H.check(G.belt(0) == 1 and G.belt(0.0999) == 1 and G.belt(0.10) == 2, "yellow at 10%")
     H.check(G.belt(0.25) == 3 and G.belt(0.40) == 4 and G.belt(0.55) == 5, "middle belts")
     H.check(G.belt(0.75) == 6 and G.belt(0.90) == 7 and G.belt(1) == 7, "brown and black")

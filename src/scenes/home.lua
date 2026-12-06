@@ -53,7 +53,7 @@ Home.list = Ui.List.new({
     },
 })
 
-local ROW_H = 56
+local ROW_H = 56        -- two-line rows: label and description
 
 local function nav(cmd)
     if cmd and cmd ~= "back" then Home.list:nav(cmd) end
@@ -72,30 +72,34 @@ end
 -- The overall belt beside the title, today's training time under it.
 local function drawBelt()
     local belt = Progress.belt(nil)
-    local name = Gfx.fit(T("belt." .. Grading.BELTS[belt]), 11, 96)
-    local right = 448
+    local right = Ui.CARD_X + Ui.CARD_W
+    -- Whatever room the centred title leaves on its right.
+    local titleRight = Ui.CARD_X + Ui.CARD_W / 2 + Gfx.width(T("title"), Ui.TITLE_SIZE) / 2
+    local room = right - titleRight - 16 - Ui.BELT_W - 8
+    local name = Gfx.fit(T("belt." .. Grading.BELTS[belt]), 11, room)
     local x = right - Gfx.width(name, 11)
+    local y = Ui.TITLE_Y + 2
     Gfx.color(Ui.beltTint(belt))
-    Gfx.text(name, x, 52, 11)
-    Ui.belt(belt, x - Ui.BELT_W - 8, 54)
+    Gfx.text(name, x, y, 11)
+    Ui.belt(belt, x - Ui.BELT_W - 8, y + 2)
     Gfx.color(C.dim)
-    Gfx.text(T("progress.home_today", Recap.minutes(Progress.todaySeconds())), 320, 70, 10, "right", right - 320)
+    Gfx.text(T("progress.home_today", Recap.minutes(Progress.todaySeconds())), 320, y + 17, 10, "right", right - 320)
 end
 
 function Home:draw()
     local L = Render.begin()
     Ui.page()
-    Ui.title("title", 48)
+    Ui.title("title")
     drawBelt()
-    Ui.centered(T("home.tagline"), 100, 12, C.dim)
+    Ui.subtitle(T("home.tagline"))
     local n = #Home.list.items
-    Ui.card(32, 140, 416, n * ROW_H + 16)
-    Home.list:draw(40, 148, 400, ROW_H)
+    Ui.card(Ui.CARD_X, Ui.TOP_SUB, Ui.CARD_W, n * ROW_H + 16)
+    Home.list:draw(Ui.MARGIN, Ui.TOP_SUB + 8, Ui.CARD_W - 16, ROW_H)
     Ui.footer({ T("ui.help_home") })
     Render.finish(L, {
         state = T("panel.state_home"),
         lines = Recap.summary(),
-        note = T("progress.note_home", Recap.minutes(Progress.weekSeconds())),
+        note = Recap.weekNote(),
     })
 end
 

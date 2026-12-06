@@ -42,7 +42,7 @@ local function tap(key) press(key) wait(0.1) release(key) wait(0.2) end
 
 local function shot(name)
     shots = shots + 1
-    local file = string.format("%02d-%s.png", shots, name)
+    local file = string.format("%03d-%s.png", shots, name)
     at(function() love.graphics.captureScreenshot(file) end)
     -- The capture happens at the end of the frame: nothing else in it.
     wait(0.2)
@@ -63,6 +63,62 @@ local function set(name, value) at(function() settings()[name] = value end) end
 local function quit()
     wait(1)     -- let the last screenshot be written
     at(function() love.event.quit(0) end)
+end
+
+local function lang(code) at(function() require("src.i18n").set(code) end) end
+
+-- One frozen moment in several languages and rotations: { lang, rotation }.
+local function views(name, list)
+    freeze()
+    for _, v in ipairs(list) do
+        lang(v[1]) set("rotation", v[2]) wait(0.15)
+        shot(name .. "-" .. v[1] .. "-r" .. v[2])
+    end
+    lang("en") set("rotation", 0) wait(0.1)
+    unfreeze()
+end
+
+-- A seeded history in memory (nothing is recorded or saved): about 120
+-- attempts over twelve days and two layouts, varied belts, one level tried
+-- without a grade (herding L2, every score under 40), nine days of training
+-- and seven badges.
+local function seedHistory()
+    local Progress = require("src.progress")
+    -- { drill, level, attempts, first score, last score }
+    local SERIES = {
+        { "tap", 1, 12, 70, 97 }, { "tap", 2, 10, 60, 86 }, { "tap", 3, 34, 38, 86 },
+        { "reach", 1, 8, 60, 86 }, { "reach", 2, 5, 58, 70 }, { "focus", 1, 6, 55, 72 },
+        { "tapdodge", 1, 7, 65, 88 }, { "tapdodge", 2, 4, 52, 68 }, { "stream", 1, 6, 55, 74 },
+        { "stream", 2, 4, 60, 68 }, { "cutback", 1, 5, 58, 72 }, { "herd", 1, 3, 42, 50 },
+        { "herd", 2, 2, 22, 31 },
+        { "lanes", 1, 5, 58, 72 }, { "combo", 1, 3, 42, 52 }, { "rain", 1, 2, 30, 45 },
+        { "lookahead", 1, 1, 52, 52 }, { "priority", 1, 4, 60, 74 }, { "bomb", 1, 3, 40, 55 },
+    }
+    local now, list, seed = Progress.clock(), {}, 7
+    local function noise()
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        return seed % 9 - 4
+    end
+    for _, sr in ipairs(SERIES) do
+        local n = sr[3]
+        for i = 1, n do
+            local base = (n == 1) and sr[4] or sr[4] + (sr[5] - sr[4]) * (i - 1) / (n - 1)
+            local score = math.max(0, math.min(100, math.floor(base + noise() + 0.5)))
+            list[#list + 1] = { t = now - (n - i) * 7 * 3600 - #list, d = sr[1], l = sr[2], s = score, h = 0,
+                p = (i % 4 == 0) and 2 or 1, src = "free", m = {} }
+        end
+    end
+    table.sort(list, function(a, b) return a.t < b.t end)
+    Progress.data.attempts = list
+    local day = 86400
+    for back, seconds in pairs({ [0] = 840, [1] = 1260, [2] = 600, [3] = 900, [5] = 1500, [6] = 720,
+        [7] = 480, [9] = 1100, [11] = 300 }) do
+        Progress.data.days[Progress.dayOf(now - back * day)] = seconds
+    end
+    for id, back in pairs({ first_steps = 11, student = 10, first_s = 6, streak_3 = 1, attempts_100 = 0,
+        both_hands = 3, regular_1 = 9 }) do
+        Progress.data.badges[id] = now - back * day
+    end
 end
 
 ----------------------------------------------------------------------------
@@ -142,7 +198,6 @@ end
 -- demonstrations of the other drills (level 2 unless noted below).
 -- Attempts are recorded through Progress, in the test identity's save folder.
 function SCENARIOS.drill()
-    local function lang(code) at(function() require("src.i18n").set(code) end) end
     local function both(name)
         freeze()
         shot(name)
@@ -368,17 +423,6 @@ end
 -- (side panel) and rotated (bottom panel); the densest ones also in French.
 -- The history is set in memory only: nothing is recorded or saved.
 function SCENARIOS.progress()
-    local function lang(code) at(function() require("src.i18n").set(code) end) end
-    -- One frozen moment in several languages and rotations: { lang, rotation }.
-    local function views(name, list)
-        freeze()
-        for _, v in ipairs(list) do
-            lang(v[1]) set("rotation", v[2]) wait(0.15)
-            shot(name .. "-" .. v[1] .. "-r" .. v[2])
-        end
-        lang("en") set("rotation", 0) wait(0.1)
-        unfreeze()
-    end
     local ALL = { { "en", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } }
     local DENSE = { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } }
     local PAIR = { { "en", 0 }, { "ja", 1 } }
@@ -394,43 +438,7 @@ function SCENARIOS.progress()
     wait(0.3) views("detail-empty", PAIR)
     tap("escape") tap("escape")
 
-    -- Seeded history: { drill, level, attempts, first score, last score }.
-    at(function()
-        local Progress = require("src.progress")
-        local SERIES = {
-            { "tap", 1, 12, 70, 97 }, { "tap", 2, 10, 60, 86 }, { "tap", 3, 34, 38, 86 },
-            { "reach", 1, 8, 60, 86 }, { "reach", 2, 5, 58, 70 }, { "focus", 1, 6, 55, 72 },
-            { "tapdodge", 1, 7, 65, 88 }, { "tapdodge", 2, 4, 52, 68 }, { "stream", 1, 6, 55, 74 },
-            { "stream", 2, 4, 60, 68 }, { "cutback", 1, 5, 58, 72 }, { "herd", 1, 3, 42, 50 },
-            { "lanes", 1, 5, 58, 72 }, { "combo", 1, 3, 42, 52 }, { "rain", 1, 2, 30, 45 },
-            { "lookahead", 1, 1, 52, 52 }, { "priority", 1, 4, 60, 74 }, { "bomb", 1, 3, 40, 55 },
-        }
-        local now, list, seed = Progress.clock(), {}, 7
-        local function noise()
-            seed = (seed * 1103515245 + 12345) % 2147483648
-            return seed % 9 - 4
-        end
-        for _, sr in ipairs(SERIES) do
-            local n = sr[3]
-            for i = 1, n do
-                local base = (n == 1) and sr[4] or sr[4] + (sr[5] - sr[4]) * (i - 1) / (n - 1)
-                local score = math.max(0, math.min(100, math.floor(base + noise() + 0.5)))
-                list[#list + 1] = { t = now - (n - i) * 7 * 3600 - #list, d = sr[1], l = sr[2], s = score, h = 0,
-                    p = (i % 4 == 0) and 2 or 1, src = "free", m = {} }
-            end
-        end
-        table.sort(list, function(a, b) return a.t < b.t end)
-        Progress.data.attempts = list
-        local day = 86400
-        for back, seconds in pairs({ [0] = 840, [1] = 1260, [2] = 600, [3] = 900, [5] = 1500, [6] = 720,
-            [7] = 480, [9] = 1100, [11] = 300 }) do
-            Progress.data.days[Progress.dayOf(now - back * day)] = seconds
-        end
-        for id, back in pairs({ first_steps = 11, student = 10, first_s = 6, streak_3 = 1, attempts_100 = 0,
-            both_hands = 3, regular_1 = 9 }) do
-            Progress.data.badges[id] = now - back * day
-        end
-    end)
+    at(seedHistory)
     wait(0.3) views("home", { { "en", 0 }, { "ja", 0 }, { "en", 1 }, { "fr", 1 } })
     tap("return")                                   -- the home screen kept its selection: Progress
     wait(0.6) views("overview", DENSE)
@@ -464,16 +472,6 @@ end
 -- and Japanese, upright (side panel) and rotated (bottom panel); the
 -- densest ones also in French.
 function SCENARIOS.daily()
-    local function lang(code) at(function() require("src.i18n").set(code) end) end
-    local function views(name, list)
-        freeze()
-        for _, v in ipairs(list) do
-            lang(v[1]) set("rotation", v[2]) wait(0.15)
-            shot(name .. "-" .. v[1] .. "-r" .. v[2])
-        end
-        lang("en") set("rotation", 0) wait(0.1)
-        unfreeze()
-    end
     local function drillScene() return require("src.scenes.drill") end
     local function endRun()
         at(function()
@@ -544,6 +542,206 @@ function SCENARIOS.daily()
     wait(0.2) views("summary-plain", { { "en", 0 }, { "fr", 0 }, { "ja", 1 } })
     tap("return")                                   -- home: the row says done
     wait(0.6) views("home-done", { { "en", 0 }, { "ja", 1 } })
+    quit()
+end
+
+-- Every screen once per language (English, French, Japanese) with the side
+-- panel, and at least once rotated (bottom panel) in French or Japanese:
+-- home, settings, the library, the tutorial card of each of the 13 drills,
+-- one demonstration, a result card mid-reveal and with badge lines, then
+-- with a seeded history (seedHistory, in memory only): home, library,
+-- progress overview / badges / detail, the daily overview and summary, the
+-- exam (ready, pause, result), free play (ready, pause, results, table) and
+-- the remap screen. Scenes are entered directly, not through the menus.
+-- Texts measured with the real fonts, in every language, against the room
+-- the screens give them; prints one "fit:" line per text that does not fit
+-- (nothing printed: everything fits).
+local function fitReport()
+    local Gfx, I18n, Drills = require("src.gfx"), require("src.i18n"), require("src.drills")
+    local Badges = require("src.badges")
+    local T = I18n.t
+    local count = 0
+    local function report(lang, what, detail)
+        count = count + 1
+        print("fit: " .. lang .. " " .. what .. ": " .. detail)
+    end
+    local function lines(str, size, width) return #Gfx.wrap(str, size, width) end
+    local function wide(lang, key, str, size, width)
+        local w = Gfx.width(str, size)
+        if w > width then report(lang, key, string.format("%.0f > %d at %d", w, width, size)) end
+    end
+    for _, lang in ipairs(I18n.ORDER) do
+        I18n.set(lang)
+        for _, id in ipairs(Drills.ORDER) do
+            local total = 0
+            for _, part in ipairs({ "what", "when", "mistake" }) do
+                local n = lines(T("drill." .. id .. "." .. part), 14, 352)
+                total = total + n
+                if n > 3 then report(lang, "drill." .. id .. "." .. part, n .. " lines on the tutorial card") end
+            end
+            if total > 8 then report(lang, "drill." .. id, total .. " tutorial lines in all") end
+            local n = lines(T("drill." .. id .. ".what"), 13, 384)
+            if n > 3 then report(lang, "drill." .. id .. ".what", n .. " lines in the library card") end
+            wide(lang, "drill." .. id .. ".name", T("drill." .. id .. ".name"), 16, 232)
+        end
+        for key in pairs(I18n.keys("en")) do
+            if key:match("^advice%.") then
+                local n = lines(T(key), 13, 336)
+                if n > 2 then report(lang, key, n .. " lines on the result card") end
+            elseif key:match("^measure%.") then
+                wide(lang, key .. " (side panel)", T(key), 10, 128)
+                wide(lang, key .. " (bottom panel)", T(key), 10, 100)
+                wide(lang, key .. " (result card)", T(key), 14, 250)
+            elseif key:match("^badge%.[%w_]+%.how$") then
+                local n = lines(T(key), 11, 342)
+                if n > 2 then report(lang, key, n .. " lines on the badges page") end
+            elseif key:match("^panel%.help") or key == "drill.panel_help" or key == "exam.panel_help" then
+                wide(lang, key .. " (side panel)", T(key), 10, 272)
+            elseif key:match("^panel%.state") or key:match("^drill%.state") or key:match("^exam%.state") then
+                wide(lang, key .. " (side panel)", T(key), 10, 272)
+            elseif key:match("^ui%.help") or key:match("help") and not key:match("^panel") then
+                wide(lang, key .. " (footer)", T(key), 11, 464)
+            end
+        end
+        for _, id in ipairs(Badges.LIST) do
+            local n = lines(Badges.name(id), 10, 96)
+            if n > 2 then report(lang, "badge." .. id .. ".name", n .. " lines in the badge grid") end
+        end
+    end
+    I18n.set("en")
+    print("fit: " .. count .. " text(s) do not fit")
+end
+
+function SCENARIOS.all()
+    local FULL = { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "fr", 1 }, { "ja", 1 } }
+    local SIDE = { { "en", 0 }, { "fr", 0 }, { "ja", 0 } }
+    local function go(name, args)
+        at(function() require("src.scenes").switch(name, args) end)
+        wait(0.4)
+    end
+    local function drillScene() return require("src.scenes.drill") end
+    set("rotation", 0) set("difficulty", 2) set("glow", "high")
+
+    -- Empty history.
+    wait(1.0) at(fitReport) views("home-empty", FULL)
+    go("settings") views("settings", FULL)
+    go("drills") views("library-empty", FULL)
+
+    -- Tutorial cards (none seen yet in the test identity), level 1.
+    local Drills = require("src.drills")
+    for i, id in ipairs(Drills.ORDER) do
+        go("drill", { drill = id, level = 1, source = "free", returnTo = "drills" })
+        local list = SIDE
+        if i == 1 then list = FULL end
+        views(string.format("tutorial-%02d-%s", i, id), list)
+    end
+
+    -- One demonstration (streaming, level 2), once its pattern is established.
+    go("drill", { drill = "stream", level = 2, source = "free", returnTo = "drills" })
+    tap("return")
+    freezeWhen(function()
+        local g = drillScene().demoGame
+        return g ~= nil and g.tick >= 280
+    end)
+    wait(6.0) views("demo-stream", FULL)
+
+    -- A result card: precision tap level 1, the run cut short with an A
+    -- against a usual score of 75 (three earlier attempts in memory).
+    go("drill", { drill = "tap", level = 1, source = "free", returnTo = "drills", tutorial = false })
+    wait(2.5)
+    at(function()
+        local Progress = require("src.progress")
+        for _, score in ipairs({ 70, 75, 78 }) do
+            Progress.data.attempts[#Progress.data.attempts + 1] = { t = Progress.clock(), d = "tap", l = 1, s = score,
+                h = 0, p = require("src.profiles").data.active, src = "free", m = {} }
+        end
+        local g = drillScene().runGame
+        g.drill.state.gates = 40
+        g.tick = g.total - 30
+    end)
+    -- Mid-reveal: the score counting up, the grade still large and faint.
+    freezeWhen(function()
+        local d = drillScene()
+        return d.phase == "result" and d.phaseTick >= 8
+    end)
+    wait(1.5) shot("result-reveal") unfreeze()
+    wait(1.0) views("result", SIDE)
+    at(function()
+        drillScene().last.badges = { "first_steps", "first_s", "theme_control", "both_hands", "grand_master" }
+    end)
+    wait(0.2) views("result-badges", FULL)
+    tap("escape")
+
+    -- Seeded history.
+    at(seedHistory)
+    go("home") views("home", FULL)
+    go("drills") views("library", FULL)
+    go("progress") views("progress-overview", FULL)
+    tap("right") wait(0.2)
+    for _ = 1, 3 do tap("right") end                -- a locked theme badge
+    views("progress-badges", FULL)
+    tap("escape")
+    tap("down") tap("return")                       -- precision tap: level 3
+    wait(0.2) views("progress-detail", FULL)
+    tap("escape")
+
+    -- Daily session: today's plan, then the overview with the exam next.
+    go("daily") views("daily-overview", FULL)
+    at(function()
+        local Daily = require("src.daily")
+        for _, score in ipairs({ 84, 45, 52, 61, 90, 96, 97, 33, 70 }) do Daily.attemptDone(0, score) end
+    end)
+    go("daily") views("daily-overview-exam", FULL)
+
+    -- The exam: ready card, pause, result card.
+    go("freeplay", { exam = { mode = "waves", level = 2, seed = 4242, duration = 60, returnTo = "daily",
+        onDone = function() end } })
+    views("exam-ready", FULL)
+    tap("return")
+    press("z") wait(1.5) release("z")
+    tap("escape")
+    wait(0.3) views("exam-pause", FULL)
+    tap("escape")
+    at(function()
+        local g = require("src.scenes.freeplay").app.game
+        g.tick = g.total - 30
+    end)
+    wait(1.5) views("exam-result", FULL)
+
+    -- The summary: the plan finished in memory, with belt changes and badges.
+    at(function()
+        local Progress = require("src.progress")
+        local plan = Progress.data.daily
+        local exam = plan.blocks[4]
+        exam.done, exam.score, exam.hits, exam.bombs, exam.cleared, exam.waves = true, 76, 1, 0, 8, 10
+        plan.index, plan.hits = 5, 2
+        plan.endBelts = {}
+        for k, v in pairs(plan.belts) do plan.endBelts[k] = v end
+        plan.belts.overall, plan.endBelts.overall = 2, 3
+        plan.belts.control, plan.endBelts.control = 3, 4
+        plan.badges = { "clean_sheet", "regular_1", "streak_3" }
+    end)
+    go("daily", { summary = true }) views("daily-summary", FULL)
+
+    -- Free play: ready, pause, a finished session, the comparison table.
+    go("freeplay") views("freeplay-ready", FULL)
+    tap("escape")
+    wait(0.2) views("freeplay-pause", FULL)
+    tap("escape")
+    tap("return")
+    press("z") wait(1.0) release("z")
+    at(function()
+        local g = require("src.scenes.freeplay").app.game
+        g.tick = g.total - 30
+    end)
+    wait(1.0) views("freeplay-results", FULL)
+    tap("tab")
+    wait(0.2) views("freeplay-table", FULL)
+    tap("tab")
+    go("freeplay", { open = "remap", returnTo = "settings" })
+    views("remap", FULL)
+    tap("escape")
+    wait(0.5)
     quit()
 end
 

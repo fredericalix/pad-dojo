@@ -15,6 +15,7 @@
 --     { kind = "drill", drill, level, attempts = 3, done = 0, scores = {} } x3,
 --     { kind = "exam", mode, level, seed, duration = 60, done = false,
 --       score, hits, bombs, cleared, waves },     -- the last five once done
+--     (the exam lasts `duration` seconds, Daily.examSeconds(block))
 --   },
 --   belts = { overall = n, [theme] = n },        -- at the start of the session
 --   endBelts = { ... },                          -- at its end
@@ -172,6 +173,7 @@ end
 -- The stored plan
 ----------------------------------------------------------------------------
 
+-- True when `plan` has every field the session needs (it is not changed).
 local function valid(plan)
     if type(plan) ~= "table" or type(plan.date) ~= "string" or not plan.date:match("^%d+-%d+-%d+$") then
         return false
@@ -187,30 +189,49 @@ local function valid(plan)
             or type(b.level) ~= "number" or type(b.attempts) ~= "number" or type(b.done) ~= "number" then
             return false
         end
-        if type(b.scores) ~= "table" then b.scores = {} end
     end
     local e = blocks[EXAM]
     if type(e) ~= "table" or e.kind ~= "exam" or (e.mode ~= "session" and e.mode ~= "waves")
         or type(e.level) ~= "number" or type(e.seed) ~= "number" then
         return false
     end
-    if type(plan.badges) ~= "table" then plan.badges = {} end
-    if type(plan.belts) ~= "table" then plan.belts = belts() end
     return true
 end
 
-local function started(plan)
+-- Fills in what a valid plan may lack and the session can rebuild: the
+-- lists of scores and badges, the starting belts.
+local function repair(plan)
+    for i = 1, 3 do
+        local b = plan.blocks[i]
+        if type(b.scores) ~= "table" then b.scores = {} end
+    end
+    if type(plan.badges) ~= "table" then plan.badges = {} end
+    if type(plan.belts) ~= "table" then plan.belts = belts() end
+end
+
+-- True once the first attempt of the plan is done.
+function Daily.started(plan)
     return plan.index > 1 or plan.blocks[1].done > 0
 end
 
-local function isFinished(plan)
+-- True once every block of the plan is done.
+function Daily.isFinished(plan)
     return plan.index >= FINISHED
+end
+
+local started, isFinished = Daily.started, Daily.isFinished
+
+-- Length in seconds of an exam block.
+function Daily.examSeconds(block)
+    if type(block.duration) == "number" and block.duration > 0 then return block.duration end
+    return Daily.EXAM_SECONDS
 end
 
 local function stored()
     local plan = Progress.data.daily
-    if valid(plan) then return plan end
-    return nil
+    if not valid(plan) then return nil end
+    repair(plan)
+    return plan
 end
 
 -- The plan to play: the stored one when it is today's, or started and not
@@ -313,7 +334,7 @@ function Daily.examDone(result)
     end
     local recorded = Progress.record({
         drill = "exam." .. block.mode, level = block.level, score = score, metrics = metrics,
-        hits = result.hits, source = "exam", ticks = (result.duration or block.duration or Daily.EXAM_SECONDS) * 60,
+        hits = result.hits, source = "exam", ticks = (result.duration or Daily.examSeconds(block)) * 60,
     })
     block.done, block.score = true, score
     block.hits, block.bombs, block.cleared, block.waves = result.hits, result.bombs, result.cleared, result.waves

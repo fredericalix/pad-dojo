@@ -14,6 +14,7 @@ local Scenes = require("src.scenes")
 local Render = require("src.render")
 local Ui = require("src.ui")
 local Gfx = require("src.gfx")
+local Recap = require("src.recap")
 
 local T = I18n.t
 local C = Gfx.C
@@ -122,14 +123,16 @@ end
 -- Drawing
 ----------------------------------------------------------------------------
 
-local ROW_H = 48
+local ROW_H = 48                        -- rows with their three level cells
 local CELL = 34                         -- width of one level cell
 local CELLS_W = 3 * CELL + 2 * 14 + 8   -- the cells, their arrows and a margin
-local HEADER_Y, CARD_Y = 100, 176
+local HEADER_Y, HEADER_H = Ui.TOP, 60
+local CARD_Y = HEADER_Y + HEADER_H + 14
+local X, W = Ui.CARD_X, Ui.CARD_W
 
 local function drawHeader(selected)
-    Ui.card(32, HEADER_Y, 416, 60)
-    if selected then Ui.band(40, HEADER_Y + 6, 400, 48) end
+    Ui.card(X, HEADER_Y, W, HEADER_H)
+    if selected then Ui.band(X + 8, HEADER_Y + 6, W - 16, HEADER_H - 12) end
     local arrow = selected and C.accent or C.dim
     Gfx.color(arrow)
     Gfx.text("<", 56, HEADER_Y + 14, 18)
@@ -201,7 +204,7 @@ end
 function Library:draw()
     local L = Render.begin()
     Ui.page()
-    Ui.title("drills.title", 36)
+    Ui.title("drills.title")
     local list = Library.list
     drawHeader(list.index == 1)
 
@@ -209,15 +212,15 @@ function Library:draw()
     local selected = list.items[list.index]
     local bottom
     if rows == 0 then
-        Ui.card(32, CARD_Y, 416, 64)
+        Ui.card(X, CARD_Y, W, 64)
         Ui.centered(T("drills.soon"), CARD_Y + 24, 13, C.dim)
         bottom = CARD_Y + 64
     else
-        Ui.card(32, CARD_Y, 416, rows * ROW_H + 16)
+        Ui.card(X, CARD_Y, W, rows * ROW_H + 16)
         local nextId = Library.nextDrill()
         for i = 2, #list.items do
             local item = list.items[i]
-            drawDrill(item, 40, CARD_Y + 8 + (i - 2) * ROW_H, 400, i == list.index, item.drill == nextId)
+            drawDrill(item, Ui.MARGIN, CARD_Y + 8 + (i - 2) * ROW_H, W - 16, i == list.index, item.drill == nextId)
         end
         bottom = CARD_Y + rows * ROW_H + 16
     end
@@ -226,14 +229,19 @@ function Library:draw()
     if selected.drill then
         local def = Drills.get(selected.drill)
         local level = Library.level(def.id)
+        local what = T("drill." .. def.id .. ".what")
+        local textW = W - 2 * 16
+        local h = Gfx.textHeight(what, 13, textW)
+        local y = bottom + 14
+        Ui.card(X, y, W, h + 50)
         Gfx.color(C.text)
-        Gfx.text(T("drill." .. def.id .. ".what"), 44, bottom + 18, 13, "left", 392)
+        Gfx.text(what, X + 16, y + 14, 13, "left", textW)
         Gfx.color(C.dim)
-        Gfx.text(T("drill.level_info", level, def.duration[level]), 44, bottom + 56, 11)
+        Gfx.text(T("drill.level_info", level, def.duration[level]), X + 16, y + h + 22, 11)
     end
 
     Ui.footer({ T("drills.help"), T("ui.help_back") })
-    Render.finish(L, { state = T("panel.state_drills") })
+    Render.finish(L, { state = T("panel.state_drills"), lines = Recap.summary(), note = Recap.weekNote() })
 end
 
 return Library
