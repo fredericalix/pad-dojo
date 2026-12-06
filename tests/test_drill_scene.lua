@@ -133,6 +133,55 @@ return function(H, M)
         "tutorial read in an earlier launch: straight to the countdown")
     M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
 
+    -- Seeds, with the attempts recorded by the progress store: a drill with
+    -- randomSeed draws a new layout for every attempt, across visits and
+    -- launches, and its demonstration never shows a layout about to be
+    -- played; a fixed-seed drill keeps its seed per level.
+    H.boot()
+    local function visit(drill, attempts)
+        Scenes = require("src.scenes")
+        Scenes.switch("drill", { drill = drill, level = 1, source = "daily", tutorial = false, attempts = attempts,
+            returnTo = "home", onDone = function() Scenes.switch("home") end })
+        local d = Scenes.current()
+        local out = { demo = {} }
+        for k = 1, attempts do
+            out[k], out.demo[k] = d.runGame.seed, d.demoGame.seed
+            H.frame(125) d.runGame.tick = d.runGame.total - 1 H.frame(3)
+            H.check(d.phase == "result", "seeds: " .. drill .. " attempt " .. k .. " finished")
+            H.frame(40) H.tap("return")
+        end
+        H.check(scene() == "home", "seeds: " .. drill .. " visit over")
+        return out
+    end
+    local used = {}     -- "drill|seed" -> true
+    local function fresh(drill, seeds, label)
+        for k = 1, #seeds do
+            local key = drill .. "|" .. seeds[k]
+            H.check(not used[key], label .. ": attempt " .. k .. " has a seed never used before (" .. seeds[k] .. ")")
+            used[key] = true
+            for _, demo in ipairs(seeds.demo) do
+                H.check(demo ~= seeds[k], label .. ": the demonstration seed differs from attempt " .. k)
+            end
+        end
+    end
+    fresh("rain", visit("rain", 3), "rain, first visit (a daily block)")
+    fresh("rain", visit("rain", 3), "rain, second visit")
+    fresh("rain", visit("rain", 1), "rain, a single attempt")
+    H.boot()
+    H.check(require("src.progress").count("rain") == 7, "seeds: the attempts were recorded and reloaded")
+    fresh("rain", visit("rain", 3), "rain, after a relaunch")
+    for _, id in ipairs({ "lookahead", "bomb", "priority" }) do
+        fresh(id, visit(id, 2), id)
+    end
+    for _, id in ipairs({ "tap", "lanes" }) do
+        for _ = 1, 2 do
+            local seeds = visit(id, 2)
+            H.check(seeds[1] == 1001 and seeds[2] == 1001 and seeds.demo[1] == 1001 and seeds.demo[2] == 1001,
+                id .. ": the fixed seed of level 1, demonstration included")
+        end
+    end
+    M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
+
     -- Library, keyboard alone with Fire and Focus unbound: home row 2, the
     -- recommended drill selected, level changed, started, tutorial left.
     H.boot()

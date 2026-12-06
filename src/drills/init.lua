@@ -57,8 +57,9 @@ function Drills.byTheme(theme)
     return out
 end
 
--- Seed of an attempt: fixed per level, unless the drill wants a new one
--- every attempt.
+-- Seed of attempt number `attemptNo` (0: the demonstration of a drill with
+-- randomSeed): fixed per level, unless the drill wants a new one every
+-- attempt. The drill scene numbers the attempts across visits.
 function Drills.seed(def, level, attemptNo)
     if def.randomSeed then return 1000 + level + 7919 * attemptNo end
     return 1000 + level

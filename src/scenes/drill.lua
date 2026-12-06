@@ -12,9 +12,13 @@
 -- (attempts of the same series made before this visit: the header counts
 -- from there), tutorial (false: never show the card), returnTo (scene to
 -- leave to, default "drills").
--- The demonstration and the run are two games with the same drill, level and
--- seed: on a fixed-seed drill the ghost shows the very layout the player is
--- about to face.
+-- The demonstration and the run are two games with the same drill and level.
+-- A fixed-seed drill uses its level's seed for both: the ghost shows the very
+-- layout the player is about to face. A drill with randomSeed draws the run
+-- of each attempt from a counter that goes on across visits and launches
+-- (the attempts recorded for the drill when the visit began, plus the
+-- attempt number of the visit), and its demonstration uses seed number 0,
+-- which no attempt uses.
 local Drills = require("src.drills")
 local Game = require("src.game")
 local Grading = require("src.grading")
@@ -65,11 +69,10 @@ end
 -- Fresh demonstration and run games for the current attempt number.
 local function prepare()
     local def, level = Drill.def, Drill.level
-    local seed = Drills.seed(def, level, Drill.attemptNo)
     Drill.demoGame = Game.new()
-    Drill.demoGame:configureDrill(def, level, seed)
+    Drill.demoGame:configureDrill(def, level, Drills.seed(def, level, 0))
     Drill.runGame = Game.new()
-    Drill.runGame:configureDrill(def, level, seed)
+    Drill.runGame:configureDrill(def, level, Drills.seed(def, level, Drill.seedBase + Drill.attemptNo))
     Drill.runGame.autoFire = Drill.autoFire
     Drill.game = Drill.runGame
 end
@@ -275,6 +278,7 @@ function Drill:enter(args)
     self.attempts = args.attempts
     self.results = {}
     self.attemptNo = 0
+    self.seedBase = Progress.count(def.id)
     self.clock = 0
     self.autoFire = false
     self.pausedFrom, self.last = nil, nil
