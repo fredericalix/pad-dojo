@@ -1,0 +1,413 @@
+-- Daily session: the plan (blocks, levels, rotation), resuming, the change
+-- of day, completion and its badges, the exam (recorded apart from the
+-- belts and the free-play records), and the whole session driven from the
+-- home screen with the keyboard and with the pad.
+return function(H, M)
+    local function clearProgress()
+        M.files["progress.lua"], M.files["progress.bak.lua"], M.files["progress.bad.lua"] = nil, nil, nil
+    end
+    clearProgress()
+    M.files["save.lua"] = nil
+    H.boot()
+    local P, D = require("src.progress"), require("src.daily")
+    local now = 1765000000 P.clock = function() return now end P.load()
+    local plan = D.plan(P.today())
+    H.check(#plan.blocks == 4 and plan.blocks[4].kind == "exam", "four blocks, exam last")
+    H.check(plan.blocks[1].drill == ({ "tap", "reach", "focus" })[D.dayNumber(P.today()) % 3 + 1], "warm-up rotates")
+    H.check(plan.blocks[1].level == 1 and plan.blocks[1].attempts == 3, "three attempts at level 1 for a beginner")
+    local ids = { [plan.blocks[1].drill] = true, [plan.blocks[2].drill] = true, [plan.blocks[3].drill] = true }
+    local n = 0 for _ in pairs(ids) do n = n + 1 end
+    H.check(n == 3, "three different drills")
+
+    local function rec(drill, level, score, times, hits)
+        for _ = 1, times or 3 do
+            P.record({ drill = drill, level = level, score = score, metrics = {}, hits = hits or 0, source = "free", ticks = 0 })
+        end
+    end
+    -- Weak point: a drill with a usual score under 60 is picked before untried ones.
+    rec("lanes", 1, 30)
+    plan = D.plan(P.today())
+    H.check(plan.blocks[2].drill == "lanes", "weak point: the drill under 60")
+    -- Level promotion: three attempts at 85 on level 1 -> level 2.
+    rec("tap", 1, 85)
+    H.check(D.level("tap") == 2, "level promotion after a usual score of 85")
+    H.check(D.level("reach") == 1, "an untried drill stays at level 1")
+    -- Exam alternates.
+    local day, nextDay = P.today(), P.dayOf(now + 86400)
+    H.check(D.plan(day).blocks[4].mode ~= D.plan(nextDay).blocks[4].mode, "exam alternates patterns and waves")
+
+    ------------------------------------------------------------------------
+    -- Plan rules beyond the brief's walk.
+    ------------------------------------------------------------------------
+    H.check(D.dayNumber("1970-01-01") == 0 and D.dayNumber("1970-01-02") == 1 and D.dayNumber("2000-03-01") == 11017,
+        "day numbers since 1970-01-01")
+    H.check(D.dayNumber(P.dayOf(now + 86400)) == D.dayNumber(P.today()) + 1, "the next date is the next day number")
+    local function same(a, b)
+        if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+        for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+        for k in pairs(b) do if a[k] == nil then return false end end
+        return true
+    end
+    H.check(same(D.plan(day), D.plan(day)), "the plan is deterministic for a date and a history")
+    local exam = D.plan(day).blocks[4]
+    H.check(exam.seed == D.dayNumber(day) % 99999 + 1 and exam.level == require("src.profiles").data.settings.difficulty
+        and exam.done == false and exam.mode == ((D.dayNumber(day) % 2 == 0) and "session" or "waves"),
+        "exam: seed from the date, free-play difficulty, mode from the day")
+    -- Weak point and review in the order of the rules.
+    local function distinct(p, label)
+        local a, b, c = p.blocks[1].drill, p.blocks[2].drill, p.blocks[3].drill
+        H.check(a and b and c and a ~= b and b ~= c and a ~= c, label)
+    end
+    clearProgress() H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    for k = 0, 5 do
+        local p = D.plan(P.dayOf(now + k * 86400))
+        distinct(p, "empty history: three different drills, day +" .. k)
+        H.check(p.blocks[2].drill == ((p.blocks[1].drill == "tap") and "reach" or "tap"),
+            "empty history: the weak point is the first untried drill")
+    end
+    -- Every drill at 80 or more at every level.
+    for _, id in ipairs(require("src.drills").ORDER) do
+        for level = 1, 3 do
+            for _ = 1, 3 do
+                P.data.attempts[#P.data.attempts + 1] = { t = now - 1000 + #P.data.attempts, d = id, l = level, s = 90,
+                    h = 0, p = 1, src = "free", m = {} }
+            end
+        end
+    end
+    for k = 0, 2 do
+        local p = D.plan(P.dayOf(now + k * 86400))
+        distinct(p, "every drill at 80+: three different drills, day +" .. k)
+        H.check(p.blocks[1].level == 3 and p.blocks[2].level == 3, "every drill at 80+: level 3")
+    end
+    -- Review: the least recently practised drill at 60 or more.
+    P.data.attempts = {}
+    local t = now - 50000
+    local function past(drill, score)
+        for _ = 1, 3 do
+            t = t + 1
+            P.data.attempts[#P.data.attempts + 1] = { t = t, d = drill, l = 1, s = score, h = 0, p = 1, src = "free", m = {} }
+        end
+    end
+    past("stream", 70) past("combo", 75) past("herd", 20)
+    local p = D.plan(day)
+    if p.blocks[1].drill ~= "stream" then
+        H.check(p.blocks[2].drill == "herd" and p.blocks[3].drill == "stream",
+            "weak point under 60 first, then the oldest drill at 60+ for review")
+    end
+
+    ------------------------------------------------------------------------
+    -- Resume (review focus 3), the change of day (review focus 4).
+    ------------------------------------------------------------------------
+    clearProgress() H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    local cur = D.current()
+    H.check(P.data.daily == cur and cur.date == P.today() and cur.index == 1, "current: a plan for today, stored")
+    H.check(D.current() == cur, "current: the same plan again")
+    D.attemptDone(0, 50) D.attemptDone(1, 60)
+    H.check(cur.blocks[1].done == 2 and cur.hits == 1, "two attempts advance the first block")
+    H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    cur = D.current()
+    H.check(cur.blocks[1].done == 2 and cur.hits == 1 and cur.blocks[1].scores[2] == 60, "resumed after a reboot")
+    local start = cur.date
+    now = now + 86400
+    H.check(D.current().date == start, "after midnight the started plan is still the current one")
+    D.attemptDone(0, 70)
+    H.check(cur.index == 2 and cur.blocks[1].done == 3, "third attempt: next block")
+    for _ = 1, 6 do D.attemptDone(0, 80) end
+    H.check(cur.index == 4 and not D.finished(), "the exam is left")
+    local function result(mode, hits, bombs)
+        return { mode = mode, hits = hits or 0, bombs = bombs or 0, graze = 0, kills = 0, cleared = 3, waves = 3,
+            escaped = 0, avg = 120, level = 2, duration = 60, seed = 1 }
+    end
+    D.examDone(result(cur.blocks[4].mode, 0, 0))
+    H.check(D.finished() and cur.index == 5, "finished after the exam")
+    H.check(D.current().date == P.today() and D.current().date ~= start and D.current().index == 1,
+        "then a new plan for the new day")
+    -- A plan of an earlier day never started is replaced.
+    local fresh = D.current()
+    now = now + 86400
+    H.check(D.current() ~= fresh and D.current().date == P.today(), "an unstarted plan of an earlier day is replaced")
+    -- A finished plan of today stays (no second session the same day).
+    cur = D.current()
+    for _ = 1, 9 do D.attemptDone(0, 90) end
+    D.examDone(result(cur.blocks[4].mode))
+    H.check(D.current() == cur and D.finished() and D.doneToday(), "today's finished plan is kept")
+    H.check(D.attemptDone(0, 50) == nil and cur.hits == 0, "attempts after the end change nothing")
+
+    ------------------------------------------------------------------------
+    -- Completion: count, clean sheet, regular badges; exam recording.
+    ------------------------------------------------------------------------
+    clearProgress() M.files["save.lua"] = nil H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    local Profiles = require("src.profiles")
+    Profiles.save()
+    local saveBefore = M.files["save.lua"]
+    cur = D.current()
+    for _ = 1, 9 do D.attemptDone(0, 90) end
+    local beltsBefore = { P.belt(nil) }
+    for _, theme in ipairs(require("src.drills").THEMES) do beltsBefore[#beltsBefore + 1] = P.belt(theme) end
+    local secondsBefore = P.todaySeconds()
+    local recorded = D.examDone(result(cur.blocks[4].mode, 0, 0))
+    H.check(P.data.dailyCount == 1 and P.data.badges.clean_sheet ~= nil, "a session without a hit: clean sheet")
+    H.check(P.data.badges.regular_1 ~= nil, "the first session earns Regular 1 at once")
+    local function hasBadge(list, id)
+        for _, b in ipairs(list) do if b == id then return true end end
+        return false
+    end
+    H.check(hasBadge(cur.badges, "clean_sheet") and hasBadge(cur.badges, "regular_1"), "the session's badges are kept for the summary")
+    local last = P.data.attempts[#P.data.attempts]
+    H.check(last.src == "exam" and last.d == "exam." .. cur.blocks[4].mode and last.s == 100 and last.l == cur.blocks[4].level,
+        "the exam is recorded with the source exam")
+    H.check(recorded and recorded.s == 100 and cur.blocks[4].score == 100, "exam score 100")
+    local beltsAfter = { P.belt(nil) }
+    for _, theme in ipairs(require("src.drills").THEMES) do beltsAfter[#beltsAfter + 1] = P.belt(theme) end
+    H.check(same(beltsBefore, beltsAfter), "an exam scored 100 changes no belt")
+    H.check(P.todaySeconds() - secondsBefore == 60, "the exam adds 60 s of training, once")
+    H.check(M.files["save.lua"] == saveBefore, "save.lua holds no new best record after the exam")
+    H.check(#P.data.attempts == 1, "only the exam is in the history (the attempts were counted by hand)")
+    -- Reloaded: the finished plan and its fields survive the file.
+    H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    H.check(D.finished() and D.doneToday() and P.data.daily.blocks[4].score == 100 and P.data.daily.blocks[2].scores[3] == 90,
+        "the finished plan survives a reload")
+    -- One hit: no clean sheet.
+    clearProgress() H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    cur = D.current()
+    D.attemptDone(1, 40)
+    for _ = 1, 8 do D.attemptDone(0, 90) end
+    D.examDone(result(cur.blocks[4].mode, 0, 0))
+    H.check(P.data.dailyCount == 1 and P.data.badges.clean_sheet == nil and cur.hits == 1, "one hit: no clean sheet")
+    -- An exam hit counts too.
+    now = now + 86400
+    cur = D.current()
+    for _ = 1, 9 do D.attemptDone(0, 90) end
+    D.examDone(result(cur.blocks[4].mode, 2, 0))
+    H.check(P.data.dailyCount == 2 and P.data.badges.clean_sheet == nil and cur.hits == 2, "hits of the exam count")
+    -- Ten sessions: Regular 10.
+    P.data.dailyCount = 9
+    now = now + 86400
+    cur = D.current()
+    for _ = 1, 9 do D.attemptDone(0, 90) end
+    D.examDone(result(cur.blocks[4].mode, 0, 0))
+    H.check(P.data.dailyCount == 10 and P.data.badges.regular_10 ~= nil, "the tenth session earns Regular 10")
+    -- Read-only store: everything works in memory.
+    clearProgress() H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    P.readOnly = true
+    cur = D.current()
+    for _ = 1, 9 do D.attemptDone(0, 90) end
+    D.examDone(result(cur.blocks[4].mode, 0, 0))
+    H.check(D.finished() and P.data.dailyCount == 1 and M.files["progress.lua"] == nil, "read-only: kept in memory")
+    -- A malformed stored plan is replaced.
+    P.readOnly = false
+    P.data.daily = { date = P.today(), index = 2, blocks = "nonsense" }
+    cur = D.current()
+    H.check(type(cur.blocks) == "table" and #cur.blocks == 4 and cur.index == 1, "a malformed plan is replaced")
+
+    ------------------------------------------------------------------------
+    -- Drill scene: the per-call attempt hook.
+    ------------------------------------------------------------------------
+    clearProgress() H.boot()
+    local Scenes = require("src.scenes")
+    local seen = {}
+    Scenes.switch("drill", { drill = "tap", level = 1, source = "daily", tutorial = false, attempts = 1,
+        onAttempt = function(payload, rec2) seen[#seen + 1] = { payload, rec2 } end, onDone = function() end })
+    local s = Scenes.current()
+    H.frame(125) s.runGame.tick = s.runGame.total - 1 H.frame(3)
+    H.check(#seen == 1 and seen[1][1].source == "daily" and seen[1][2] and seen[1][2].src == "daily"
+        and type(seen[1][2].badges) == "table", "onAttempt gets the payload and the recorded attempt")
+
+    ------------------------------------------------------------------------
+    -- The whole session from the home screen, keyboard alone.
+    ------------------------------------------------------------------------
+    clearProgress() M.files["save.lua"] = nil H.boot()
+    Scenes = require("src.scenes")
+    P, D, Profiles = require("src.progress"), require("src.daily"), require("src.profiles")
+    local I18n, Home = require("src.i18n"), require("src.scenes.home")
+    local T = I18n.t
+    local function scene() return select(2, Scenes.current()) end
+    H.check(Home.list.items[1].id == "home.daily" and Home.list.items[1].value() == nil
+        and Home.list.items[1].enabled(), "home: the daily row is enabled")
+    H.tap("return")
+    H.check(scene() == "daily", "home row 1 opens the daily session")
+    local Daily = Scenes.current()
+    cur = P.data.daily
+    H.check(cur and cur.date == P.today() and Daily.page == "overview", "the overview of today's plan")
+    H.tap("down") H.tap("up") H.tap("left")
+    H.check(scene() == "daily", "arrows keep the overview")
+
+    -- Plays the current drill scene to the result card of one attempt.
+    local function playAttempt()
+        local d = Scenes.current()
+        for _ = 1, 3 do
+            if d.phase == "tutorial" or d.phase == "demo" then H.tap("return") end
+        end
+        H.frame(125)
+        H.check(d.phase == "run", "attempt running")
+        d.runGame.tick = d.runGame.total - 1
+        H.frame(3)
+        H.check(d.phase == "result", "attempt finished")
+        H.frame(40)
+        return d
+    end
+    H.tap("return")
+    s = Scenes.current()
+    H.check(scene() == "drill" and s.args.source == "daily" and s.args.attempts == 3 and s.args.returnTo == "daily"
+        and s.def.id == cur.blocks[1].drill and s.level == cur.blocks[1].level, "block 1: the drill, three attempts")
+    H.check(s.phase == "tutorial", "a tutorial never seen comes first")
+    playAttempt()
+    H.check(cur.blocks[1].done == 1 and cur.blocks[1].scores[1] ~= nil, "each attempt advances the plan")
+    H.tap("return")         -- next attempt
+    playAttempt()
+    H.tap("return")         -- third attempt, quit from the pause list
+    H.frame(125) H.tap("escape") H.tap("down") H.tap("down") H.tap("return") H.frame(5)
+    H.check(scene() == "daily" and cur.blocks[1].done == 2 and cur.index == 1, "quitting: back to the overview, two done")
+    H.tap("escape")
+    H.check(scene() == "home" and P.data.daily == cur, "back to home: the plan is kept")
+    H.tap("return")
+    H.tap("return")
+    s = Scenes.current()
+    H.check(s.args.attempts == 1 and s.phase == "countdown", "resumed: one attempt left, the tutorial already seen")
+    playAttempt()
+    H.check(cur.index == 2, "the block ends with its third attempt")
+    H.check(#s.resultList.items == 1 and s.resultList.items[1].id == "drill.continue", "continue on the last card")
+    H.tap("return")
+    H.check(scene() == "daily" and Scenes.current().page == "overview", "continue: back to the overview")
+    for b = 2, 3 do
+        H.tap("return")
+        s = Scenes.current()
+        H.check(s.def.id == cur.blocks[b].drill and s.args.attempts == 3, "block " .. b .. ": its drill")
+        for k = 1, 3 do
+            playAttempt()
+            H.tap("return")
+            if k < 3 then H.check(scene() == "drill", "next attempt") end
+        end
+        H.check(scene() == "daily" and cur.index == b + 1, "block " .. b .. " done")
+    end
+
+    -- The exam: settings changed meanwhile are not used, nothing leaks.
+    local settings = Profiles.data.settings
+    settings.duration, settings.seed = 120, 777
+    settings.mode = (cur.blocks[4].mode == "waves") and "session" or "waves"
+    Profiles.save()
+    local before = M.files["save.lua"]
+    local attemptsBefore = #P.data.attempts
+    H.tap("return")
+    local A = H.app()
+    H.check(scene() == "freeplay" and A.exam and A.game.mode == cur.blocks[4].mode and A.game.duration == 60
+        and A.game.seed == cur.blocks[4].seed and A.game.level == cur.blocks[4].level, "exam: its own mode, level, seed, 60 s")
+    H.check(A.game.phase == "ready", "exam: a ready card first")
+    H.tap("r") H.tap("tab") H.tap("backspace") H.tap("f7") H.tap("f1") H.tap("f5")
+    H.check(A.game.phase == "ready" and A.state == "game" and settings.mode ~= A.game.mode, "exam: restart, table, mode and F keys do nothing")
+    H.tap("return")
+    H.check(A.game.phase == "run", "exam: Enter starts")
+    H.tap("r")
+    H.check(A.game.phase == "run" and A.game.tick > 0, "exam: restart does nothing while running")
+    H.tap("escape")
+    local Menu = require("src.menu")
+    H.check(A.state == "pause" and #Menu.items == 2 and Menu.items[2].id == "exam.abandon", "exam pause: resume and abandon")
+    H.frame(3)
+    H.tap("down") H.tap("return") H.frame(5)
+    H.check(scene() == "daily" and cur.index == 4 and cur.blocks[4].done == false and #P.data.attempts == attemptsBefore,
+        "abandoning records nothing, the exam is still to do")
+    H.tap("return")
+    A = H.app()
+    H.tap("return")
+    A.game.tick = A.game.total - 1
+    local secondsBefore2 = P.todaySeconds()
+    H.frame(3)
+    H.check(A.game.phase == "done" and A.lastResult and A.lastResult.score ~= nil, "exam over: its result card")
+    H.tap("return")
+    H.check(scene() == "freeplay", "the exam card ignores input for a moment")
+    H.frame(40)
+    H.tap("return")
+    H.check(scene() == "daily" and Scenes.current().page == "summary", "confirm: the summary")
+    H.check(D.finished() and P.data.dailyCount == 1 and #P.data.attempts == attemptsBefore + 1, "the session is complete")
+    H.check(P.todaySeconds() - secondsBefore2 == 60, "the exam counts 60 s once")
+    H.check(M.files["save.lua"] == before, "save.lua is byte-identical after the exam")
+    H.tap("return")
+    H.check(scene() == "home" and Home.list.items[1].value() == T("home.daily_done"), "back home: the row says done")
+    H.tap("return")
+    H.check(scene() == "daily" and Scenes.current().page == "summary", "reopened: the summary again, no second session")
+    H.tap("escape")
+    H.check(scene() == "home" and P.data.dailyCount == 1, "back home again")
+
+    -- Free play afterwards: settings, restart and records as before.
+    H.tap("down") H.tap("down") H.tap("return")
+    A = H.app()
+    H.check(scene() == "freeplay" and not A.exam and #Menu.items > 2, "free play: the full pause menu again")
+    H.check(A.game.duration == 120 and A.game.seed == 777 and A.game.mode == settings.mode, "free play: its own settings")
+    H.tap("return")
+    H.check(A.game.phase == "run", "free play: Enter starts")
+    H.frame(10) H.tap("r")
+    H.check(A.game.phase == "run" and A.game.tick < 10, "free play: restart works")
+    A.game.tick = A.game.total - 1 H.frame(3)
+    H.check(A.game.phase == "done" and Profiles.best(Profiles.data.active, settings.mode, settings.difficulty, 120) ~= nil
+        and M.files["save.lua"] ~= before, "free play: the record is submitted and saved")
+    H.tap("escape")
+    H.check(A.state == "pause", "free play: pause")
+    Menu.index = #Menu.items - 1 H.tap("return")
+    H.check(scene() == "home", "free play: back to the dojo")
+
+    ------------------------------------------------------------------------
+    -- The pad alone: a block resumed and the overview left with B.
+    ------------------------------------------------------------------------
+    clearProgress() H.boot()
+    Scenes, P = require("src.scenes"), require("src.progress")
+    local pad = H.pad("Pad", true)
+    M.joysticks[1] = pad
+    love.joystickadded(pad)
+    local function button(b) love.gamepadpressed(pad, b) H.frame(1) love.gamepadreleased(pad, b) H.frame(1) end
+    button("a")
+    H.check(scene() == "daily", "pad: A opens the daily session")
+    button("a")
+    H.check(scene() == "drill", "pad: A starts the block")
+    button("a") button("a") H.frame(125)
+    button("start") button("dpdown") button("dpdown") button("a") H.frame(5)
+    H.check(scene() == "daily", "pad: quit from the pause list back to the overview")
+    button("b")
+    H.check(scene() == "home", "pad: B goes home")
+    love.joystickremoved(pad)
+    M.joysticks[1] = nil
+
+    ------------------------------------------------------------------------
+    -- Drawing: overview, exam (ready, running, pause, result), summary,
+    -- both layouts, English, French and Japanese.
+    ------------------------------------------------------------------------
+    for _, size in ipairs({ { 900, 720 }, { 600, 1000 } }) do
+        M.window.w, M.window.h = size[1], size[2]
+        for _, lang in ipairs({ "en", "fr", "ja" }) do
+            clearProgress() H.boot()
+            Scenes, P, D = require("src.scenes"), require("src.progress"), require("src.daily")
+            require("src.i18n").set(lang)
+            local where = " (" .. lang .. ", " .. size[1] .. "x" .. size[2] .. ")"
+            Scenes.switch("daily") H.frame(2)
+            cur = P.data.daily
+            D.attemptDone(0, 72) H.frame(2)
+            for _ = 1, 8 do D.attemptDone(0, 96) end
+            Scenes.switch("daily") H.frame(2)
+            H.tap("return") H.frame(2)
+            A = H.app()
+            H.tap("return") H.frame(30)
+            H.tap("escape") H.frame(2)
+            H.tap("escape") H.frame(2)
+            A.game.tick = A.game.total - 1 H.frame(45)
+            H.tap("return") H.frame(2)
+            H.check(scene() == "daily" and Scenes.current().page == "summary", "drawn through to the summary" .. where)
+        end
+    end
+    M.window.w, M.window.h = 900, 720
+    require("src.i18n").set("en")
+    clearProgress()
+    M.files["save.lua"] = nil
+end

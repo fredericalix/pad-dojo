@@ -455,6 +455,98 @@ function SCENARIOS.progress()
     quit()
 end
 
+-- Daily session from the home screen: the overview at the start, a daily
+-- drill attempt's result card, the overview mid-session (two attempts done,
+-- the block left from the pause list) and with the exam next (the other
+-- attempts added through Daily), the exam (ready card, running with its
+-- marker, pause menu, result card), the summary with belt changes and
+-- badges, then without, and the home row saying done. Each view in English
+-- and Japanese, upright (side panel) and rotated (bottom panel); the
+-- densest ones also in French.
+function SCENARIOS.daily()
+    local function lang(code) at(function() require("src.i18n").set(code) end) end
+    local function views(name, list)
+        freeze()
+        for _, v in ipairs(list) do
+            lang(v[1]) set("rotation", v[2]) wait(0.15)
+            shot(name .. "-" .. v[1] .. "-r" .. v[2])
+        end
+        lang("en") set("rotation", 0) wait(0.1)
+        unfreeze()
+    end
+    local function drillScene() return require("src.scenes.drill") end
+    local function endRun()
+        at(function()
+            local g = drillScene().runGame
+            g.tick = g.total - 30
+        end)
+    end
+    set("rotation", 0) set("difficulty", 2)
+    wait(1.0) views("home", { { "en", 0 } })
+    tap("return")                                   -- first row: daily session
+    wait(0.6) views("overview-start", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } })
+    tap("return")                                   -- block 1: tutorial card
+    wait(0.5) tap("return")                         -- demonstration
+    wait(0.5) tap("return")                         -- countdown
+    wait(2.4) endRun()
+    wait(1.5) views("drill-result", { { "en", 0 }, { "ja", 1 } })
+    tap("return")                                   -- next attempt
+    wait(2.4) endRun()
+    wait(1.5) tap("return")                         -- third attempt...
+    wait(0.5) tap("escape") tap("down") tap("down") tap("return")    -- ...left from the pause list
+    wait(0.6) views("overview-mid", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 } })
+    at(function()
+        local Daily = require("src.daily")
+        for _, score in ipairs({ 84, 45, 52, 61, 90, 96, 97 }) do Daily.attemptDone(0, score) end
+        require("src.scenes").switch("daily")
+    end)
+    wait(0.6) views("overview-exam", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } })
+    tap("return")                                   -- the exam: ready card
+    wait(0.6) views("exam-ready", { { "en", 0 }, { "fr", 0 }, { "ja", 1 } })
+    tap("return")                                   -- running
+    press("z")
+    wait(1.0) press("left") wait(0.5) release("left")
+    wait(1.0) press("right") wait(0.7) release("right")
+    wait(1.0) views("exam-run", { { "en", 0 }, { "ja", 0 }, { "en", 1 } })
+    release("z")
+    tap("escape")
+    wait(0.3) views("exam-pause", { { "en", 0 }, { "fr", 0 }, { "ja", 1 } })
+    tap("escape")                                   -- resume, then cut the run short
+    at(function()
+        local g = require("src.scenes.freeplay").app.game
+        g.tick = g.total - 30
+    end)
+    wait(1.5) views("exam-result", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 } })
+    tap("return")                                   -- the summary
+    -- Belt changes and a full row of badges for the worst case.
+    at(function()
+        local plan = require("src.progress").data.daily
+        plan.belts.overall, plan.endBelts.overall = 1, 2
+        plan.belts.control, plan.endBelts.control = 2, 4
+        plan.belts.reading, plan.endBelts.reading = 3, 2
+        for _, id in ipairs({ "first_s", "theme_control", "streak_3", "attempts_100", "both_hands" }) do
+            plan.badges[#plan.badges + 1] = id
+        end
+    end)
+    wait(0.6) views("summary", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } })
+    -- More than three belt changes: two columns of chips.
+    at(function()
+        local plan = require("src.progress").data.daily
+        plan.belts.aimed, plan.endBelts.aimed = 1, 2
+        plan.belts.attack, plan.endBelts.attack = 6, 7
+    end)
+    wait(0.2) views("summary-belts5", { { "en", 0 }, { "fr", 0 }, { "ja", 1 } })
+    at(function()
+        local plan = require("src.progress").data.daily
+        for k, v in pairs(plan.belts) do plan.endBelts[k] = v end
+        plan.badges = {}
+    end)
+    wait(0.2) views("summary-plain", { { "en", 0 }, { "fr", 0 }, { "ja", 1 } })
+    tap("return")                                   -- home: the row says done
+    wait(0.6) views("home-done", { { "en", 0 }, { "ja", 1 } })
+    quit()
+end
+
 local function known()
     local names = {}
     for name in pairs(SCENARIOS) do names[#names + 1] = name end

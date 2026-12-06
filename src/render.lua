@@ -1,7 +1,7 @@
 -- Rendering: screen scaling and rotation (Render.begin / Render.finish, used
 -- by every scene), the playfield (Render.field / Render.drawGame, reusable by
 -- any scene showing a game) and free play's overlays (pause menu, remap,
--- results, comparison table).
+-- results, comparison table, and the daily exam's marker and cards).
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -10,6 +10,7 @@ local Menu = require("src.menu")
 local Panel = require("src.panel")
 local Game = require("src.game")
 local Glow = require("src.glow")
+local Grading = require("src.grading")
 local I18n = require("src.i18n")
 local Scenes = require("src.scenes")
 local Ui = require("src.ui")
@@ -336,7 +337,128 @@ local function drawResults(app)
     centered(T("results.keys"), y + 88, 11, C.dim)
 end
 
+----------------------------------------------------------------------------
+-- Daily exam (free play with app.exam)
+----------------------------------------------------------------------------
+
+local EXAM_GRADE_REVEAL = 18    -- ticks of the grade's reveal animation
+
+local function examFormula(mode)
+    return T(mode == "waves" and "exam.formula_waves" or "exam.formula_session")
+end
+
+-- The exam's settings in one line: difficulty, length, seed.
+local function examSettings(game)
+    return T("panel.settings", T("diff." .. game.level), game.duration, game.seed)
+end
+
+-- A pill in the top-right corner, on screen for the whole exam.
+local function drawExamMarker()
+    local label = T("exam.marker")
+    local w = Gfx.width(label, 11) + 20
+    local x, y = FW - w - 10, 12
+    lg.setColor(0, 0, 0, 0.55)
+    lg.rectangle("fill", x, y, w, 21, 4, 4)
+    Gfx.color(C.warn, 0.16)
+    lg.rectangle("fill", x, y, w, 21, 4, 4)
+    lg.setLineWidth(1.5)
+    Gfx.color(C.warn)
+    lg.rectangle("line", x, y, w, 21, 4, 4)
+    lg.setLineWidth(1)
+    Gfx.text(label, x, y + 4, 11, "center", w)
+end
+
+-- Thin rule across a card.
+local function rule(y)
+    Gfx.color(C.line, 0.8)
+    lg.rectangle("fill", 88, y, FW - 176, 1)
+end
+
+local function drawExamReady(app)
+    local g = app.game
+    Ui.card(48, 146, 384, 236)
+    centered(T("exam.title"), 162, 22, C.warn)
+    centered(Gfx.fit(T("mode." .. g.mode), 15, 356), 198, 15, C.text)
+    centered(Gfx.fit(examSettings(g), 12, 356), 222, 12, C.dim)
+    rule(250)
+    Gfx.color(C.text)
+    Gfx.text(examFormula(g.mode), 72, 262, 12, "center", FW - 144)
+    centered(Gfx.fit(T("exam.start", g.duration), 13, 356), 324, 13, C.accent)
+    centered(Gfx.fit(T("exam.keys"), 11, 356), 348, 11, C.dim)
+end
+
+local function ease(t) return 1 - (1 - t) * (1 - t) end
+
+local function drawExamResult(app)
+    local info = app.lastResult
+    if not info then return end
+    local r, score = info.result, info.score
+    backdrop(0.7)
+    local top = 120
+    Ui.card(56, top, 368, 336)
+    centered(T("exam.result_title"), top + 16, 22, C.warn)
+    centered(Gfx.fit(T("mode." .. r.mode) .. "  -  " .. examSettings(app.game), 12, 340), top + 50, 12, C.dim)
+
+    -- Score and grade side by side, as on a drill's result card.
+    Gfx.color(C.dim)
+    Gfx.text(T("drill.score"), 92, top + 80, 11)
+    Gfx.text(T("drill.grade"), 300, top + 80, 11, "center", 96)
+    Gfx.color(C.text)
+    Gfx.text(tostring(score), 88, top + 92, 56)
+    local t = ease(math.min(1, (app.tick - app.doneTick) / EXAM_GRADE_REVEAL))
+    local size = 60 * (1.5 - 0.5 * t)
+    Ui.grade(Grading.grade(score), 348 - size / 2, top + 128 - size / 2, size, t)
+
+    -- The numbers behind the score.
+    rule(top + 176)
+    local lines
+    if r.mode == "waves" then
+        lines = {
+            { T("results.waves"), r.cleared .. " / " .. r.waves, C.good },
+            { T("results.hits"), r.hits, r.hits > 0 and C.bad or C.good },
+        }
+    else
+        lines = {
+            { T("results.hits"), r.hits, r.hits > 0 and C.bad or C.good },
+            { T("results.bombs"), r.bombs },
+        }
+    end
+    for i, line in ipairs(lines) do
+        local y = top + 190 + (i - 1) * 28
+        Gfx.color(C.dim)
+        Gfx.text(Gfx.fit(line[1], 14, 220), 92, y, 14)
+        Gfx.color(line[3] or C.text)
+        Gfx.text(tostring(line[2]), 300, y - 1, 16, "right", 92)
+    end
+    Gfx.color(C.dim)
+    Gfx.text(examFormula(r.mode), 84, top + 252, 11, "center", FW - 168)
+    rule(top + 290)
+    local ready = app.tick - app.doneTick >= app.RESULT_GUARD
+    centered(Gfx.fit(T("exam.continue"), 13, 340), top + 304, 13, ready and C.accent or C.dim)
+end
+
+local function drawExamPause()
+    backdrop(0.72)
+    local rows = #Menu.items
+    local top = 196
+    Ui.card(36, top, 408, rows * 38 + 146)
+    centered(T("pause.title"), top + 16, 22, C.accent)
+    centered(Gfx.fit(T("exam.paused"), 12, 380), top + 50, 12, C.warn)
+    for i, item in ipairs(Menu.items) do
+        Ui.row(44, top + 76 + (i - 1) * 38, 392, 38, { label = T(item.id), selected = (i == Menu.index) })
+    end
+    local helpY = top + 76 + rows * 38 + 20
+    Gfx.color(C.line, 0.8)
+    lg.rectangle("fill", 60, helpY - 10, 360, 1)
+    centered(Gfx.fit(T("drill.help_select"), 11, 392), helpY, 11, C.dim)
+    centered(Gfx.fit(T("pause.help2"), 11, 392), helpY + 16, 11, C.dim)
+end
+
 local function drawPause(app)
+    if app.exam then
+        drawExamPause()
+        return
+    end
     backdrop()
     centered(T("pause.title"), 66, 24, C.accent)
     local y0, rowH = 112, 26
@@ -575,7 +697,25 @@ end
 ----------------------------------------------------------------------------
 
 -- Panel content for free play: session status, time left and measures.
-local function panelModel(app)
+-- `noteW`: room for the note line under the profile name.
+local function examPanelModel(app, model, noteW)
+    local g = app.game
+    if g.phase == "run" then
+        model.state, model.stateColor = T("exam.state_run"), C.good
+    elseif g.phase == "done" then
+        model.state, model.stateColor = T("exam.state_done"), C.accent
+    else
+        model.state, model.stateColor = T("exam.state_ready"), C.warn
+    end
+    model.note = T("exam.note", examSettings(g))
+    if Gfx.width(model.note, 11) > noteW then
+        model.note = T("panel.settings_short", T("diff." .. g.level), g.duration, g.seed)
+    end
+    model.help = { T("exam.panel_help"), T("panel.help_global") }
+    return model
+end
+
+local function panelModel(app, L)
     local g = app.game
     local state, color = T("panel.ready"), C.warn
     if g.phase == "run" then
@@ -604,13 +744,15 @@ local function panelModel(app)
             bombs,
         }
     end
-    return {
+    local model = {
         state = state, stateColor = color,
         clock = string.format("%d:%02d.%d", math.floor(seconds / 60), seconds % 60, math.floor(ticks % 60 / 6)),
         lines = lines,
         autoFire = g.autoFire,
         help = { T("panel.help1"), T("panel.help2") },
     }
+    if app.exam then return examPanelModel(app, model, L.mode == "side" and SIDE_W - 28 or 140) end
+    return model
 end
 
 function Render.draw(app)
@@ -620,9 +762,9 @@ function Render.draw(app)
 
     if app.state == "game" then
         if app.game.phase == "ready" then
-            drawReady(app)
+            if app.exam then drawExamReady(app) else drawReady(app) end
         elseif app.game.phase == "done" then
-            drawResults(app)
+            if app.exam then drawExamResult(app) else drawResults(app) end
         end
     elseif app.state == "pause" then
         drawPause(app)
@@ -633,8 +775,9 @@ function Render.draw(app)
     elseif app.state == "table" then
         drawTable(app)
     end
+    if app.exam then drawExamMarker() end
 
-    Render.finish(L, panelModel(app))
+    Render.finish(L, panelModel(app, L))
 end
 
 return Render

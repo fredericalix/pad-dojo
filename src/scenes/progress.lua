@@ -12,13 +12,15 @@
 -- Right change the level, back returns to the overview.
 -- The filter feeds the `profile` argument of every query: skills, grades and
 -- detail. Training time, streak, belt summary and badges belong to the
--- player and are never filtered. This screen never writes the progress file.
+-- player and are never filtered (the panel lines come from src/recap.lua).
+-- This screen never writes the progress file.
 local Badges = require("src.badges")
 local Drills = require("src.drills")
 local Grading = require("src.grading")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Progress = require("src.progress")
+local Recap = require("src.recap")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
 local Scenes = require("src.scenes")
@@ -41,34 +43,13 @@ local Prog = {
 local COLS = 4
 local CURVE_SCORES, REGULARITY_SCORES = 30, 10
 
--- Whole minutes of training time, rounded (30 s and more count as a minute).
-function Prog.minutes(seconds) return math.floor(seconds / 60 + 0.5) end
-local minutes = Prog.minutes
-
-local function earnedCount()
-    local n = 0
-    for _, id in ipairs(Badges.LIST) do
-        if Progress.data.badges[id] then n = n + 1 end
-    end
-    return n
-end
+local minutes = Recap.minutes
+local earnedCount = Recap.earnedCount
 
 local function filterName()
     if not Prog.filter then return T("progress.all_layouts") end
     local p = Profiles.data.profiles[Prog.filter]
     return "F" .. Prog.filter .. "  " .. (p and p.name or "")
-end
-
--- Lines for the information panel (home and progress): overall belt,
--- today's training, days in a row, badges earned. Never filtered.
-function Prog.summary()
-    local belt = Progress.belt(nil)
-    return {
-        { T("progress.belt"), T("belt." .. Grading.BELTS[belt] .. "_short"), Ui.beltTint(belt) },
-        { T("progress.today"), T("progress.minutes", minutes(Progress.todaySeconds())) },
-        { T("progress.streak"), tostring(Progress.streak()) },
-        { T("progress.badges"), earnedCount() .. " / " .. #Badges.LIST },
-    }
 end
 
 -- Figures of the detail's drill level under the filter: the last thirty
@@ -478,7 +459,7 @@ function Prog:draw()
     else drawOverview() end
     Render.finish(L, {
         state = T("panel.state_progress"),
-        lines = Prog.summary(),
+        lines = Recap.summary(),
         note = T("progress.note", filterName()),
     })
 end

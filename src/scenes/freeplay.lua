@@ -2,6 +2,13 @@
 -- table) as a state machine inside one scene.
 -- enter args: `open` ("remap", "rename" or "table") opens that overlay on
 -- entry; `returnTo` (scene name) is switched to when that overlay closes.
+-- `exam` = { mode, level, seed, onDone, returnTo } plays the daily session's
+-- exam instead: one 60 s run with those settings, whatever free play's are.
+-- The settings, the profiles and the comparison table are out of reach
+-- (pause menu: resume or abandon; restart does nothing), nothing is
+-- submitted to the records nor saved, and the result card's confirm calls
+-- onDone(result) once. Abandoning switches to returnTo (default "daily")
+-- and reports nothing.
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Progress = require("src.progress")
@@ -13,11 +20,13 @@ local I18n = require("src.i18n")
 local Nav = require("src.nav")
 local Scenes = require("src.scenes")
 local Actions = require("src.actions")
+local Grading = require("src.grading")
 local utf8 = require("utf8")
 
 local T = I18n.t
 
 local NAME_MAX = 16
+local EXAM_SECONDS = 60
 
 local app = {
     state = "game",    -- "game", "pause", "remap", "rename" or "table"
@@ -27,6 +36,10 @@ local app = {
     tick = 0,          -- logical frame counter (animations)
     renameText = "",
     lastResult = nil,  -- result of the last finished session
+    exam = nil,        -- the exam's arguments, nil in free play
+    examHanded = false,
+    doneTick = 0,      -- app.tick when the exam ended
+    RESULT_GUARD = 30, -- ticks during which the exam's result card ignores input
 }
 
 local Freeplay = { app = app }
@@ -42,8 +55,13 @@ end
 
 -- Puts the session back to standby with the current settings.
 local function resetSession()
-    local s = Profiles.data.settings
-    app.game:configure(s.difficulty, s.duration, s.seed, s.mode)
+    local e = app.exam
+    if e then
+        app.game:configure(e.level, EXAM_SECONDS, e.seed, e.mode)
+    else
+        local s = Profiles.data.settings
+        app.game:configure(s.difficulty, s.duration, s.seed, s.mode)
+    end
     app.lastResult = nil
 end
 
@@ -87,6 +105,7 @@ function app.resume()
 end
 
 function app.restart()
+    if app.exam then return end
     resetSession()
     app.game:start()
     app.state = "game"
@@ -135,6 +154,23 @@ end
 -- Back to the home screen; a running session is abandoned, not recorded.
 function app.home()
     Scenes.switch("home")
+end
+
+-- Exam: leaves without reporting anything.
+function app.abandonExam()
+    Scenes.switch(app.exam.returnTo or "daily")
+end
+
+-- Exam: confirm on the ready card starts the run; on the result card it
+-- hands the result over, once, after a short guard.
+local function examConfirm()
+    local g = app.game
+    if g.phase == "ready" then
+        g:start()
+    elseif g.phase == "done" and not app.examHanded and app.tick - app.doneTick >= app.RESULT_GUARD then
+        app.examHanded = true
+        app.exam.onDone(g.result)
+    end
 end
 
 function app.quit()
@@ -197,6 +233,13 @@ function Freeplay:enter(args)
     args = args or {}
     local open = args.open and OPEN[args.open]
     assert(open or args.open == nil, "freeplay: unknown open value: " .. tostring(args.open))
+    local exam = args.exam
+    if exam then
+        assert(not open, "freeplay: an exam opens no overlay")
+        assert((exam.mode == "session" or exam.mode == "waves") and type(exam.level) == "number"
+            and type(exam.seed) == "number" and type(exam.onDone) == "function", "freeplay: incomplete exam")
+    end
+    app.exam, app.examHanded, app.doneTick = exam, false, 0
     app.state, app.back, app.returnTo = "game", "game", nil
     applyProfile()
     Menu.build(app)
@@ -222,7 +265,16 @@ function Freeplay:press(id, actions)
     local has = {}
     for _, a in ipairs(actions) do has[a] = true end
 
-    if app.state == "game" then
+    if app.state == "game" and app.exam and app.game.phase ~= "run" then
+        local cmd = Nav.fromPress(id, actions)
+        if app.game.phase == "done" then
+            if cmd == "confirm" or cmd == "back" then examConfirm() end
+        elseif has.pause then
+            app.openPause()
+        elseif cmd == "confirm" then
+            examConfirm()
+        end
+    elseif app.state == "game" then
         if has.pause then
             app.openPause()
         elseif has.restart then
@@ -258,7 +310,11 @@ function Freeplay:step()
 
     -- End of session: the result is compared with the active profile's record,
     -- and the session's length is added to today's training time.
-    if was == "run" and g.phase == "done" then
+    if was == "run" and g.phase == "done" and app.exam then
+        -- Exam: scored, not submitted nor saved; the daily session records it.
+        app.lastResult = { result = g.result, score = Grading.exam(g.result) }
+        app.doneTick = app.tick
+    elseif was == "run" and g.phase == "done" then
         local best, previous = Profiles.submit(g.result)
         app.lastResult = { result = g.result, best = best, previous = previous }
         Profiles.save()
@@ -315,6 +371,21 @@ function Freeplay:keypressed(key, scancode, isrepeat)
     if isrepeat then return end
     if app.state == "remap" then
         remapKey(key, scancode)
+        return
+    end
+
+    -- Exam: only the menu and confirm keys; the others reach the bindings.
+    if app.exam then
+        if key == "escape" then
+            if app.state == "game" and app.game.phase == "done" then examConfirm()
+            elseif app.state == "game" then app.openPause()
+            elseif app.state == "pause" then app.resume() end
+        elseif key == "return" or key == "kpenter" then
+            if app.state == "game" then examConfirm()
+            elseif app.state == "pause" then Menu.nav("confirm", app) end
+        elseif key ~= "tab" and key ~= "backspace" and not key:match("^f%d+$") then
+            Input.keypressed(scancode)
+        end
         return
     end
 

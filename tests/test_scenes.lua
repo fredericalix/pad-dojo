@@ -95,14 +95,16 @@ return function(H, M)
     H.tap("escape")
     H.check(scene() == "home" and not Profiles.active().pad.fire, "unbound: home again, bindings still wiped")
 
-    -- Home rows of scenes that do not exist yet: "soon", and nothing happens.
+    -- Home: the daily session's row is enabled and opens it; back returns.
     H.boot()
     local I18n, Home = require("src.i18n"), require("src.scenes.home")
     Scenes = require("src.scenes")
-    H.check(Home.list.items[1].id == "home.daily" and Home.list.items[1].value() == I18n.t("home.soon"),
-        "daily session marked as coming soon")
+    H.check(Home.list.items[1].id == "home.daily" and Home.list.items[1].value() == nil
+        and Home.list.items[1].enabled(), "daily session row enabled")
     H.tap("return")
-    H.check(scene() == "home", "a row without its scene does nothing")
+    H.check(scene() == "daily", "the daily row opens the daily session")
+    H.tap("escape")
+    H.check(scene() == "home", "back from the daily session")
     H.tap("up")
     H.check(Home.list.items[Home.list.index].id == "home.quit", "the list wraps around")
     H.tap("return")
@@ -383,7 +385,7 @@ return function(H, M)
     H.check(scene() == "home", "back to home")
 
     -- Summary for the panels and the home screen: belt, today, streak, badges.
-    local lines = Prog.summary()
+    local lines = require("src.recap").summary()
     H.check(#lines == 4 and lines[4][2] == "0 / 20", "summary: four lines, no badge yet")
 
     -- Drawing helpers on edge input.

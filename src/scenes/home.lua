@@ -12,7 +12,8 @@ local Ui = require("src.ui")
 local Gfx = require("src.gfx")
 local Grading = require("src.grading")
 local Progress = require("src.progress")
-local ProgressScene = require("src.scenes.progress")
+local Recap = require("src.recap")
+local Daily = require("src.daily")
 
 local T = I18n.t
 local C = Gfx.C
@@ -32,8 +33,15 @@ local function sceneRow(id, name, hintKey)
     }
 end
 
+-- The daily session's row also says when today's session is done.
+local dailyRow = sceneRow("home.daily", "daily", "home.daily_hint")
+dailyRow.value = function()
+    if not Scenes.has("daily") then return T("home.soon") end
+    if Daily.doneToday() then return T("home.daily_done") end
+end
+
 Home.list = Ui.List.new({
-    sceneRow("home.daily", "daily", "home.daily_hint"),
+    dailyRow,
     sceneRow("home.drills", "drills", "home.drills_hint"),
     sceneRow("home.freeplay", "freeplay", "home.freeplay_hint"),
     sceneRow("home.progress", "progress", "home.progress_hint"),
@@ -71,7 +79,7 @@ local function drawBelt()
     Gfx.text(name, x, 52, 11)
     Ui.belt(belt, x - Ui.BELT_W - 8, 54)
     Gfx.color(C.dim)
-    Gfx.text(T("progress.home_today", ProgressScene.minutes(Progress.todaySeconds())), 320, 70, 10, "right", right - 320)
+    Gfx.text(T("progress.home_today", Recap.minutes(Progress.todaySeconds())), 320, 70, 10, "right", right - 320)
 end
 
 function Home:draw()
@@ -86,8 +94,8 @@ function Home:draw()
     Ui.footer({ T("ui.help_home") })
     Render.finish(L, {
         state = T("panel.state_home"),
-        lines = ProgressScene.summary(),
-        note = T("progress.note_home", ProgressScene.minutes(Progress.weekSeconds())),
+        lines = Recap.summary(),
+        note = T("progress.note_home", Recap.minutes(Progress.weekSeconds())),
     })
 end
 

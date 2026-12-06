@@ -7,8 +7,11 @@
 --   "paused"     pause list over "demo", "countdown" or "run"
 -- enter args: drill (id), level (1..3), source ("free" or "daily"),
 -- attempts (n or nil), onDone (function(results), attempts mode only),
--- tutorial (false: never show the card), returnTo (scene to leave to,
--- default "drills").
+-- onAttempt (function(payload, recorded), called after Drill.onAttempt for
+-- every finished attempt, with what that hook returned), attemptsDone
+-- (attempts of the same series made before this visit: the header counts
+-- from there), tutorial (false: never show the card), returnTo (scene to
+-- leave to, default "drills").
 -- The demonstration and the run are two games with the same drill, level and
 -- seed: on a fixed-seed drill the ghost shows the very layout the player is
 -- about to face.
@@ -182,10 +185,12 @@ local function finishAttempt()
     }
     Drill.resultList = resultList()
     setPhase("result")
+    local recorded
     if Drill.onAttempt then
-        local recorded = Drill.onAttempt(payload)
+        recorded = Drill.onAttempt(payload)
         Drill.last.badges = type(recorded) == "table" and recorded.badges or nil
     end
+    if Drill.args.onAttempt then Drill.args.onAttempt(payload, recorded) end
 end
 
 ----------------------------------------------------------------------------
@@ -443,7 +448,8 @@ local function drawResult()
     -- Header: drill, level and, in attempts mode, the attempt number.
     local header = drillName() .. "  -  " .. T("drill.level_long", Drill.level)
     if Drill.attempts then
-        header = header .. "  -  " .. T("drill.attempt_of", #Drill.results, Drill.attempts)
+        local before = Drill.args.attemptsDone or 0
+        header = header .. "  -  " .. T("drill.attempt_of", before + #Drill.results, before + Drill.attempts)
     end
     Ui.centered(Gfx.fit(header, 13, 380), top + 16, 13, C.dim)
 

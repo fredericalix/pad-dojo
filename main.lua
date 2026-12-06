@@ -15,6 +15,7 @@ local Freeplay = require("src.scenes.freeplay")
 local Drill = require("src.scenes.drill")
 local Library = require("src.scenes.drills")
 local ProgressScene = require("src.scenes.progress")
+local DailyScene = require("src.scenes.daily")
 
 local T = I18n.t
 
@@ -45,6 +46,7 @@ function love.load()
     Scenes.register("drills", Library)
     Scenes.register("drill", Drill)
     Scenes.register("progress", ProgressScene)
+    Scenes.register("daily", DailyScene)
     Drill.onAttempt = function(a) return Progress.record(a) end
     Scenes.switch("home")
 

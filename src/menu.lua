@@ -13,7 +13,15 @@ local Menu = {
 
 -- `app` provides the application functions (see src/scenes/freeplay.lua).
 -- Each row carries the key of its label (`id`), translated when drawn.
+-- During an exam (app.exam) the menu only resumes or abandons it.
 function Menu.build(app)
+    if app.exam then
+        Menu.items = {
+            { id = "menu.resume", confirm = app.resume },
+            { id = "exam.abandon", confirm = app.abandonExam },
+        }
+        return
+    end
     local function settings() return Profiles.data.settings end
     Menu.items = {
         { id = "menu.resume", confirm = app.resume },
