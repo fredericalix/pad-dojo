@@ -182,18 +182,23 @@ function SCENARIOS.drill()
     -- the mark, to see the progress arc), focus (frozen as the ghost threads
     -- a row), then the aimed-shot drills a few seconds in, once the pattern
     -- is established (cutback: frozen half-way through its first cutback;
-    -- herd: frozen while a stream lands on the bait side).
-    local function demoOf(id, cond)
+    -- herd: frozen while a stream lands on the bait side). Then the static
+    -- and reading drills: lanes at level 1 (to see the lane ticks) after the
+    -- first switch, the ghost in its new lane as the new fan comes down;
+    -- combo and rain once the pattern is established; lookahead while an
+    -- emitter flashes and the ghost is already crossing.
+    local function demoOf(id, cond, level, later)
+        level = level or 2
         at(function()
-            require("src.scenes").switch("drill", { drill = id, level = 2, source = "free", returnTo = "drills" })
+            require("src.scenes").switch("drill", { drill = id, level = level, source = "free", returnTo = "drills" })
         end)
         wait(0.5) tap("return")                     -- tutorial card: watch the demonstration
-        wait(1.5)
+        wait(1.5 + (later or 0))
         freezeWhen(function()
             local g = require("src.scenes.drill").demoGame
             return g ~= nil and g.drill ~= nil and g.drill.state ~= nil and cond(g)
         end)
-        wait(4.0) shot("demo-" .. id .. "-l2")
+        wait(4.0) shot("demo-" .. id .. "-l" .. level)
         unfreeze()
         tap("escape") tap("down") tap("down") tap("return")    -- pause, quit the drill
         wait(0.5)
@@ -219,6 +224,16 @@ function SCENARIOS.drill()
             if b.y > 420 then return true end
         end
         return false
+    end)
+    demoOf("lanes", function(g)
+        local st = g.drill.state
+        return st.switches >= 1 and st.pilot.there and g.tick - st.since >= 170
+    end, 1, 9.0)                        -- the first switch comes 8.5 s in
+    demoOf("combo", established)
+    demoOf("rain", established)
+    demoOf("lookahead", function(g)
+        local e = g.drill.state.emitter
+        return e ~= nil and e.warn and math.abs(g.player.x - 240) < 40
     end)
     quit()
 end

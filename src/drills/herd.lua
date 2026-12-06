@@ -22,22 +22,25 @@ local SPEED = { 220, 250, 280 }     -- units per second
 local TARGET = { 92, 91, 89 }       -- zone percentage for 100: the largest that keeps the fast human anchor at S
 local SAFE = 150                    -- no bullet spawned closer than this to the ship
 local HIT_COST = 15
--- Distance at which a fan bullet touches the ship (the game's rule:
--- 0.75 x its radius of 4, plus the ship's hit radius).
+-- Distance at which a fan bullet touches the ship (the game's rule: 0.75 x
+-- the bullet's radius, plus the ship's hit radius). The radius of a fan
+-- bullet, 4, is BULLET_R.fan in src/game.lua.
 local REACH = 4 * 0.75 + Game.HIT_R
 local ROW = 550                     -- the ship's starting row
 
 -- Baited: at the lock the ship stands far enough left of the zone that the
 -- stream's rightmost line (the locked line - 6 degrees), widened by REACH,
--- crosses the ship's row left of the zone. Solving for the lock position
--- at ROW gives about 243. (Right of the zone is never far enough: it would
+-- crosses the ship's row left of the zone. The largest such lock position
+-- for a ship at `row`. (Right of the zone is never far enough: it would
 -- need x > 470.)
-local BAIT_MAX_X = (function()
-    local dy = ROW - EMITTER.y
+local function baitMaxX(row)
+    local dy = row - EMITTER.y
     local edge = atan2(dy, ZONE[1] - REACH - EMITTER.x)
     local lock = edge + math.rad(-OFFSETS[1])
     return EMITTER.x + dy * math.cos(lock) / math.sin(lock)
-end)()
+end
+-- The threshold for a ship on its starting row: about 243.
+local BAIT_MAX_X = baitMaxX(ROW)
 
 -- Pilot: goes to BAIT_X when the stream's tail has landed (and at the first
 -- flash), into the zone INSET past its edge at the lock. Pilot.dodge only
@@ -123,7 +126,7 @@ return {
             if state.window then closeWindow(state) end
             state.cycle = state.cycle + 1
             state.angle = atan2(p.y - EMITTER.y, p.x - EMITTER.x)
-            local baited = p.x <= BAIT_MAX_X
+            local baited = p.x <= baitMaxX(p.y)
             state.window = { baited = baited, ticks = 0, inZone = 0, fireEnd = game.tick + STREAM }
         end
         if c >= lock and c < lock + STREAM and (c - lock) % GAP == 0 then fan(game, state) end

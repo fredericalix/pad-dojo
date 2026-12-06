@@ -95,8 +95,7 @@ return {
 
     update = function(game, state)
         local p, tick = game.player, game.tick
-        p.x = math.max(state.minX, math.min(state.maxX, p.x))
-        Floor.clamp(game)
+        Floor.clamp(game, state.minX, state.maxX)
         if tick >= FIRST and (tick - FIRST) % RATE[game.drill.level] == 0 then
             local dx, dy = p.x - EMITTER.x, p.y - EMITTER.y
             if dx * dx + dy * dy >= SAFE * SAFE then
