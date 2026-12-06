@@ -17,10 +17,14 @@ Drills.ORDER = { "tap", "reach", "tapdodge", "lanes", "stream", "focus", "priori
     "combo", "lookahead", "herd" }
 
 local loaded = {}   -- id -> def, or false when the file does not exist yet
+local known = {}    -- id -> true for the ids of ORDER
+for _, id in ipairs(Drills.ORDER) do known[id] = true end
 
--- The drill `id`, or nil if its file does not exist yet. Any other loading
--- error is raised.
+-- The drill `id`, or nil if it is not one of ORDER or its file does not
+-- exist yet (other modules of src/drills are never loaded through here).
+-- Any other loading error is raised.
 function Drills.get(id)
+    if not known[id] then return nil end
     if loaded[id] == nil then
         local name = "src.drills." .. id
         local ok, def = pcall(require, name)

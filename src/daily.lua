@@ -1,8 +1,10 @@
 -- Daily session: four blocks picked for the player once per day, resumable,
 -- stored in Progress.data.daily.
 --   1 warm-up     a pad-control drill, rotating from day to day
---   2 weak point  the drill with the lowest usual score, or the next untried
+--   2 weak point  the drill with the lowest usual score under 60; else the
+--                 next drill to discover; else the lowest usual score
 --   3 review      the least recently practised drill already at B or better
+--                 at its highest level with a usual score
 --   4 exam        one 60 s free-play run, patterns one day, waves the next
 -- Drill blocks are three attempts each at Daily.level; every attempt
 -- advances the plan at once (a player who quits after two attempts resumes
@@ -73,8 +75,24 @@ function Daily.level(drill)
     return 3
 end
 
+-- Usual score of a drill at the level it is practised at (nil: fewer than
+-- three attempts there).
 local function usualAt(id)
     return Progress.usual(id, Daily.level(id))
+end
+
+-- Usual score of a drill at the highest level that has one, or nil.
+local function standing(id)
+    for level = 3, 1, -1 do
+        local usual = Progress.usual(id, level)
+        if usual then return usual end
+    end
+    return nil
+end
+
+-- Time of the latest attempt of a drill; never practised counts as the oldest.
+local function lastTime(id)
+    return Progress.lastTime(id) or -math.huge
 end
 
 -- The belts now, overall and per theme.
@@ -84,38 +102,62 @@ local function belts()
     return out
 end
 
--- The drill of `ids` with the lowest usual score at its level (the first
--- in order on a tie), or nil when none has one.
+-- The least recently practised drill of `ids` (in recommended order) that
+-- passes `keep`; the first in order on a tie; nil when none passes.
+local function leastRecent(ids, keep)
+    local pick, pickTime
+    for _, id in ipairs(ids) do
+        if keep(id) then
+            local t = lastTime(id)
+            if not pickTime or t < pickTime then pick, pickTime = id, t end
+        end
+    end
+    return pick
+end
+
+-- The drill of `ids` with the lowest usual score at its level (the least
+-- recently practised on a tie), and that score; nil when none has one.
 local function lowest(ids)
-    local best, bestScore
+    local best, bestScore, bestTime
     for _, id in ipairs(ids) do
         local u = usualAt(id)
-        if u and (not bestScore or u < bestScore) then best, bestScore = id, u end
+        if u then
+            local t = lastTime(id)
+            if not bestScore or u < bestScore or (u == bestScore and t < bestTime) then
+                best, bestScore, bestTime = id, u, t
+            end
+        end
     end
     return best, bestScore
 end
 
+-- A drill is to discover when it has no usual score at its level: never
+-- attempted, or promoted to a level it has not played three times yet.
+local function toDiscover(id) return usualAt(id) == nil end
+local function neverAttempted(id) return Progress.count(id) == 0 end
+
+-- Weak point: the lowest usual score under 60; else the first drill to
+-- discover (never-attempted ones first, in order, then the least recently
+-- practised); else the lowest usual score.
 local function weakPoint(others)
     local id, score = lowest(others)
     if id and score < 60 then return id end
     for _, other in ipairs(others) do
-        if Progress.count(other) == 0 then return other end
+        if neverAttempted(other) then return other end
     end
-    return id or others[1]
+    return leastRecent(others, toDiscover) or id or others[1]
 end
 
--- Least recently practised drill at 60 or more; else the most recently
--- practised one; else the next in the recommended order after `after`.
+-- Review: the least recently practised drill whose standing is 60 or more;
+-- else the most recently practised one; else the next in the recommended
+-- order after `after`.
 local function review(ids, order, after)
-    local pick, pickTime
-    for _, id in ipairs(ids) do
-        local u = usualAt(id)
-        if u and u >= 60 then
-            local t = Progress.lastTime(id) or -math.huge
-            if not pickTime or t < pickTime then pick, pickTime = id, t end
-        end
-    end
+    local pick = leastRecent(ids, function(id)
+        local s = standing(id)
+        return s ~= nil and s >= 60
+    end)
     if pick then return pick end
+    local pickTime
     for _, id in ipairs(ids) do
         local t = Progress.lastTime(id)
         if t and (not pickTime or t > pickTime) then pick, pickTime = id, t end
@@ -173,26 +215,45 @@ end
 -- The stored plan
 ----------------------------------------------------------------------------
 
--- True when `plan` has every field the session needs (it is not changed).
+local function isInt(v, low, high)
+    return type(v) == "number" and v == math.floor(v) and v >= low and v <= high
+end
+
+local function isNumber(v)
+    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+-- True when every score of a drill block is a finite number (no list: the
+-- repair makes an empty one).
+local function validScores(scores)
+    if type(scores) ~= "table" then return scores == nil end
+    for _, s in pairs(scores) do
+        if not isNumber(s) then return false end
+    end
+    return true
+end
+
+-- True when `plan` has every field the session needs, each in its range
+-- (it is not changed). A plan edited by hand that fails is replaced.
 local function valid(plan)
     if type(plan) ~= "table" or type(plan.date) ~= "string" or not plan.date:match("^%d+-%d+-%d+$") then
         return false
     end
-    if type(plan.index) ~= "number" or plan.index < 1 or plan.index > FINISHED or type(plan.hits) ~= "number" then
-        return false
-    end
+    if not isInt(plan.index, 1, FINISHED) or not isInt(plan.hits, 0, math.huge) then return false end
     local blocks = plan.blocks
     if type(blocks) ~= "table" or #blocks ~= 4 then return false end
     for i = 1, 3 do
         local b = blocks[i]
-        if type(b) ~= "table" or b.kind ~= "drill" or not Drills.get(tostring(b.drill))
-            or type(b.level) ~= "number" or type(b.attempts) ~= "number" or type(b.done) ~= "number" then
+        if type(b) ~= "table" or b.kind ~= "drill" or not Drills.get(b.drill) or not isInt(b.level, 1, 3)
+            or not isInt(b.attempts, 1, Daily.ATTEMPTS) or not isInt(b.done, 0, b.attempts)
+            or not validScores(b.scores) then
             return false
         end
     end
     local e = blocks[EXAM]
     if type(e) ~= "table" or e.kind ~= "exam" or (e.mode ~= "session" and e.mode ~= "waves")
-        or type(e.level) ~= "number" or type(e.seed) ~= "number" then
+        or not isInt(e.level, 1, 3) or not isInt(e.seed, 1, 99999) or type(e.done) ~= "boolean"
+        or (e.done and not isNumber(e.score)) then
         return false
     end
     return true
@@ -234,14 +295,23 @@ local function stored()
     return plan
 end
 
--- The plan to play: the stored one when it is today's, or started and not
--- finished (a session begun before midnight); otherwise a new plan for
--- today, stored. Before the first attempt the starting belts follow the
--- history, so that the summary compares with the moment the session began.
+-- True when `plan` is still the one to play on `today`: it is today's, or
+-- it is yesterday's, started and not finished (a session that crosses
+-- midnight). An older started plan is not resumed.
+local function playable(plan, today)
+    if plan.date == today then return true end
+    local age = Daily.dayNumber(today) - Daily.dayNumber(plan.date)
+    return age == 1 and started(plan) and not isFinished(plan)
+end
+
+-- The plan to play: the stored one when it is playable today; otherwise a
+-- new plan for today, stored. Before the first attempt the starting belts
+-- follow the history, so that the summary compares with the moment the
+-- session began.
 function Daily.current()
     local plan = stored()
     local today = Progress.today()
-    if plan and (plan.date == today or (started(plan) and not isFinished(plan))) then
+    if plan and playable(plan, today) then
         if not started(plan) then
             local now = belts()
             local changed = false

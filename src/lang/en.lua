@@ -385,6 +385,7 @@ return {
     ["progress.regularity"] = "REGULARITY",
     ["progress.regularity_note"] = "B or better",
     ["progress.last_ten"] = "LAST TEN ATTEMPTS",
+    ["progress.earned"] = "Earned",
     ["progress.earned_on"] = "Earned on %s",
     ["progress.locked"] = "Not earned yet",
     ["progress.help_overview"] = "Up / Down: select     Left / Right: badges",

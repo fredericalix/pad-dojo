@@ -385,6 +385,7 @@ return {
     ["progress.regularity"] = "安定度",
     ["progress.regularity_note"] = "B以上の割合",
     ["progress.last_ten"] = "直近10回",
+    ["progress.earned"] = "獲得済み",
     ["progress.earned_on"] = "獲得日：%s",
     ["progress.locked"] = "未獲得",
     ["progress.help_overview"] = "上 / 下：選択     左 / 右：バッジ",

@@ -398,6 +398,7 @@ return {
     ["progress.regularity"] = "RÉGULARITÉ",
     ["progress.regularity_note"] = "B ou mieux",
     ["progress.last_ten"] = "DIX DERNIERS ESSAIS",
+    ["progress.earned"] = "Obtenu",
     ["progress.earned_on"] = "Obtenu le %s",
     ["progress.locked"] = "Pas encore obtenu",
     ["progress.help_overview"] = "Haut / Bas : choisir     Gauche / Droite : badges",

@@ -434,5 +434,42 @@ return function(H, M)
     Ui.card, Gfx.text = card, text
     I18n.set("en")
     Scenes.switch("drills")
+
+    -- A badge whose stored time is not a number (a file edited by hand)
+    -- stays earned and is shown without a date on the Progress page.
+    -- shownTexts() draws the first badge of the Progress page into `texts`.
+    local function shownTexts()
+        local Prog, G = require("src.scenes.progress"), require("src.gfx")
+        Scenes.switch("progress")
+        Prog.page, Prog.badge = "badges", 1
+        texts = {}
+        local draw = G.text
+        G.text = function(str, ...) texts[#texts + 1] = { str = str } return draw(str, ...) end
+        H.frame(2)
+        G.text = draw
+    end
+    for _, bogus in ipairs({ "yesterday", true, 0 / 0, 1e300 }) do
+        fresh()
+        P.data.badges.first_steps = bogus
+        rec("tap", 1, 50)
+        local kept = P.data.badges.first_steps
+        H.check(kept == bogus or (bogus ~= bogus and kept ~= kept), "a badge with a bad time stays earned: " .. tostring(bogus))
+        shownTexts()
+        local status
+        for _, t in ipairs(texts) do
+            if t.str == T("progress.earned") then status = "earned" end
+            if t.str == T("progress.locked") then status = "locked" end
+        end
+        H.check(status == "earned", "a badge with a bad time is shown earned, without a date: " .. tostring(bogus))
+    end
+    fresh()
+    P.data.badges.first_steps = now
+    shownTexts()
+    local dated = false
+    for _, t in ipairs(texts) do
+        if t.str == T("progress.earned_on", P.dayOf(now)) then dated = true end
+    end
+    H.check(dated, "a badge with a good time shows its date")
+    Scenes.switch("home")
     clear()
 end

@@ -316,6 +316,15 @@ local function wrapLines(str, size, width, maxLines)
     return lines
 end
 
+
+-- The date of a badge's stored time, or nil when that time is not a usable
+-- number (a file edited by hand): the badge is then shown without a date.
+local function earnedDate(at)
+    if type(at) ~= "number" or at ~= at then return nil end
+    local ok, date = pcall(Progress.dayOf, at)
+    return ok and type(date) == "string" and date or nil
+end
+
 local function drawBadges()
     Ui.title("progress.title", true)     -- the tabs stand where the rule would
     drawTabs(Ui.RULE_Y)
@@ -348,7 +357,11 @@ local function drawBadges()
     local bottom = 532
     Ui.card(CARD_X, top, CARD_W, bottom - top)
     Ui.badge(id, at ~= nil, 64, top + (bottom - top) / 2, 21)
-    local status = at and T("progress.earned_on", Progress.dayOf(at)) or T("progress.locked")
+    local status = T("progress.locked")
+    if at ~= nil then
+        local date = earnedDate(at)
+        status = date and T("progress.earned_on", date) or T("progress.earned")
+    end
     local sw = Gfx.width(status, 11)
     Gfx.color(at and C.good or C.line)
     Gfx.text(status, 444 - sw, top + 13, 11)

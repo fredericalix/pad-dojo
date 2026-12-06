@@ -221,6 +221,163 @@ return function(H, M)
     cur = D.current()
     H.check(type(cur.blocks) == "table" and #cur.blocks == 4 and cur.index == 1, "a malformed plan is replaced")
 
+    -- A hand-damaged plan, started today (so that a valid one would be
+    -- resumed): each value the final review found crashing, and a few more
+    -- out of range, gives a new plan; the Daily screen opens and draws.
+    local Drills = require("src.drills")
+    H.check(Drills.get("floor") == nil and Drills.get("init") == nil and Drills.get("nothing") == nil
+        and Drills.get("tap") ~= nil, "Drills.get resolves only the drills of the order")
+    local nan = 0 / 0
+    local damages = {
+        { "index 2.5", function(p) p.index = 2.5 end },
+        { "index 0", function(p) p.index = 0 end },
+        { "drill level 7", function(p) p.blocks[2].level = 7 end },
+        { "drill level 1.5", function(p) p.blocks[1].level = 1.5 end },
+        { "drill id floor", function(p) p.blocks[1].drill = "floor" end },
+        { "drill id init", function(p) p.blocks[3].drill = "init" end },
+        { "scores not numbers", function(p) p.blocks[1].scores = { "x", 3, 4 } end },
+        { "score NaN", function(p) p.blocks[1].scores = { nan } end },
+        { "done past the attempts", function(p) p.blocks[1].done = 4 end },
+        { "done negative", function(p) p.blocks[2].done = -1 end },
+        { "done 1.5", function(p) p.blocks[1].done = 1.5 end },
+        { "no attempts", function(p) p.blocks[1].attempts = 0 end },
+        { "exam level 9", function(p) p.blocks[4].level = 9 end },
+        { "exam seed NaN", function(p) p.blocks[4].seed = nan end },
+        { "exam seed 2.5", function(p) p.blocks[4].seed = 2.5 end },
+        { "exam seed infinite", function(p) p.blocks[4].seed = math.huge end },
+        { "exam mode", function(p) p.blocks[4].mode = "boss" end },
+        { "exam done, score a text", function(p) p.blocks[4].done, p.blocks[4].score = true, "x" end },
+        { "exam done a number", function(p) p.blocks[4].done = 1 end },
+        { "hits NaN", function(p) p.hits = nan end },
+        { "hits 1.5", function(p) p.hits = 1.5 end },
+    }
+    local function startedPlan()
+        clearProgress() H.boot()
+        Scenes, P, D = require("src.scenes"), require("src.progress"), require("src.daily")
+        P.clock = function() return now end P.load()
+        local p = D.plan(P.today())
+        p.blocks[1].done, p.blocks[1].scores = 1, { 50 }
+        return p
+    end
+    local intact = startedPlan()
+    P.data.daily = intact
+    Scenes.switch("daily") H.frame(2)
+    H.check(Scenes.current().plan == intact and intact.blocks[1].done == 1, "an intact started plan is resumed")
+    for _, damage in ipairs(damages) do
+        local p = startedPlan()
+        damage[2](p)
+        P.data.daily = p
+        Scenes.switch("daily") H.frame(2)
+        local shown = Scenes.current().plan
+        H.check(shown ~= p and P.data.daily == shown and shown.index == 1 and shown.blocks[1].done == 0
+            and shown.date == P.today(), "damaged plan replaced: " .. damage[1])
+        H.tap("return")
+        H.check(select(2, Scenes.current()) == "drill", "damaged plan replaced, the first block starts: " .. damage[1])
+    end
+
+    -- A started plan is resumed the next day only (a session that crosses
+    -- midnight): two days later it is replaced by today's plan.
+    clearProgress() H.boot()
+    P, D = require("src.progress"), require("src.daily")
+    P.clock = function() return now end P.load()
+    cur = D.current()
+    D.attemptDone(0, 50)
+    now = now + 86400
+    H.check(D.current() == cur and cur.blocks[1].done == 1, "started yesterday: resumed")
+    now = now + 86400
+    local later = D.current()
+    H.check(later ~= cur and later.date == P.today() and later.index == 1 and later.blocks[1].done == 0
+        and P.data.daily == later, "started two days ago: replaced by today's plan")
+
+    ------------------------------------------------------------------------
+    -- Many days in a row, one whole session a day at local noon, driven
+    -- through Daily.current / attemptDone / examDone: the picks keep
+    -- rotating, every drill climbs the levels, a weak drill is worked on.
+    ------------------------------------------------------------------------
+    local ORDER = require("src.drills").ORDER
+    -- Plays `days` sessions; scoreOf(drill, day, level) gives every attempt's
+    -- score. Returns picks[day] = { { drill, level, weakUsual } x3 }, where
+    -- weakUsual is the usual score of `watch` at its level when the plan
+    -- was made.
+    local function simulate(days, scoreOf, watch)
+        clearProgress() H.boot()
+        P, D = require("src.progress"), require("src.daily")
+        local first = os.date("*t", now)
+        local clock = 0
+        P.clock = function() return clock end
+        P.load()
+        local picks = {}
+        for day = 1, days do
+            clock = os.time({ year = first.year, month = first.month, day = first.day + day - 1, hour = 12 })
+            local plan = D.current()
+            H.check(plan.date == P.today() and plan.index == 1, "simulation: a new plan every day")
+            local watched = watch and P.usual(watch, D.level(watch))
+            picks[day] = {}
+            for b = 1, 3 do
+                local block = plan.blocks[b]
+                picks[day][b] = { drill = block.drill, level = block.level, watched = watched }
+                for _ = 1, block.attempts do
+                    clock = clock + 60
+                    local score = scoreOf(block.drill, day, block.level)
+                    P.record({ drill = block.drill, level = block.level, score = score, metrics = {}, hits = 0,
+                        source = "daily", ticks = 0 })
+                    D.attemptDone(0, score)
+                end
+            end
+            D.examDone(result(plan.blocks[4].mode))
+            H.check(D.finished(), "simulation: the session is finished")
+        end
+        return picks
+    end
+    -- True when every drill is picked at least once in days from..to.
+    local function allPicked(picks, from, to)
+        local seen = {}
+        for day = from, to do
+            for b = 1, 3 do seen[picks[day][b].drill] = true end
+        end
+        for _, id in ipairs(ORDER) do
+            if not seen[id] then return false, id end
+        end
+        return true
+    end
+    -- (a) Always 85: rotation after the first two weeks, level 3 within 60 days.
+    local picks = simulate(60, function() return 85 end)
+    for from = 15, 60 - 13 do
+        local ok, missing = allPicked(picks, from, from + 13)
+        H.check(ok, "always 85: every drill in days " .. from .. "-" .. (from + 13) .. " (missing " .. tostring(missing) .. ")")
+    end
+    local atThree = {}
+    for day = 1, 60 do
+        for b = 1, 3 do
+            if picks[day][b].level == 3 then atThree[picks[day][b].drill] = true end
+        end
+    end
+    for _, id in ipairs(ORDER) do
+        H.check(atThree[id], "always 85: " .. id .. " played at level 3 within 60 days")
+    end
+    -- (b) Always 70: every drill in every fortnight, from the first day.
+    picks = simulate(60, function() return 70 end)
+    for from = 1, 60 - 13 do
+        local ok, missing = allPicked(picks, from, from + 13)
+        H.check(ok, "always 70: every drill in days " .. from .. "-" .. (from + 13) .. " (missing " .. tostring(missing) .. ")")
+    end
+    -- (c) 30 on stream (85 elsewhere) for three weeks, then 75: stream is
+    -- the weak point every day its usual score is under 60.
+    picks = simulate(40, function(id, day) return id == "stream" and (day <= 21 and 30 or 75) or 85 end, "stream")
+    local weakDays, after = 0, nil
+    for day = 1, 40 do
+        local watched = picks[day][2].watched
+        if watched and watched < 60 then
+            H.check(picks[day][2].drill == "stream", "one drill at 30: the weak point on day " .. day)
+            weakDays = weakDays + 1
+        elseif watched and not after then
+            after = day
+        end
+    end
+    H.check(weakDays >= 15 and after and after > 21, "one drill at 30: weak point until its usual reaches 60 ("
+        .. weakDays .. " days, released on day " .. tostring(after) .. ")")
+    H.check(picks[after][2].drill ~= "stream", "one drill at 30: then the weak point moves on")
+
     ------------------------------------------------------------------------
     -- Drill scene: the per-call attempt hook.
     ------------------------------------------------------------------------
