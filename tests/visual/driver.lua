@@ -359,6 +359,48 @@ function SCENARIOS.drill()
     quit()
 end
 
+-- The screenshot of the README: an attempt in progress ("your turn") of the
+-- static-and-aimed drill at level 2. The drill's own autopilot stands in for
+-- the player's hands, so the picture shows the pattern being played well.
+function SCENARIOS.readme()
+    set("rotation", 0)
+    wait(1.0)
+    at(function()
+        local Input = require("src.input")
+        local Drill = require("src.scenes.drill")
+        local direction, isDown = Input.direction, Input.isDown
+        local inp = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
+        local planned = nil     -- tick the autopilot last planned for: once per tick
+        local function plan()
+            local g = Drill.runGame
+            if Drill.phase ~= "run" or not (g and g.drill and g.drill.state) then return false end
+            if planned ~= g.tick then
+                planned = g.tick
+                inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
+                Drill.def.pilot(g, g.drill.state, inp)
+            end
+            return true
+        end
+        Input.direction = function()
+            if plan() then return inp.dx, inp.dy end
+            return direction()
+        end
+        Input.isDown = function(action)
+            if plan() and (action == "fire" or action == "focus") then return inp[action] end
+            return isDown(action)
+        end
+        require("src.scenes").switch("drill", { drill = "combo", level = 2, source = "free", returnTo = "drills", tutorial = false })
+    end)
+    freezeWhen(function()
+        local Drill = require("src.scenes.drill")
+        local g = Drill.runGame
+        return Drill.phase == "run" and g ~= nil and g.tick >= 620
+    end)
+    wait(16.0) shot("drill")
+    unfreeze()
+    quit()
+end
+
 -- A full progress history under LuaJIT: Progress.MAX realistic attempts
 -- (every drill, level and layout, three measures, distinct times): the
 -- encoding and the write timed apart, then saved twice (the second save

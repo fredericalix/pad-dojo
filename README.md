@@ -16,6 +16,10 @@ It is written for LÖVE 11.5 in pure Lua, with no images and no sound: everythin
 is drawn with simple shapes. The interface is available in English, French and
 Japanese; the only bundled asset is the Japanese font.
 
+![An attempt in progress at the "Static and aimed" drill, level 2: the ship weaves through two fixed fans of green bullets while pink aimed shots follow it; the panel on the right shows the time left, the hits taken and the state of every button](docs/images/drill.png)
+
+*A drill in progress: "Static and aimed", level 2.*
+
 ## Running it
 
 There are two ways: a ready-made package, which needs nothing else, or the
@@ -489,7 +493,8 @@ tests/visual.sh <scenario>
 
 The screenshots are copied to `/tmp/paddojo-shots/<scenario>/`. The scenarios
 are defined in `tests/visual/driver.lua`: `freeplay`, `glow`, `drill`,
-`progresscap`, `progress`, `daily`, and `all`, which shows every screen in the
+`progresscap`, `progress`, `daily`, `readme` (the screenshot at the top of this
+file, `docs/images/drill.png`), and `all`, which shows every screen in the
 three languages, with and without rotation. Set `LOVE_BIN` to use another LÖVE
 executable.
 
@@ -565,7 +570,16 @@ The packages keep the LÖVE icon, and they are not signed or notarized.
 | `src/gfx.lua` | palette, fonts, text and line breaking |
 | `src/i18n.lua`, `src/lang/` | interface strings in the three languages |
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
+| `docs/images/` | the screenshot of this file |
 | `tests/` | test runner, fake `love` module, test files, visual checks |
 | `tools/package.sh` | builds the Windows, macOS and Linux packages |
 | `docs/design.md` | design document of the training part: research, goals, choices |
 | `.github/workflows/build.yml` | tests and packages on GitHub Actions |
+
+## License
+
+Pad Dojo is released under the BSD 3-Clause License: see [LICENSE](LICENSE).
+
+The Noto Sans JP font in `assets/fonts/` is under the SIL Open Font License
+(`assets/fonts/OFL.txt`). The packages also contain LÖVE, which has its own
+licence (zlib, with the licences of its libraries); they carry both texts.
