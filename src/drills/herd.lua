@@ -5,6 +5,7 @@
 -- the other side stays open. Measures the hits and the screen pollution.
 local Pilot = require("src.pilot")
 local Gfx = require("src.gfx")
+local Floor = require("src.drills.floor")
 
 local atan2 = math.atan2 or math.atan
 
@@ -44,7 +45,10 @@ local function fan(game, e)
     end
 end
 
+-- Rendering only: the movement floor and, at level 1, a faint marker of
+-- the bait side.
 local function draw(game, state)
+    Floor.draw(game)
     if game.drill.level ~= 1 then return end
     local lg = love.graphics
     lg.setLineWidth(1.5)
@@ -70,6 +74,7 @@ return {
     end,
 
     update = function(game, state)
+        Floor.clamp(game)
         local level, tick = game.drill.level, game.tick
         local wait = untilVolley(level, tick)
         if wait == 0 then

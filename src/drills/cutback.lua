@@ -6,6 +6,7 @@
 local Pilot = require("src.pilot")
 local Game = require("src.game")
 local Gfx = require("src.gfx")
+local Floor = require("src.drills.floor")
 
 local atan2 = math.atan2 or math.atan
 
@@ -50,6 +51,7 @@ local function streamX(game)
 end
 
 local function draw(game, state)
+    Floor.draw(game)
     local lg = love.graphics
     lg.setLineWidth(1.5)
     Gfx.color(Gfx.C.accent, LIMIT_A)
@@ -94,6 +96,7 @@ return {
     update = function(game, state)
         local p, tick = game.player, game.tick
         p.x = math.max(state.minX, math.min(state.maxX, p.x))
+        Floor.clamp(game)
         if tick >= FIRST and (tick - FIRST) % RATE[game.drill.level] == 0 then
             local dx, dy = p.x - EMITTER.x, p.y - EMITTER.y
             if dx * dx + dy * dy >= SAFE * SAFE then

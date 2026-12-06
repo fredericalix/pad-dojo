@@ -5,6 +5,7 @@
 -- per burst fired.
 local Pilot = require("src.pilot")
 local Game = require("src.game")
+local Floor = require("src.drills.floor")
 
 local atan2 = math.atan2 or math.atan
 
@@ -107,6 +108,7 @@ return {
     end,
 
     update = function(game, state)
+        Floor.clamp(game)
         local level, tick = game.drill.level, game.tick
         local wait = untilBurst(level, tick)
         if wait == 0 then startBurst(game, state) end
@@ -142,4 +144,6 @@ return {
             Pilot.toward(inp, game, ps.target, p.y, STEP + 2)
         end
     end,
+
+    draw = Floor.draw,
 }

@@ -6,6 +6,7 @@
 local Pilot = require("src.pilot")
 local Game = require("src.game")
 local Gfx = require("src.gfx")
+local Floor = require("src.drills.floor")
 
 local atan2 = math.atan2 or math.atan
 
@@ -60,7 +61,10 @@ end
 -- Start side of the next spell (or of the current one).
 local function sideOf(state) return SIDES[state.spells % 2 + 1] end
 
+-- Rendering only: the movement floor and, at level 1 between spells, a
+-- faint marker of the next start side.
 local function draw(game, state)
+    Floor.draw(game)
     if game.drill.level ~= 1 or firing(game.tick) then return end
     local lg = love.graphics
     local x = sideOf(state)
@@ -84,6 +88,7 @@ return {
     end,
 
     update = function(game, state)
+        Floor.clamp(game)
         local tick = game.tick
         local c = cycle(tick)
         if c ~= nil and c < SPELL and c % RATE[game.drill.level] == 0 then fire(game) end

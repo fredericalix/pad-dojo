@@ -14,7 +14,7 @@ return function(H)
             if inp.bomb then g.bombRequested = true end
             g:step(inp)
         end
-        return g.result
+        return g.result, g
     end
     -- A pilot with human handicaps: neutral inputs for `reaction` ticks after
     -- the target (targetOf(state)) changes, then the pilot is consulted only
@@ -276,6 +276,22 @@ return function(H)
             H.check(#spawned > 0 or driver == climb, id .. ": bullets fired")
             H.check(nearest >= 150, id .. ", " .. who .. ": no bullet spawned within 150 units (got " .. nearest .. ")")
             H.check(bad == 0, id .. ", " .. who .. ": bullets aimed at the ship (" .. bad .. " not)")
+        end
+    end
+
+    -- Movement floor: holding "up" all run long leaves the ship at y 320 or
+    -- below, so parking next to the emitter no longer switches it off.
+    local Floor = require("src.drills.floor")
+    H.check(Floor.Y == 320, "movement floor at y 320")
+    for _, id in ipairs(aimedIds) do
+        local def = Drills.get(id)
+        for level = 1, 3 do
+            local r, g = run(def, level, Drills.seed(def, level, 1), climb)
+            H.check(g.player.y >= Floor.Y, id .. " L" .. level .. ": the ship stays below the floor (y " .. g.player.y .. ")")
+            if id == "stream" or id == "cutback" then
+                print(string.format("%s L%d: parked under the emitter %d (%d hits)", id, level, r.score, r.hits))
+                H.check(r.score < 40, id .. " L" .. level .. ": parking under the emitter scores below C (got " .. r.score .. ")")
+            end
         end
     end
 
