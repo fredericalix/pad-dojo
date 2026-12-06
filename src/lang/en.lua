@@ -295,7 +295,7 @@ return {
     ["drill.mistake_title"] = "USUAL MISTAKE",
     ["drill.help_tutorial"] = "Fire or Enter: watch the demonstration",
     ["drill.help_back"] = "Focus or Esc: back",
-    ["drill.help_demo"] = "Fire or Enter: skip     Pause or Esc: pause",
+    ["drill.demo_skip"] = "Fire or Enter: skip",
     ["drill.help_select"] = "Up / Down: select",
     ["drill.demo_title"] = "DEMONSTRATION", ["drill.your_turn"] = "YOUR TURN",
     ["drill.score"] = "SCORE", ["drill.grade"] = "GRADE",
@@ -311,4 +311,10 @@ return {
     ["drills.help"] = "Up / Down: select     Left / Right: theme or level",
     ["theme.control"] = "Pad control", ["theme.aimed"] = "Aimed shots", ["theme.static"] = "Static shots",
     ["theme.reading"] = "Reading", ["theme.attack"] = "Attack and bombs",
+
+    -- Progress
+    ["result.vs_usual"] = "%s vs your usual %d",
+    ["result.best"] = "New best",
+    ["progress.readonly"] = "Progress saved by a newer version of Pad Dojo:\nthis session will not be saved",
+    ["progress.write_failed"] = "Progress could not be saved\n(it is kept until you quit)",
 }

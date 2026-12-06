@@ -308,7 +308,7 @@ return {
     ["drill.mistake_title"] = "L'ERREUR FRÉQUENTE",
     ["drill.help_tutorial"] = "Tir ou Entrée : voir la démonstration",
     ["drill.help_back"] = "Secondaire ou Échap : retour",
-    ["drill.help_demo"] = "Tir ou Entrée : passer     Pause ou Échap : pause",
+    ["drill.demo_skip"] = "Tir ou Entrée : passer",
     ["drill.help_select"] = "Haut / Bas : choisir",
     ["drill.demo_title"] = "DÉMONSTRATION", ["drill.your_turn"] = "À VOUS",
     ["drill.score"] = "SCORE", ["drill.grade"] = "NOTE",
@@ -324,4 +324,10 @@ return {
     ["drills.help"] = "Haut / Bas : choisir     Gauche / Droite : thème ou niveau",
     ["theme.control"] = "Maîtrise de la manette", ["theme.aimed"] = "Tirs visés", ["theme.static"] = "Tirs fixes",
     ["theme.reading"] = "Lecture", ["theme.attack"] = "Attaque et bombes",
+
+    -- Progression
+    ["result.vs_usual"] = "%s (d'habitude %d)",
+    ["result.best"] = "Nouveau record",
+    ["progress.readonly"] = "Progression enregistrée par une version plus récente :\ncette séance ne sera pas enregistrée",
+    ["progress.write_failed"] = "Impossible d'enregistrer la progression\n(elle est gardée jusqu'à la fermeture)",
 }

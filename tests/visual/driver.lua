@@ -136,8 +136,11 @@ end
 -- Drill library, then every phase of the precision tap drill: tutorial card,
 -- demonstration (ghost), countdown, run, pause and result card, in English
 -- and in Japanese. The run is cut short (its clock moved to the last second)
--- so that the result card comes without waiting 40 s. Then the
+-- so that the result card comes without waiting 40 s; three earlier
+-- attempts recorded just before give it a usual score to compare with.
+-- Then the library with grades from recorded attempts, and the
 -- demonstrations of the other drills (level 2 unless noted below).
+-- Attempts are recorded through Progress, in the test identity's save folder.
 function SCENARIOS.drill()
     local function lang(code) at(function() require("src.i18n").set(code) end) end
     local function both(name)
@@ -166,15 +169,32 @@ function SCENARIOS.drill()
     tap("escape")
     wait(0.3) both("paused")
     tap("escape")                                   -- resume
+    local function record(drill, level, scores)
+        local Progress = require("src.progress")
+        for _, score in ipairs(scores) do
+            Progress.record({ drill = drill, level = level, score = score, metrics = {}, hits = 0, source = "free", ticks = 0 })
+        end
+    end
     at(function()
+        record("tap", 1, { 70, 75, 78 })            -- usual score 75
         local g = require("src.scenes.drill").runGame
-        g.drill.state.gates = 40                    -- an A, to see a grade badge
+        g.drill.state.gates = 40                    -- an A (83), to see a grade badge, "+8" and a new best
         g.tick = g.total - 30
     end)
     wait(1.5) both("result")
-    -- Back to the library with sample grades in the level cells (S, B, C).
+    -- Back to the library with grades from recorded attempts: tap S, B and
+    -- C dimmed (one attempt), reach C and A dimmed (two attempts), tapdodge
+    -- none (the next drill). The file is read back first (LuaJIT path).
     at(function()
-        require("src.scenes.drills").gradeOf = function(_, level) return ({ "S", "B", "C" })[level] end
+        record("tap", 1, { 96, 98, 99 })
+        record("tap", 2, { 62, 65, 70 })
+        record("tap", 3, { 45 })
+        record("reach", 1, { 42, 45, 50 })
+        record("reach", 2, { 88, 88 })
+        local Progress = require("src.progress")
+        local n = #Progress.data.attempts
+        Progress.load()
+        assert(#Progress.data.attempts == n and n == 16, "progress read back: " .. #Progress.data.attempts .. " of " .. n)
     end)
     tap("escape")
     wait(0.8) shot("library-grades")

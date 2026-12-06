@@ -1,10 +1,14 @@
 -- Drill library: the drills of one theme at a time, in the recommended order
 -- (Drills.ORDER). The header row picks the theme with Left / Right; on a
 -- drill row Left / Right pick the level and confirm starts the drill. Each
--- row shows the best grade at the three levels, and the first drill never
+-- row shows the active layout's usual grade at the three levels (its best
+-- grade, dimmed, before the usual score exists), and the first drill never
 -- attempted is marked as the next one. Back returns to the home screen.
 local Drills = require("src.drills")
+local Grading = require("src.grading")
 local Input = require("src.input")
+local Profiles = require("src.profiles")
+local Progress = require("src.progress")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
 local Scenes = require("src.scenes")
@@ -16,12 +20,7 @@ local T = I18n.t
 local C = Gfx.C
 local lg = love.graphics
 
-local Library = {
-    -- Hooks for progress tracking: the best grade of a drill at a level
-    -- (nil: none yet), and whether a drill was ever attempted.
-    gradeOf = function(id, level) return nil end,
-    attempted = function(id) return false end,
-}
+local Library = {}
 
 local themeIndex = nil      -- nil until the first visit
 local levels = {}           -- drill id -> chosen level, kept while the program runs
@@ -30,10 +29,13 @@ function Library.theme() return Drills.THEMES[themeIndex or 1] end
 
 function Library.level(id) return levels[id] or 1 end
 
+-- Remembers the level of a drill (the drill scene's "Next level" sets it too).
+function Library.setLevel(id, level) levels[id] = level end
+
 -- The first existing drill of Drills.ORDER never attempted, or nil.
 function Library.nextDrill()
     for _, def in ipairs(Drills.list()) do
-        if not Library.attempted(def.id) then return def.id end
+        if Progress.count(def.id) == 0 then return def.id end
     end
     return nil
 end
@@ -66,7 +68,7 @@ local function rebuild()
             drill = id, adjust = true,
             action = function(dir)
                 if dir then
-                    levels[id] = math.max(1, math.min(3, Library.level(id) + dir))
+                    Library.setLevel(id, math.max(1, math.min(3, Library.level(id) + dir)))
                 else
                     startDrill(id)
                 end
@@ -148,6 +150,20 @@ local function drawHeader(selected)
     end
 end
 
+-- Grade badge of a level cell: the usual grade of the active layout once it
+-- exists, else its best grade dimmed, else the neutral cell.
+local function drawGrade(id, level, x, y)
+    local profile = Profiles.data.active
+    local usual = Progress.usual(id, level, profile)
+    if usual then
+        Ui.grade(Grading.grade(usual), x, y, 22)
+        return
+    end
+    local best = Progress.best(id, level, profile)
+    local grade = best and Grading.grade(best)
+    Ui.grade(grade, x, y, 22, grade and 0.4 or 1)
+end
+
 -- The three level cells of a drill row: "L1".."L3" over the grade badge; the
 -- chosen level is outlined, with arrows while the row is selected.
 local function drawCells(id, x, y, selected)
@@ -162,7 +178,7 @@ local function drawCells(id, x, y, selected)
         end
         Gfx.color(level == chosen and (selected and C.accent or C.text) or C.dim)
         Gfx.text(T("drill.level", level), cx, y + 6, 9, "center", CELL)
-        Ui.grade(Library.gradeOf(id, level), cx + 6, y + 20, 22)
+        drawGrade(id, level, cx + 6, y + 20)
     end
     if selected then
         Gfx.color(chosen > 1 and C.accent or C.line)

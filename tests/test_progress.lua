@@ -1,0 +1,265 @@
+-- Progress store (attempt history, usual grades, belts, training time) and
+-- the serialiser shared with the profiles' save file.
+return function(H, M)
+    M.files["progress.lua"], M.files["progress.bad.lua"] = nil, nil
+    H.boot()
+    local P, G = require("src.progress"), require("src.grading")
+    local now = 1765000000   -- fixed clock
+    P.clock = function() return now end
+    P.load()
+    H.check(#P.data.attempts == 0 and P.usual("tap", 1) == nil, "fresh progress")
+    local function rec(drill, level, score, profile)
+        require("src.profiles").data.active = profile or 1
+        P.record({ drill = drill, level = level, score = score, metrics = {}, hits = 0, source = "free", ticks = 2400 })
+    end
+    rec("tap", 1, 100) rec("tap", 1, 100)
+    H.check(P.usual("tap", 1) == nil and P.best("tap", 1) == 100, "two attempts: best only")
+    H.check(P.belt("control") == 1, "no belt points before three attempts")
+    rec("tap", 1, 50)
+    H.check(P.usual("tap", 1) == 100, "median of three")
+    H.check(H.near(P.themeRatio("control"), 4 / 36), "S on one of nine drill levels")
+    H.check(P.belt("control") == 2, "yellow belt")
+    rec("tap", 1, 0) rec("tap", 1, 0) rec("tap", 1, 0)
+    H.check(P.usual("tap", 1) == 0 and P.belt("control") == 1, "belts can go down")
+    rec("tap", 1, 90, 2) rec("tap", 1, 90, 2) rec("tap", 1, 90, 2)
+    H.check(P.usual("tap", 1, 2) == 90 and P.usual("tap", 1, 1) == 0, "filter by layout")
+    H.check(P.data.days[P.today()] == 9 * 40, "training time per day in seconds")
+    -- Round trip.
+    H.boot() P = require("src.progress") P.clock = function() return now end P.load()
+    H.check(#P.data.attempts == 9 and P.usual("tap", 1, 2) == 90, "saved and reloaded")
+    -- Streak and week (review focus 4).
+    H.check(P.streak() == 1, "one day")
+    now = now + 86400 H.check(P.streak() == 1, "yesterday still counts")
+    now = now + 86400 H.check(P.streak() == 0, "broken after a missed day")
+    now = now - 30 * 86400
+    H.check(P.streak() == 0 and P.weekSeconds() == 0, "clock moved backwards: no crash, no negative")
+    -- Cap.
+    for _ = 1, P.MAX + 20 do P.data.attempts[#P.data.attempts + 1] = { t = now, d = "tap", l = 1, s = 1, h = 0, p = 1, src = "free", m = {} } end
+    rec("tap", 1, 1) H.check(#P.data.attempts == P.MAX, "history capped")
+    -- Review focus 1: bad files.
+    local save = M.files["save.lua"]
+    for _, bad in ipairs({ "not lua", "return 42", "error('boom')", "return { attempts = 3 }" }) do
+        M.files["progress.lua"] = bad H.boot()
+        P = require("src.progress")
+        H.check(#P.data.attempts == 0 and not P.readOnly, "bad file tolerated: " .. bad)
+    end
+    M.files["progress.lua"] = "return { version = 99, attempts = {} }" H.boot()
+    P = require("src.progress") P.clock = function() return now end
+    rec("tap", 1, 10)
+    H.check(P.readOnly and M.files["progress.lua"] == "return { version = 99, attempts = {} }", "newer file never overwritten")
+    H.check(M.files["save.lua"] == save, "save.lua untouched")
+    M.files["progress.lua"] = nil
+    -- Serial keys.
+    local S = require("src.serial")
+    H.check(S.encode({ ["2026-12-05"] = 1 }):find('["2026-12-05"]', 1, true) ~= nil, "date keys quoted")
+
+    ------------------------------------------------------------------------
+    -- Beyond the brief's walk.
+    ------------------------------------------------------------------------
+    local T = require("src.i18n").t
+    local function notice() return (require("src.scenes").notice()) end
+
+    -- A bad file is kept aside before the first save overwrites it.
+    M.files["progress.lua"] = "return { attempts = 3 }" H.boot()
+    P = require("src.progress")
+    H.check(M.files["progress.bad.lua"] == nil, "nothing copied while nothing is saved")
+    rec("tap", 1, 10)
+    H.check(M.files["progress.bad.lua"] == "return { attempts = 3 }", "bad file copied to progress.bad.lua")
+    H.check(#P.data.attempts == 1 and M.files["progress.lua"]:find('"tap"', 1, true), "then the new history saved")
+    rec("tap", 1, 20)
+    H.check(M.files["progress.bad.lua"] == "return { attempts = 3 }", "the copy is made once")
+    M.files["progress.bad.lua"] = nil
+
+    -- The newer-version notice comes once.
+    M.files["progress.lua"] = "return { version = 2, attempts = {} }" H.boot()
+    P = require("src.progress")
+    rec("tap", 1, 10)
+    H.check(notice() == T("progress.readonly") and #P.data.attempts == 1, "read-only: told, kept in memory")
+    H.frame(200) rec("tap", 1, 10) P.addTime(30) P.sawTutorial("reach")
+    H.check(notice() == nil and P.hasSeen("reach"), "read-only: told once")
+    H.check(M.files["progress.lua"] == "return { version = 2, attempts = {} }", "read-only: still never written")
+    M.files["progress.lua"] = nil
+
+    -- A failed write never crashes and is told once; the data stays.
+    H.boot()
+    P = require("src.progress")
+    local write = love.filesystem.write
+    love.filesystem.write = function() return false, "disk full" end
+    rec("tap", 1, 70)
+    H.check(#P.data.attempts == 1 and notice() == T("progress.write_failed"), "write fails: told, kept")
+    H.frame(200)
+    love.filesystem.write = function() error("device lost") end
+    rec("tap", 1, 70)
+    H.check(#P.data.attempts == 2 and notice() == nil, "write raises: no crash, told once")
+    love.filesystem.write = write
+    rec("tap", 1, 70)
+    H.check(M.files["progress.lua"] ~= nil and P.usual("tap", 1) == 70, "next write saves everything")
+
+    -- Unknown fields of a valid file are kept; missing tables are created;
+    -- malformed attempts are skipped, not deleted.
+    M.files["progress.lua"] = [[return { version = 1, future = { x = 1 }, attempts = {
+        { t = 1, d = "tap", l = 1, s = 80, p = 1 }, { d = "tap" }, 7, { t = 2, d = "tap", l = 1, s = "x", p = 1 },
+        { t = 3, d = "tap", l = 1, s = 90, p = 1 }, { t = 4, d = "tap", l = 1, s = 85, p = 1 } } }]]
+    H.boot()
+    P = require("src.progress")
+    H.check(P.data.future.x == 1 and type(P.data.days) == "table" and type(P.data.tutorials) == "table"
+        and type(P.data.badges) == "table" and P.data.dailyCount == 0, "unknown kept, missing created")
+    H.check(#P.data.attempts == 6 and P.usual("tap", 1) == 85 and P.best("tap", 1) == 90, "malformed attempts skipped")
+    rec("tap", 1, 10)
+    H.boot()
+    P = require("src.progress")
+    H.check(#P.data.attempts == 7 and P.data.future.x == 1, "and still there after a save")
+    H.check(P.count("tap") == 6 and P.lastTime("reach") == nil, "count and last time")
+    M.files["progress.lua"] = nil
+
+    -- Exam records never count toward belts; daily attempts do count.
+    H.boot()
+    P = require("src.progress")
+    P.clock = function() return now end
+    for _ = 1, 3 do
+        P.record({ drill = "exam.session", level = 1, score = 100, metrics = {}, hits = 0, source = "exam", ticks = 0 })
+        P.record({ drill = "reach", level = 2, score = 85, metrics = { held = 3.5 }, hits = 1, source = "daily", ticks = 60 })
+    end
+    H.check(H.near(P.themeRatio("control"), 3 / 36) and H.near(P.themeRatio(nil), 3 / (12 * #require("src.drills").ORDER)),
+        "exam records ignored, daily attempts counted")
+    H.check(P.count("exam.session") == 3 and P.lastTime("reach") == now, "exam attempts still counted by id")
+    H.check(P.data.attempts[2].m.held == 3.5 and P.data.attempts[2].src == "daily" and P.data.attempts[2].h == 1,
+        "stored fields")
+    H.check(P.data.days[P.today()] == 3, "drill time added from ticks")
+    -- Week and streak over several days, around today.
+    local day = 86400
+    P.data.days = {}
+    for i = 0, 9 do P.data.days[P.dayOf(now - i * day)] = 60 end
+    P.data.days[P.dayOf(now - 4 * day)] = nil
+    P.data.days[P.dayOf(now + day)] = 1000     -- in the future of the clock: ignored
+    H.check(P.streak() == 4 and P.weekSeconds() == 6 * 60, "streak stops at the gap, week is seven days")
+    P.addTime(-5) P.addTime(0 / 0)
+    H.check(P.data.days[P.today()] == 60, "no negative or invalid time")
+    -- Daylight-saving days: every one of 400 consecutive days is found once.
+    local seen, n, t = {}, 0, now
+    for _ = 1, 400 do
+        local d = P.dayOf(t)
+        if not seen[d] then seen[d], n = true, n + 1 end
+        t = t - day
+    end
+    P.data.days = {}
+    for d in pairs(seen) do P.data.days[d] = 1 end
+    H.check(P.streak() == n and n >= 399, "streak walks every calendar day")
+    M.files["progress.lua"] = nil
+
+    -- Serial: round trip of nested data, numbers of every kind.
+    local value = { a = { 1, 2.5, -3, 1e300, "x\n\"y\"" }, [10] = true, b = false, ["k-1"] = { [2] = "z" },
+        inf = math.huge, ninf = -math.huge }
+    M.files["s.lua"] = "return " .. S.encode(value)
+    local back = S.read("s.lua")
+    H.check(back.a[2] == 2.5 and back.a[4] == 1e300 and back.a[5] == "x\n\"y\"" and back[10] == true
+        and back.b == false and back["k-1"][2] == "z" and back.inf == math.huge and back.ninf == -math.huge,
+        "serial round trip")
+    M.files["s.lua"] = "return " .. S.encode({ { 1, { 2 } }, x = 1 }, 1)
+    back = S.read("s.lua")
+    H.check(select(2, M.files["s.lua"]:gsub("\n", "")) == 3 and back[1][2][1] == 2, "tables deeper than the limit on one line")
+    M.files["s.lua"] = "return print, os"
+    H.check(S.read("s.lua") == nil, "empty environment")
+    M.files["s.lua"] = "x = 1 return x"
+    H.check(S.read("s.lua") == 1 and x == nil, "globals stay in the file's environment")
+    M.files["s.lua"] = nil
+    H.check(S.read("s.lua") == nil, "missing file")
+
+    -- Recording from the drill scene; the result card compares with the
+    -- usual score and the best from before the attempt (active layout).
+    H.boot()
+    P = require("src.progress")
+    local Scenes, Library, Ui = require("src.scenes"), require("src.scenes.drills"), require("src.ui")
+    require("src.profiles").data.active = 1
+    for _, score in ipairs({ 70, 75, 78 }) do
+        P.record({ drill = "tap", level = 1, score = score, metrics = {}, hits = 0, source = "free", ticks = 0 })
+    end
+    P.record({ drill = "tap", level = 1, score = 100, metrics = {}, hits = 0, source = "free", ticks = 0 })
+    P.data.attempts[4].p = 2    -- another layout's best does not count
+    local function play(gates)
+        Scenes.switch("drill", { drill = "tap", level = 1, source = "free", tutorial = false })
+        local s = Scenes.current()
+        H.frame(125 + 40 * 60 - 10)
+        s.runGame.drill.state.gates = gates
+        H.frame(20)
+        H.check(s.phase == "result", "attempt finished")
+        return s
+    end
+    local s = play(40)
+    H.check(s.last.usual == 75 and s.last.newBest and s.last.score > 78, "card: usual and best from before")
+    H.check(P.count("tap") == 5 and P.data.attempts[5].s == s.last.score and P.data.attempts[5].src == "free"
+        and P.data.attempts[5].p == 1, "the attempt is recorded through Drill.onAttempt")
+    H.check(T("result.vs_usual", string.format("%+d", s.last.score - 75), 75) == "+" .. (s.last.score - 75) .. " vs your usual 75",
+        "vs-usual text")
+    H.frame(30)
+    s = play(0)
+    H.check(s.last.usual == 75 and not s.last.newBest, "an idle attempt: below the usual score, no best")
+    H.frame(30)
+    -- Library cells: usual grade, else best grade dimmed, else neutral.
+    P.record({ drill = "tap", level = 2, score = 85, metrics = {}, hits = 0, source = "free", ticks = 0 })
+    P.record({ drill = "tap", level = 2, score = 30, metrics = {}, hits = 0, source = "free", ticks = 0 })
+    local cells, grade = {}, Ui.grade
+    Ui.grade = function(g, x, y, size, alpha) cells[#cells + 1] = { g, alpha or 1 } return grade(g, x, y, size, alpha) end
+    Scenes.switch("drills") H.frame(1)
+    Ui.grade = grade
+    H.check(Library.theme() == "control" and #cells >= 3, "library drawn")
+    H.check(cells[1][1] == G.grade(P.usual("tap", 1, 1)) and cells[1][2] == 1, "L1: usual grade")
+    H.check(cells[2][1] == "A" and cells[2][2] == 0.4, "L2: best grade, dimmed")
+    H.check(cells[3][1] == nil and cells[3][2] == 1, "L3: neutral cell")
+    H.check(Library.nextDrill() == "reach", "next drill: the first never attempted")
+    M.files["progress.lua"] = nil
+
+    -- Free play: a finished session adds its length; one cut short adds nothing.
+    H.freeplay()
+    P = require("src.progress")
+    local A = H.app()
+    H.tap("return") H.frame(300)
+    H.check(A.game.phase == "run", "session running")
+    H.tap("r")
+    H.check(P.data.days[P.today()] == nil, "a session cut short adds no time")
+    while A.game.phase == "run" do H.frame(20) end
+    H.check(P.data.days[P.today()] == A.game.duration and A.game.duration > 0, "a finished session adds its length")
+    M.files["progress.lua"] = nil
+
+    -- save.lua: same text as the serialiser it came from (legacy copy below).
+    local function number(v)
+        if v == math.floor(v) and math.abs(v) < 1e15 then return string.format("%d", v) end
+        return string.format("%.17g", v)
+    end
+    local function legacy(v, indent)
+        local t = type(v)
+        if t == "table" then
+            local keys = {}
+            for k in pairs(v) do keys[#keys + 1] = k end
+            table.sort(keys, function(a, b)
+                if type(a) == type(b) then return a < b end
+                return type(a) == "number"
+            end)
+            local out = { "{\n" }
+            for _, k in ipairs(keys) do
+                local ks = (type(k) == "number") and number(k) or string.format("%q", k)
+                out[#out + 1] = indent .. "  [" .. ks .. "] = " .. legacy(v[k], indent .. "  ") .. ",\n"
+            end
+            out[#out + 1] = indent .. "}"
+            return table.concat(out)
+        elseif t == "string" then
+            return string.format("%q", v)
+        elseif t == "number" then
+            return number(v)
+        elseif t == "boolean" then
+            return tostring(v)
+        end
+        return "nil"
+    end
+    M.files["save.lua"] = nil
+    H.boot()
+    local Profiles = require("src.profiles")
+    Profiles.data.profiles[2].name = "ゲーム \"q\"\n"
+    Profiles.submit({ mode = "session", level = 2, duration = 60, seed = 77, hits = 3, bombs = 1, graze = 12, kills = 40 })
+    Profiles.save()
+    H.check(M.files["save.lua"] == "-- Pad Dojo save file (generated automatically)\nreturn "
+        .. legacy(Profiles.data, "") .. "\n", "save.lua byte-identical to the legacy serialiser")
+    H.boot()
+    H.check(require("src.profiles").data.profiles[2].name == "ゲーム \"q\"\n", "save.lua read back")
+    M.files["save.lua"] = nil
+end

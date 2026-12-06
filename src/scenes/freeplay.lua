@@ -4,6 +4,7 @@
 -- entry; `returnTo` (scene name) is switched to when that overlay closes.
 local Input = require("src.input")
 local Profiles = require("src.profiles")
+local Progress = require("src.progress")
 local Game = require("src.game")
 local Remap = require("src.remap")
 local Menu = require("src.menu")
@@ -255,11 +256,13 @@ function Freeplay:step()
     stepInput.focus = Input.isDown("focus")
     g:step(stepInput)
 
-    -- End of session: the result is compared with the active profile's record.
+    -- End of session: the result is compared with the active profile's record,
+    -- and the session's length is added to today's training time.
     if was == "run" and g.phase == "done" then
         local best, previous = Profiles.submit(g.result)
         app.lastResult = { result = g.result, best = best, previous = previous }
         Profiles.save()
+        Progress.addTime(g.duration)
     end
 end
 

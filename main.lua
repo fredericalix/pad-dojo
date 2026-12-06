@@ -3,6 +3,7 @@
 -- current scene. The program starts on the home screen.
 local Input = require("src.input")
 local Profiles = require("src.profiles")
+local Progress = require("src.progress")
 local Gfx = require("src.gfx")
 local Glow = require("src.glow")
 local I18n = require("src.i18n")
@@ -26,6 +27,7 @@ function love.load()
     love.keyboard.setKeyRepeat(false)
 
     Profiles.load()
+    Progress.load()
     local profile = Profiles.active()
     Input.setBindings(profile.pad, profile.key)
     -- Bundled Japanese font: if the file is missing, Japanese is not offered.
@@ -41,6 +43,7 @@ function love.load()
     Scenes.register("freeplay", Freeplay)
     Scenes.register("drills", Library)
     Scenes.register("drill", Drill)
+    Drill.onAttempt = function(a) Progress.record(a) end
     Scenes.switch("home")
 
     Input.listener = Scenes.press

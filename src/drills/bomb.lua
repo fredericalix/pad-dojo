@@ -119,7 +119,9 @@ return {
     update = function(game, state)
         Floor.clamp(game)
         local level, tick, p = game.drill.level, game.tick, game.player
-        -- The bomb of this tick (it has already cleared every bullet).
+        -- The bomb of this tick (it has already cleared every bullet). A
+        -- closed wall that has already hit the ship was bombed too late: it
+        -- does not count as bombed, but the bomb is not wasted either.
         if game.justBombed then
             local closed = false
             for _, w in ipairs(state.list) do
@@ -127,7 +129,7 @@ return {
                     w.cleared = true
                     if w.kind == "closed" then
                         closed = true
-                        state.bombed = state.bombed + 1
+                        if not w.hit then state.bombed = state.bombed + 1 end
                     end
                 end
             end

@@ -888,6 +888,28 @@ return function(H)
         H.check(never.score < 60, "bomb L" .. level .. ": never bombing scores below B (got " .. never.score .. ")")
     end
 
+    -- bomb: a closed wall that has already hit the ship was not bombed in
+    -- time, even when a bomb clears it before it leaves the screen: a late
+    -- bomb (not a wasted one), and not a wall handled well.
+    for level = 1, 3 do
+        local st
+        local _, r = bombRun(level, Drills.seed(bomb, level, 1), function(g, s, inp)
+            st = s
+            for _, w in ipairs(s.list) do
+                if w.kind == "closed" and w.hit and not w.cleared then inp.bomb = true end
+            end
+        end)
+        local late = 0
+        for _, w in ipairs(st.list) do
+            if w.kind == "closed" and w.hit and w.cleared then late = late + 1 end
+        end
+        local m = r.metrics
+        H.check(late >= 1, "bomb L" .. level .. ": the driver bombs walls that hit it (got " .. late .. ")")
+        H.check(m.bombed == 0 and m.good == m.passed and m.wasted == 0,
+            "bomb L" .. level .. ": a wall that hit is not bombed in time (bombed " .. m.bombed .. ", wasted " .. m.wasted .. ")")
+        H.check(bomb.advice(m, level) == "advice.bomb.late", "bomb L" .. level .. ": advice for a late bomb")
+    end
+
     -- Advice: different for the pilot and an idle player; one per case.
     for _, def in ipairs({ priority, bomb }) do
         local seed1 = Drills.seed(def, 1, 1)

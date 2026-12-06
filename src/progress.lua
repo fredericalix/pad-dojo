@@ -1,0 +1,280 @@
+-- Progress store: every finished drill attempt, the tutorials read, training
+-- time per day, in its own file (progress.lua) next to save.lua. From the
+-- history come the usual score of each drill level, the belts per theme and
+-- the streak of training days.
+--
+-- Progress.data = {
+--   version = 1,
+--   attempts = { { t = time, d = drill id, l = level, s = score, h = hits,
+--                  p = layout (1..4), src = "free" | "daily" | "exam",
+--                  m = { measure = number } }, ... },   -- oldest first, at most MAX
+--   tutorials = { [drill id] = true },
+--   badges = {},                                     -- filled by a later task
+--   days = { ["YYYY-MM-DD"] = seconds },             -- local dates
+--   daily = nil, dailyCount = 0,                      -- filled by a later task
+-- }
+-- Fields this version does not know are kept as they are.
+--
+-- Safety: a file from a newer version is never written (readOnly: this
+-- launch keeps its progress in memory only); a file that cannot be read is
+-- copied to progress.bad.lua before the first save replaces it; a failed
+-- write keeps the data in memory. Each case is told once per launch.
+local Serial = require("src.serial")
+local Grading = require("src.grading")
+local Drills = require("src.drills")
+local Profiles = require("src.profiles")
+local Scenes = require("src.scenes")
+local I18n = require("src.i18n")
+
+local Progress = {
+    FILE = "progress.lua",
+    BAD_FILE = "progress.bad.lua",
+    MAX = 5000,
+    VERSION = 1,
+    clock = os.time,
+    data = nil,
+    readOnly = false,
+}
+
+local DAY = 86400
+local HEADER = "-- Pad Dojo progress (generated automatically)\nreturn "
+
+local badText = nil     -- content of an unreadable file, copied aside before the first save
+local told = {}         -- notice key -> true once shown in this launch
+
+local function tell(key)
+    if told[key] then return end
+    told[key] = true
+    Scenes.notify(I18n.t(key))
+end
+
+local function fresh()
+    return { version = Progress.VERSION, attempts = {}, tutorials = {}, badges = {}, days = {}, daily = nil, dailyCount = 0 }
+end
+
+----------------------------------------------------------------------------
+-- Dates (local time)
+----------------------------------------------------------------------------
+
+function Progress.dayOf(time) return os.date("%Y-%m-%d", time) end
+
+function Progress.today() return Progress.dayOf(Progress.clock()) end
+
+-- Noon of the day of `time`: stepping 24 h back from noon always lands on
+-- the previous calendar day, daylight-saving changes included.
+local function noonOf(time)
+    local t = os.date("*t", time)
+    t.hour, t.min, t.sec, t.isdst = 12, 0, 0, nil
+    return os.time(t)
+end
+
+local function previousNoon(noon) return noonOf(noon - DAY) end
+
+local function secondsOn(day)
+    local s = Progress.data.days[day]
+    if type(s) ~= "number" or s ~= s or s <= 0 then return 0 end
+    return s
+end
+
+----------------------------------------------------------------------------
+-- File
+----------------------------------------------------------------------------
+
+function Progress.load()
+    Progress.readOnly, badText, told = false, nil, {}
+    Progress.data = fresh()
+    local fs = love.filesystem
+    if not fs.getInfo(Progress.FILE) then return end
+    local raw = Serial.read(Progress.FILE)
+    if type(raw) == "table" and type(raw.version) == "number" and raw.version > Progress.VERSION then
+        Progress.readOnly = true
+        return
+    end
+    if type(raw) ~= "table" or raw.version ~= Progress.VERSION or type(raw.attempts) ~= "table" then
+        local ok, text = pcall(fs.read, Progress.FILE)
+        badText = (ok and type(text) == "string") and text or ""
+        return
+    end
+    for _, name in ipairs({ "tutorials", "badges", "days" }) do
+        if type(raw[name]) ~= "table" then raw[name] = {} end
+    end
+    if type(raw.dailyCount) ~= "number" then raw.dailyCount = 0 end
+    Progress.data = raw
+end
+
+local function write(name, text)
+    local ok, done = pcall(love.filesystem.write, name, text)
+    return ok and done
+end
+
+-- Returns true when the file was written.
+function Progress.save()
+    if Progress.readOnly then
+        tell("progress.readonly")
+        return false
+    end
+    if badText then
+        -- Never replace an unreadable file before a copy of it exists.
+        if not write(Progress.BAD_FILE, badText) then
+            tell("progress.write_failed")
+            return false
+        end
+        badText = nil
+    end
+    if not write(Progress.FILE, HEADER .. Serial.encode(Progress.data, 2) .. "\n") then
+        tell("progress.write_failed")
+        return false
+    end
+    return true
+end
+
+----------------------------------------------------------------------------
+-- Recording
+----------------------------------------------------------------------------
+
+local function addSeconds(seconds)
+    if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 or seconds == math.huge then return false end
+    local days, today = Progress.data.days, Progress.today()
+    days[today] = secondsOn(today) + seconds
+    return true
+end
+
+-- a = { drill, level, score, metrics, hits, source, ticks }
+function Progress.record(a)
+    local m = {}
+    for k, v in pairs(a.metrics or {}) do m[k] = v end
+    local attempt = {
+        t = Progress.clock(), d = a.drill, l = a.level, s = a.score, h = a.hits,
+        p = Profiles.data.active, src = a.source, m = m,
+    }
+    local list = Progress.data.attempts
+    list[#list + 1] = attempt
+    local n = #list
+    if n > Progress.MAX then
+        local kept = {}
+        for i = n - Progress.MAX + 1, n do kept[#kept + 1] = list[i] end
+        Progress.data.attempts = kept
+    end
+    addSeconds((a.ticks or 0) / 60)
+    Progress.save()
+    return attempt
+end
+
+function Progress.addTime(seconds)
+    if addSeconds(seconds) then Progress.save() end
+end
+
+function Progress.sawTutorial(id)
+    if Progress.data.tutorials[id] then return end
+    Progress.data.tutorials[id] = true
+    Progress.save()
+end
+
+function Progress.hasSeen(id) return Progress.data.tutorials[id] == true end
+
+----------------------------------------------------------------------------
+-- Queries
+----------------------------------------------------------------------------
+
+local function valid(a)
+    return type(a) == "table" and type(a.d) == "string" and type(a.l) == "number"
+        and type(a.s) == "number" and a.s == a.s
+end
+
+-- Index of the history, rebuilt when the attempts list changes:
+-- byLevel["id|level"] = valid attempts in order; count[id]; last[id].
+local index = { list = nil, n = -1, tail = nil }
+
+local function indexed()
+    local list = Progress.data.attempts
+    local n = #list
+    if index.list == list and index.n == n and index.tail == list[n] then return index end
+    local byLevel, count, last = {}, {}, {}
+    for i = 1, n do
+        local a = list[i]
+        if type(a) == "table" and type(a.d) == "string" then
+            count[a.d] = (count[a.d] or 0) + 1
+            if type(a.t) == "number" then last[a.d] = a.t end
+            if valid(a) then
+                local key = a.d .. "|" .. a.l
+                local into = byLevel[key]
+                if not into then into = {} byLevel[key] = into end
+                into[#into + 1] = a
+            end
+        end
+    end
+    index = { list = list, n = n, tail = list[n], byLevel = byLevel, count = count, last = last }
+    return index
+end
+
+-- Scores of a drill level, oldest first; `profile` nil: every layout.
+function Progress.scores(drill, level, profile)
+    local out = {}
+    for _, a in ipairs(indexed().byLevel[drill .. "|" .. level] or {}) do
+        if profile == nil or a.p == profile then out[#out + 1] = a.s end
+    end
+    return out
+end
+
+function Progress.usual(drill, level, profile)
+    return Grading.usual(Progress.scores(drill, level, profile))
+end
+
+function Progress.best(drill, level, profile)
+    local best
+    for _, s in ipairs(Progress.scores(drill, level, profile)) do
+        if not best or s > best then best = s end
+    end
+    return best
+end
+
+-- Attempts of a drill id, every layout and source.
+function Progress.count(drill) return indexed().count[drill] or 0 end
+
+-- Time of the latest attempt recorded for a drill id, or nil.
+function Progress.lastTime(drill) return indexed().last[drill] end
+
+-- Points of the usual grades (Grading.POINTS) of the drills of a theme (nil:
+-- every drill), over 12 points per drill. Only drills of Drills.ORDER count.
+function Progress.themeRatio(theme, profile)
+    local defs = theme and Drills.byTheme(theme) or Drills.list()
+    if #defs == 0 then return 0 end
+    local points = 0
+    for _, def in ipairs(defs) do
+        for level = 1, 3 do
+            local usual = Progress.usual(def.id, level, profile)
+            local grade = usual and Grading.grade(usual)
+            points = points + (grade and Grading.POINTS[grade] or 0)
+        end
+    end
+    return points / (12 * #defs)
+end
+
+function Progress.belt(theme, profile)
+    return Grading.belt(Progress.themeRatio(theme, profile))
+end
+
+-- Consecutive days with training time, ending today, or yesterday while
+-- today has none yet. Days after the clock's date are ignored.
+function Progress.streak()
+    local noon = noonOf(Progress.clock())
+    if secondsOn(Progress.dayOf(noon)) == 0 then noon = previousNoon(noon) end
+    local days = 0
+    while secondsOn(Progress.dayOf(noon)) > 0 do
+        days = days + 1
+        noon = previousNoon(noon)
+    end
+    return days
+end
+
+-- Training time of the last seven days, today included.
+function Progress.weekSeconds()
+    local noon, total = noonOf(Progress.clock()), 0
+    for _ = 1, 7 do
+        total = total + secondsOn(Progress.dayOf(noon))
+        noon = previousNoon(noon)
+    end
+    return total
+end
+
+return Progress

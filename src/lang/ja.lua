@@ -295,7 +295,7 @@ return {
     ["drill.mistake_title"] = "よくある失敗",
     ["drill.help_tutorial"] = "ショット か Enter：お手本を見る",
     ["drill.help_back"] = "低速 か Esc：戻る",
-    ["drill.help_demo"] = "ショット か Enter：スキップ     ポーズ か Esc：一時停止",
+    ["drill.demo_skip"] = "ショット か Enter：スキップ",
     ["drill.help_select"] = "上 / 下：選択",
     ["drill.demo_title"] = "お手本", ["drill.your_turn"] = "あなたの番",
     ["drill.score"] = "スコア", ["drill.grade"] = "評価",
@@ -311,4 +311,10 @@ return {
     ["drills.help"] = "上 / 下：選択     左 / 右：テーマ・レベル",
     ["theme.control"] = "パッド操作", ["theme.aimed"] = "自機狙い弾", ["theme.static"] = "固定弾",
     ["theme.reading"] = "弾の読み", ["theme.attack"] = "攻撃とボム",
+
+    -- 進捗
+    ["result.vs_usual"] = "%s（いつもは%d）",
+    ["result.best"] = "自己ベスト更新",
+    ["progress.readonly"] = "新しいバージョンの Pad Dojo で保存された進捗です：\n今回の練習は保存されません",
+    ["progress.write_failed"] = "進捗を保存できませんでした\n（終了するまでは保持されます）",
 }

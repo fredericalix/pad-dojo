@@ -2,6 +2,7 @@
 -- library: the flow, what is reported, and navigation with the pad alone and
 -- the keyboard alone.
 return function(H, M)
+    M.files["progress.lua"] = nil
     H.boot()
     local Scenes, Drill = require("src.scenes"), require("src.scenes.drill")
     local got = {}
@@ -49,6 +50,7 @@ return function(H, M)
     H.frame(40)
     H.tap("down") H.tap("return")
     H.check(s.phase == "countdown" and s.level == 2, "next level starts the countdown at level 2")
+    H.check(require("src.scenes.drills").level("tap") == 2, "next level: the library remembers level 2")
     H.frame(125) H.check(s.phase == "run", "level 2 running")
     -- Esc pauses; retry from the pause list records nothing and counts down again.
     H.tap("escape") H.check(s.phase == "paused", "Esc pauses the run")
@@ -75,9 +77,9 @@ return function(H, M)
     H.check(scene() == "home", "back returns to returnTo")
 
     -- Attempts mode: next attempt until n, then continue calls onDone once.
-    local done
+    local done, calls = nil, 0
     Scenes.switch("drill", { drill = "tap", level = 1, source = "daily", tutorial = false, attempts = 2,
-        onDone = function(results) done = results end })
+        onDone = function(results) done, calls = results, calls + 1 end })
     s = Scenes.current() H.frame(125 + 40 * 60 + 5)
     H.check(rowIds(s.resultList) == "drill.next_attempt,drill.replay_tutorial", "attempt 1 of 2")
     H.frame(40) H.tap("return")
@@ -86,6 +88,8 @@ return function(H, M)
     H.check(rowIds(s.resultList) == "drill.continue", "attempt 2 of 2: only continue")
     H.frame(40) H.tap("return")
     H.check(done and #done == 2 and done[2].source == "daily", "continue hands over both attempts")
+    H.tap("return") H.tap("return")
+    H.check(calls == 1, "continue hands over only once")
     -- Without attempts, onDone is never called.
     local called = false
     Scenes.switch("drill", { drill = "tap", level = 1, tutorial = false, onDone = function() called = true end })
@@ -96,6 +100,14 @@ return function(H, M)
     -- Programming errors fail loudly.
     local ok, err = pcall(Scenes.switch, "drill", { drill = "nosuchdrill", level = 1 })
     H.check(not ok and tostring(err):find("unknown drill: nosuchdrill", 1, true), "unknown drill: clear error")
+
+    -- A tutorial read is remembered by the progress store, across launches.
+    H.boot()
+    Scenes = require("src.scenes")
+    Scenes.switch("drill", { drill = "tap", level = 1 })
+    H.check(Scenes.current().phase == "countdown" and require("src.progress").hasSeen("tap"),
+        "tutorial read in an earlier launch: straight to the countdown")
+    M.files["progress.lua"] = nil
 
     -- Library, keyboard alone with Fire and Focus unbound: home row 2, the
     -- recommended drill selected, level changed, started, tutorial left.

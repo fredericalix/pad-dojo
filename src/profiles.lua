@@ -1,6 +1,7 @@
 -- Layout profiles, settings and best results.
 -- Everything is stored in LÖVE's save directory as a serialised Lua table.
 local Input = require("src.input")
+local Serial = require("src.serial")
 local utf8 = require("utf8")
 
 local Profiles = {
@@ -51,43 +52,6 @@ local function defaults()
         }
     end
     return d
-end
-
-----------------------------------------------------------------------------
--- Serialisation
-----------------------------------------------------------------------------
-
-local function number(v)
-    if v == math.floor(v) and math.abs(v) < 1e15 then
-        return string.format("%d", v)
-    end
-    return string.format("%.17g", v)
-end
-
-local function serialize(v, indent)
-    local t = type(v)
-    if t == "table" then
-        local keys = {}
-        for k in pairs(v) do keys[#keys + 1] = k end
-        table.sort(keys, function(a, b)
-            if type(a) == type(b) then return a < b end
-            return type(a) == "number"
-        end)
-        local out = { "{\n" }
-        for _, k in ipairs(keys) do
-            local ks = (type(k) == "number") and number(k) or string.format("%q", k)
-            out[#out + 1] = indent .. "  [" .. ks .. "] = " .. serialize(v[k], indent .. "  ") .. ",\n"
-        end
-        out[#out + 1] = indent .. "}"
-        return table.concat(out)
-    elseif t == "string" then
-        return string.format("%q", v)
-    elseif t == "number" then
-        return number(v)
-    elseif t == "boolean" then
-        return tostring(v)
-    end
-    return "nil"
 end
 
 ----------------------------------------------------------------------------
@@ -147,21 +111,13 @@ function Profiles.load()
     local raw
     local name = love.filesystem.getInfo(FILE) and FILE
         or (love.filesystem.getInfo(LEGACY_FILE) and LEGACY_FILE)
-    if name then
-        local ok, chunk = pcall(love.filesystem.load, name)
-        if ok and type(chunk) == "function" then
-            -- The file only holds data: run it with an empty environment.
-            if setfenv then setfenv(chunk, {}) end
-            local ran, result = pcall(chunk)
-            if ran then raw = result end
-        end
-    end
+    if name then raw = Serial.read(name) end
     Profiles.data = sanitize(raw)
 end
 
 function Profiles.save()
     local text = "-- Pad Dojo save file (generated automatically)\nreturn "
-        .. serialize(Profiles.data, "") .. "\n"
+        .. Serial.encode(Profiles.data) .. "\n"
     local ok, err = love.filesystem.write(FILE, text)
     Profiles.error = (not ok) and tostring(err) or nil
 end

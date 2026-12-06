@@ -267,6 +267,12 @@ function M.install()
                 return M.files[n] and { type = "file" } or nil
             end,
             load = function(n) return load(M.files[n], n) end,
+            read = function(n)
+                assert(type(n) == "string", "read: name expected")
+                local s = M.files[n]
+                if s then return s, #s end
+                return nil, "Could not open file " .. n .. ". Does not exist."
+            end,
             write = function(n, data) assert(type(data) == "string") M.files[n] = data return true end,
             newFileData = function(path, extra) assert(path == FONT and extra == nil, "newFileData: unexpected path") return { isFileData = true } end,
         }),

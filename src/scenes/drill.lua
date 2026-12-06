@@ -15,6 +15,9 @@
 local Drills = require("src.drills")
 local Game = require("src.game")
 local Grading = require("src.grading")
+local Profiles = require("src.profiles")
+local Progress = require("src.progress")
+local Library = require("src.scenes.drills")
 local Input = require("src.input")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
@@ -41,8 +44,6 @@ local Drill = {
     phase = nil,
     game = nil,     -- the game on screen: demoGame during the demo, else runGame
 }
-
-local seen = {}     -- drill id -> true once its tutorial card was read
 
 local PAUSABLE = { demo = true, countdown = true, run = true }
 
@@ -71,7 +72,7 @@ local function prepare()
 end
 
 local function startDemo()
-    seen[Drill.def.id] = true
+    Progress.sawTutorial(Drill.def.id)
     Drill.demoGame:start()
     Drill.game = Drill.demoGame
     setPhase("demo")
@@ -108,8 +109,10 @@ local function resume()
     Drill.phase = Drill.pausedFrom
 end
 
--- Attempts mode: hands every attempt of this visit to the caller.
+-- Attempts mode: hands every attempt of this visit to the caller, once.
 local function handOver()
+    if Drill.handedOver then return end
+    Drill.handedOver = true
     if Drill.args.onDone then Drill.args.onDone(Drill.results) else exit() end
 end
 
@@ -129,6 +132,7 @@ local ROWS = {
         id = "drill.next_level",
         action = function()
             Drill.level = Drill.level + 1
+            Library.setLevel(Drill.def.id, Drill.level)
             newAttempt(false)
         end,
     },
@@ -165,10 +169,15 @@ local function finishAttempt()
         source = Drill.source, ticks = g.total,
     }
     Drill.results[#Drill.results + 1] = payload
+    -- The usual score and the best before this attempt, for the active layout.
+    local profile = Profiles.data.active
+    local best = Progress.best(r.drill, r.level, profile)
     Drill.last = {
         score = r.score, metrics = r.metrics,
         grade = Grading.grade(r.score),
         advice = Drill.def.advice(r.metrics, r.level),
+        usual = Progress.usual(r.drill, r.level, profile),
+        newBest = best ~= nil and r.score > best,
     }
     Drill.resultList = resultList()
     setPhase("result")
@@ -261,7 +270,8 @@ function Drill:enter(args)
     self.clock = 0
     self.autoFire = false
     self.pausedFrom, self.last = nil, nil
-    newAttempt(args.tutorial ~= false and not seen[def.id])
+    self.handedOver = false
+    newAttempt(args.tutorial ~= false and not Progress.hasSeen(def.id))
 end
 
 function Drill:step()
@@ -368,11 +378,18 @@ local function drawTutorial()
     cardHelp({ T("drill.help_tutorial"), T("drill.help_back") }, 454, 36, 408)
 end
 
+-- A thin translucent strip along the bottom edge: the cues of the drills
+-- (emitters, warning lines) live at the top and must stay visible. The
+-- panel shows the phase and the pause key.
+local STRIP_H = 20
 local function drawDemo()
-    lg.setColor(0, 0, 0, 0.6)
-    lg.rectangle("fill", 80, 14, FW - 160, 46, 6, 6)
-    Ui.centered(T("drill.demo_title"), 20, 14, C.diamond)
-    Ui.centered(T("drill.help_demo"), 40, 11, C.dim)
+    local y = FH - STRIP_H
+    lg.setColor(0, 0, 0, 0.35)
+    lg.rectangle("fill", 0, y, FW, STRIP_H)
+    Gfx.color(C.diamond, 0.9)
+    Gfx.text(T("drill.demo_title"), 10, y + 4, 11)
+    Gfx.color(C.dim, 0.9)
+    Gfx.text(T("drill.demo_skip"), 10, y + 4, 11, "right", FW - 20)
 end
 
 local function drawCountdown()
@@ -395,7 +412,9 @@ local function drawResult()
     local shown = def.shown
     local rows = #Drill.resultList.items
     local top = 60
-    local measuresY = top + 136
+    -- Under the score: the difference with the usual score, once it exists.
+    local versus = last.usual and T("result.vs_usual", string.format("%+d", last.score - last.usual), last.usual)
+    local measuresY = top + 136 + (versus and 18 or 0)
     local adviceY = measuresY + #shown * 26 + 12
     local rowsY = adviceY + 46
     local helpY = rowsY + rows * 34 + 18
@@ -414,8 +433,17 @@ local function drawResult()
     Gfx.color(C.dim)
     Gfx.text(T("drill.score"), 76, top + 44, 11)
     Gfx.text(T("drill.grade"), 300, top + 44, 11, "center", 96)
+    if last.newBest then
+        Gfx.color(C.good)
+        Gfx.text(Gfx.fit(T("result.best"), 11, 140), 76 + Gfx.width(T("drill.score"), 11) + 12, top + 44, 11)
+    end
     Gfx.color(C.text)
     Gfx.text(tostring(last.score), 72, top + 56, 56)
+    if versus then
+        local diff = last.score - last.usual
+        Gfx.color(diff > 0 and C.good or (diff < 0 and C.warn or C.dim))
+        Gfx.text(Gfx.fit(versus, 12, 224), 76, top + 126, 12)
+    end
     local t = ease(math.min(1, Drill.phaseTick / GRADE_REVEAL))
     local size = 60 * (1.5 - 0.5 * t)
     Ui.grade(last.grade, 348 - size / 2, top + 92 - size / 2, size, t)
