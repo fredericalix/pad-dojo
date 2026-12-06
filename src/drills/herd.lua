@@ -107,6 +107,7 @@ return {
     shown = { "zone", "baited", "hits" },
 
     BAIT_MAX_X = BAIT_MAX_X,
+    baitMaxX = baitMaxX,
 
     setup = function(game)
         local e = game:spawn({ shape = "diamond", x = EMITTER.x, y = EMITTER.y,

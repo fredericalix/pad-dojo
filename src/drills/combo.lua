@@ -108,6 +108,4 @@ return {
     end,
 
     draw = function(game) Floor.draw(game) end,
-
-    laneAt = laneAt,
 }

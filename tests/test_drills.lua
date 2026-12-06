@@ -227,6 +227,9 @@ return function(H)
     -- driver baits correctly but never goes into the zone.
     local herd = Drills.get("herd")
     H.check(herd.BAIT_MAX_X > 240 and herd.BAIT_MAX_X < 246, "herd: bait threshold from the geometry (got " .. herd.BAIT_MAX_X .. ")")
+    -- The stream's column widens lower down: a smaller limit on a lower row.
+    H.check(herd.baitMaxX(620) < herd.baitMaxX(400),
+        "herd: lower row, smaller bait limit (" .. herd.baitMaxX(620) .. " vs " .. herd.baitMaxX(400) .. ")")
     local function phaseOf(st) return st.phase end
     local function dodgeToward(g, inp, x)
         local p = g.player
@@ -466,11 +469,12 @@ return function(H)
     end
     -- lanes: the fan is re-aimed only after the emitter has flashed for a
     -- whole second without firing, and the new set puts a path through the
-    -- ship.
+    -- ship, wherever it is held (centre, right, left).
     local lanes = Drills.get("lanes")
-    do
+    for _, x in ipairs({ 240, 300, 170 }) do
         local g = Game.new()
         g:configureDrill(lanes, 2, Drills.seed(lanes, 2, 1)) g:start()
+        g.player.x = x
         local streak, set, bad, switches, firedInFlash, aimed = 0, 0, 0, 0, 0, 0
         local still = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
         while g.phase == "run" do
@@ -484,16 +488,18 @@ return function(H)
                 switches = switches + 1
                 if streak < 60 then bad = bad + 1 end
                 set = st.set
-                -- The ship (at x 240) sits on a path of the new set: no lane centre within half a step.
+                -- The ship sits on a path of the new set: no lane centre within half a step.
                 local near = math.huge
-                for _, x in ipairs(lanes.centres(2, st.rot, g.player.y)) do near = math.min(near, math.abs(x - g.player.x)) end
+                for _, c in ipairs(lanes.centres(2, st.rot, g.player.y)) do near = math.min(near, math.abs(c - g.player.x)) end
                 if near > 15 then aimed = aimed + 1 end
             end
             streak = st.emitter.warn and streak + 1 or 0
         end
-        H.check(switches == 5 and bad == 0, "lanes: every switch announced by a 60-tick flash (" .. switches .. " switches, " .. bad .. " not)")
-        H.check(firedInFlash == 0, "lanes: no fire during the flash")
-        H.check(aimed == switches, "lanes: each new set runs a path through the ship (" .. aimed .. " of " .. switches .. ")")
+        local at = " (ship at x " .. x .. ")"
+        H.check(g.player.x == x, "lanes: the ship held still" .. at)
+        H.check(switches == 5 and bad == 0, "lanes: every switch announced by a 60-tick flash (" .. switches .. " switches, " .. bad .. " not)" .. at)
+        H.check(firedInFlash == 0, "lanes: no fire during the flash" .. at)
+        H.check(aimed == switches, "lanes: each new set runs a path through the ship (" .. aimed .. " of " .. switches .. ")" .. at)
     end
     -- Different attempts give different seeds and layouts: the x of the
     -- first ten bullets (rain) or of the first bullet of the first ten walls
@@ -609,6 +615,302 @@ return function(H)
         print(string.format("lookahead L%d: reacting to the wall, early %d, score / pilot %s", level, early, table.concat(scores, " ")))
         H.check(early == 0 and sum(late) < sum(newPilots.lookahead[level]),
             "lookahead L" .. level .. ": reacting to the falling wall is never early and scores lower")
+    end
+
+    -- Attack and bomb drills.
+    H.check(#Drills.list() == 13, "thirteen drills")
+    for _, theme in ipairs(Drills.THEMES) do
+        H.check(#Drills.byTheme(theme) >= 2, "theme " .. theme .. ": two drills or more (got " .. #Drills.byTheme(theme) .. ")")
+    end
+    local priority, bomb = Drills.get("priority"), Drills.get("bomb")
+
+    -- priority: focused fire from directly below the starting row destroys
+    -- a big ship in KILL ticks (the hit points are the most that fit).
+    local bare = { id = "bare", duration = { 45, 45, 45 }, bombs = 0, setup = function() return {} end,
+        metrics = function() return {} end, score = function() return 0 end }
+    for level = 1, 3 do
+        local g = Game.new()
+        g:configureDrill(bare, level, 1) g:start()
+        local e = g:spawn({ shape = "big", x = g.player.x, y = 80, hp = priority.hpFor(priority.KILL[level]),
+            move = { kind = "straight", vx = 0, vy = 0 } })
+        local fire, ticks = { dx = 0, dy = 0, fire = true, focus = true, bomb = false }, 0
+        while not e.killed and ticks < 200 do
+            g:step(fire)
+            ticks = ticks + 1
+        end
+        H.check(ticks <= priority.KILL[level] and ticks > priority.KILL[level] - 4,
+            "priority L" .. level .. ": focused fire from below destroys a big ship in " .. priority.KILL[level] .. " ticks (got " .. ticks .. ")")
+    end
+    -- priority, fairness: no bullet within 150 units of the ship (also for a
+    -- ship flying up), every bullet leaves a live big ship (the squares
+    -- never fire) after its full flash, every big ship appears 60 units or
+    -- more from the ship (at most DIST[2]), the squares stay above the
+    -- floor, and a level 1 run meets at least eight big ships.
+    local function priorityRun(level, seed, driver)
+        local g = Game.new()
+        g:configureDrill(priority, level, seed)
+        local out = { nearest = math.huge, orphans = 0, fromSquares = 0, early = 0, near = 0, far = 0, squareY = -math.huge }
+        local warned, fired = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+        g.spawnBullet = function(self, x, y, angle, speed, kind)
+            local p = self.player
+            out.nearest = math.min(out.nearest, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2))
+            local from
+            for _, e in ipairs(self.enemies) do
+                if not e.dead and e.x == x and e.y == y then from = e end
+            end
+            if not from then
+                out.orphans = out.orphans + 1
+            elseif from.shape ~= "big" then
+                out.fromSquares = out.fromSquares + 1
+            elseif not fired[from] then
+                fired[from] = true
+                if (warned[from] or 0) < priority.FLASH[level] then out.early = out.early + 1 end
+            end
+            return Game.spawnBullet(self, x, y, angle, speed, kind)
+        end
+        g:start()
+        local inp, last = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }, nil
+        while g.phase == "run" do
+            inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
+            if driver then driver(g, g.drill.state, inp) end
+            g:step(inp)
+            local big = g.drill.state.big
+            if big ~= last then
+                last = big
+                local d = math.abs(big.e.x - g.player.x)
+                if d < 60 then out.near = out.near + 1 end
+                if d > priority.DIST[2] then out.far = out.far + 1 end
+            end
+            for _, e in ipairs(g.enemies) do
+                warned[e] = e.warn and (warned[e] or 0) + 1 or 0
+                if e.shape == "square" then out.squareY = math.max(out.squareY, e.y) end
+            end
+        end
+        return out, g.result
+    end
+    for level = 1, 3 do
+        for _, driver in ipairs({ priority.pilot, climb }) do
+            local who = (driver == climb and "climbing ship" or "pilot") .. " L" .. level
+            local out, r = priorityRun(level, Drills.seed(priority, level, 1), driver)
+            H.check(out.nearest >= 150, "priority, " .. who .. ": no bullet spawned within 150 units (got " .. out.nearest .. ")")
+            H.check(out.orphans == 0 and out.fromSquares == 0,
+                "priority, " .. who .. ": every bullet leaves a big ship (" .. out.orphans .. " orphans, " .. out.fromSquares .. " from squares)")
+            H.check(out.early == 0, "priority, " .. who .. ": every stream announced by a full flash (" .. out.early .. " not)")
+            H.check(out.near == 0 and out.far == 0,
+                "priority, " .. who .. ": big ships 60 to " .. priority.DIST[2] .. " units away (" .. out.near .. " nearer, " .. out.far .. " farther)")
+            H.check(out.squareY < Floor.Y, "priority, " .. who .. ": the squares stay above the floor (y " .. out.squareY .. ")")
+            if level == 1 then H.check(r.metrics.total >= 8, "priority, " .. who .. ": eight big ships or more (got " .. r.metrics.total .. ")") end
+        end
+    end
+    -- priority: the human anchors (the reaction delay starts when a big
+    -- ship appears), then the technique drivers. "Lowest" always shoots the
+    -- lowest square and never the big ship; "wide" is the pilot without
+    -- focus; "skip" holds its fire during the first big ship's flash (then
+    -- plays as the pilot): its stream must be survivable.
+    local function bigOf(st) return st.big end
+    local function lowestSquare(g)
+        local best
+        for _, e in ipairs(g.enemies) do
+            if not e.dead and e.shape == "square" and (not best or e.y > best.y) then best = e end
+        end
+        return best
+    end
+    local function under(g, inp, target)
+        local p = g.player
+        inp.fire = true
+        if target and math.abs(target.x - p.x) > 1.2
+            and Pilot.pathClear(g, p.x, p.y, (target.x > p.x and 1 or -1) * Game.SPEED_TICK, 10, 2) then
+            Pilot.toward(inp, g, target.x, p.y, 10)
+            inp.focus = math.abs(target.x - p.x) < 12
+        elseif not Pilot.clear(g, p.x, p.y, 10, 2) then
+            Pilot.dodge(g, inp)
+        else
+            inp.focus = target ~= nil
+        end
+    end
+    local function line(name, r) return string.format("%s %d (%d/%d, %d hits)", name, r.score, r.metrics.timely, r.metrics.total, r.hits) end
+    for level = 1, 3 do
+        local function all(make) return score5(priority, level, make) end
+        local a = worst(all(function() return priority.pilot end))
+        local fast = worst(all(function() return humanLike(priority, 15, 3, bigOf) end))
+        local slow = worst(all(function() return humanLike(priority, 36, 4, bigOf) end))
+        local idle = worst(all(function() return nil end))
+        local lowest = worst(all(function() return function(g, _, inp) under(g, inp, lowestSquare(g)) end end))
+        local wide = worst(all(function() return function(g, st, inp) priority.pilot(g, st, inp) inp.focus = false end end))
+        local skips = all(function()
+            local first
+            return function(g, st, inp)
+                first = first or st.big
+                if first and st.big == first and not first.fired then
+                    if not Pilot.clear(g, g.player.x, g.player.y, 10, 2) then Pilot.dodge(g, inp) end
+                else
+                    priority.pilot(g, st, inp)
+                end
+            end
+        end)
+        local skip, skipHits = worst(skips), 0
+        for _, r in ipairs(skips) do skipHits = math.max(skipHits, r.hits) end
+        print(string.format("priority L%d (worst seed, score (timely/total, hits)): %s | %s | %s | %s | %s | %s | %s",
+            level, line("pilot", a), line("fast", fast), line("slow", slow), line("idle", idle), line("lowest", lowest),
+            line("wide", wide), line("skip first", skip)))
+        H.check(fast.score >= 95, "priority L" .. level .. ": fast human-like scores S (got " .. fast.score .. ")")
+        if level <= 2 then
+            H.check(slow.score >= 60, "priority L" .. level .. ": slow human-like scores B or better (got " .. slow.score .. ")")
+        end
+        H.check(lowest.score < a.score and lowest.score < 60,
+            "priority L" .. level .. ": shooting the lowest ship scores lower and below B (" .. lowest.score .. " vs " .. a.score .. ")")
+        H.check(skip.score < a.score and skipHits <= 1,
+            "priority L" .. level .. ": a big ship let through costs its point, its stream at most one hit (" .. skip.score .. ", " .. skipHits .. " hits)")
+    end
+
+    -- bomb, fairness and layout: no bullet within 150 units of the ship;
+    -- aimed shots leave the emitter, aimed at the ship; every wall is
+    -- announced by a full warning and is a full row of bullets 9 units
+    -- apart, with no gap (closed) or one gap of the level's width whose
+    -- centre is 40 to 150 units from the ship and inside the playfield.
+    local GAP, WARN = { 70, 60, 50 }, { 48, 40, 32 }
+    local function bombRun(level, seed, driver)
+        local g = Game.new()
+        g:configureDrill(bomb, level, seed)
+        local out = { nearest = math.huge, badAimed = 0, badWall = 0, badGap = 0, unannounced = 0, kinds = {} }
+        local xs = {}
+        g.spawnBullet = function(self, x, y, angle, speed, kind)
+            local p = self.player
+            out.nearest = math.min(out.nearest, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2))
+            if kind == "aimed" then
+                if x ~= 240 or y ~= 60 or math.abs(angle - atan2(p.y - y, p.x - x)) > 1e-9 then out.badAimed = out.badAimed + 1 end
+            else
+                xs[#xs + 1] = x
+            end
+            return Game.spawnBullet(self, x, y, angle, speed, kind)
+        end
+        g:start()
+        local inp, last, streak = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }, nil, 0
+        while g.phase == "run" do
+            inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
+            if driver then driver(g, g.drill.state, inp) end
+            if inp.bomb then g.bombRequested = true end
+            xs = {}
+            g:step(inp)
+            local st = g.drill.state
+            if st.wall ~= last then
+                local w = st.wall
+                last = w
+                out.kinds[#out.kinds + 1] = w.kind
+                if streak < WARN[level] then out.unannounced = out.unannounced + 1 end
+                table.sort(xs)
+                local wide = 0
+                for i = 2, #xs do
+                    local d = xs[i] - xs[i - 1]
+                    if math.abs(d - 9) > 1e-9 then
+                        if w.kind == "open" and math.abs(d - GAP[level]) < 1e-9 and math.abs((xs[i] + xs[i - 1]) / 2 - w.gap) < 1e-9 then
+                            wide = wide + 1
+                        else
+                            out.badWall = out.badWall + 1
+                        end
+                    end
+                end
+                if xs[1] > 9 or xs[#xs] < Game.W - 9 or wide ~= (w.kind == "open" and 1 or 0) then out.badWall = out.badWall + 1 end
+                if w.kind == "open" then
+                    local d = math.abs(w.gap - g.player.x)
+                    if d < 40 or d > 150 or w.gap - GAP[level] / 2 < 0 or w.gap + GAP[level] / 2 > Game.W then out.badGap = out.badGap + 1 end
+                end
+            end
+            streak = (st.warnUntil and g.tick < st.warnUntil) and streak + 1 or 0
+        end
+        return out, g.result
+    end
+    local function hug(dx) return function(_, _, inp) inp.dx = dx end end
+    for level = 1, 3 do
+        for _, d in ipairs({ { "pilot", bomb.pilot }, { "climbing ship", climb }, { "ship at the left", hug(-1) },
+            { "ship at the right", hug(1) } }) do
+            local who = d[1] .. " L" .. level
+            local out = bombRun(level, Drills.seed(bomb, level, 1), d[2])
+            H.check(#out.kinds >= 4, "bomb, " .. who .. ": walls fall (got " .. #out.kinds .. ")")
+            H.check(out.nearest >= 150, "bomb, " .. who .. ": no bullet spawned within 150 units (got " .. out.nearest .. ")")
+            H.check(out.badAimed == 0, "bomb, " .. who .. ": aimed shots from the emitter, at the ship (" .. out.badAimed .. " not)")
+            H.check(out.unannounced == 0, "bomb, " .. who .. ": every wall announced by a full warning (" .. out.unannounced .. " not)")
+            H.check(out.badWall == 0, "bomb, " .. who .. ": walls are full rows, 9 units apart, one gap or none (" .. out.badWall .. " not)")
+            H.check(out.badGap == 0, "bomb, " .. who .. ": gaps 40 to 150 units from the ship, inside the field (" .. out.badGap .. " not)")
+        end
+    end
+    -- bomb: the kinds of wall come from the seed, never three of a kind in
+    -- a row, at least two of each per run.
+    local layouts = {}
+    for level = 1, 3 do
+        for n = 1, 10 do
+            local kinds = bombRun(level, Drills.seed(bomb, level, n), nil).kinds
+            local count, run3 = { open = 0, closed = 0 }, false
+            for i, k in ipairs(kinds) do
+                count[k] = count[k] + 1
+                if i >= 3 and kinds[i - 1] == k and kinds[i - 2] == k then run3 = true end
+            end
+            if level == 1 then layouts[table.concat(kinds, ",")] = true end
+            H.check(not run3 and count.open >= 2 and count.closed >= 2,
+                "bomb L" .. level .. " seed " .. n .. ": kinds mixed (" .. table.concat(kinds, ",") .. ")")
+        end
+    end
+    local variety = 0
+    for _ in pairs(layouts) do variety = variety + 1 end
+    H.check(variety >= 2, "bomb: different attempts, different sequences of walls (got " .. variety .. ")")
+    -- bomb: the human anchors (the reaction delay starts when a wall
+    -- appears), then the technique drivers: bombing whenever the cooldown
+    -- allows, bombing every wall as soon as it appears, never bombing.
+    local function wallOf(st) return st.wall end
+    local function bline(name, r)
+        return string.format("%s %d (%d/%d, %d wasted, %d hits)", name, r.score, r.metrics.good, r.metrics.walls, r.metrics.wasted, r.hits)
+    end
+    for level = 1, 3 do
+        local function all(make) return score5(bomb, level, make) end
+        local a = worst(all(function() return bomb.pilot end))
+        local fast = worst(all(function() return humanLike(bomb, 15, 3, wallOf) end))
+        local slow = worst(all(function() return humanLike(bomb, 36, 4, wallOf) end))
+        local idle = worst(all(function() return nil end))
+        local spam = worst(all(function() return function(_, _, inp) inp.bomb = true end end))
+        local eager = worst(all(function()
+            local seen
+            return function(g, st, inp)
+                bomb.pilot(g, st, inp)
+                inp.bomb = st.wall ~= seen
+                seen = st.wall
+            end
+        end))
+        local never = worst(all(function() return function(g, st, inp) bomb.pilot(g, st, inp) inp.bomb = false end end))
+        print(string.format("bomb L%d (worst seed, score (good/walls, wasted, hits)): %s | %s | %s | %s | %s | %s | %s",
+            level, bline("pilot", a), bline("fast", fast), bline("slow", slow), bline("idle", idle), bline("whenever", spam),
+            bline("every wall", eager), bline("never", never)))
+        H.check(fast.score >= 95, "bomb L" .. level .. ": fast human-like scores S (got " .. fast.score .. ")")
+        if level <= 2 then
+            H.check(slow.score >= 60, "bomb L" .. level .. ": slow human-like scores B or better (got " .. slow.score .. ")")
+        end
+        H.check(spam.score < 60, "bomb L" .. level .. ": bombing whenever possible scores below B (got " .. spam.score .. ")")
+        H.check(eager.score < 60, "bomb L" .. level .. ": bombing every wall scores below B (got " .. eager.score .. ")")
+        H.check(never.score < 60, "bomb L" .. level .. ": never bombing scores below B (got " .. never.score .. ")")
+    end
+
+    -- Advice: different for the pilot and an idle player; one per case.
+    for _, def in ipairs({ priority, bomb }) do
+        local seed1 = Drills.seed(def, 1, 1)
+        H.check(def.advice(run(def, 1, seed1, def.pilot).metrics, 1) ~= def.advice(run(def, 1, seed1, nil).metrics, 1),
+            def.id .. ": different advice for the pilot and an idle player")
+    end
+    local attackCases = {
+        priority = { { timely = 13, total = 13, hits = 0 }, { timely = 13, total = 13, hits = 1 },
+            { timely = 9, total = 13, hits = 0 } },
+        bomb = { { good = 9, walls = 9, wasted = 0, hits = 0, bombed = 5, passed = 4, closed = 5 },
+            { good = 8, walls = 9, wasted = 0, hits = 1, bombed = 4, passed = 4, closed = 5 },
+            { good = 9, walls = 9, wasted = 2, hits = 0, bombed = 5, passed = 4, closed = 5 },
+            { good = 8, walls = 9, wasted = 0, hits = 1, bombed = 5, passed = 3, closed = 5 },
+            { good = 9, walls = 9, wasted = 0, hits = 1, bombed = 5, passed = 4, closed = 5 } },
+    }
+    for id, list in pairs(attackCases) do
+        local seen, n = {}, 0
+        for _, m in ipairs(list) do
+            local key = Drills.get(id).advice(m, 1)
+            hasText(key, id)
+            if not seen[key] then seen[key], n = true, n + 1 end
+        end
+        H.check(n == #list, id .. ": one advice per case (got " .. n .. ")")
     end
 
     -- draw (rendering only) runs against the strict love.graphics mock.

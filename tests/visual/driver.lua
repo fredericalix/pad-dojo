@@ -137,7 +137,7 @@ end
 -- demonstration (ghost), countdown, run, pause and result card, in English
 -- and in Japanese. The run is cut short (its clock moved to the last second)
 -- so that the result card comes without waiting 40 s. Then the
--- demonstrations of reach, focus and the four aimed-shot drills at level 2.
+-- demonstrations of the other drills (level 2 unless noted below).
 function SCENARIOS.drill()
     local function lang(code) at(function() require("src.i18n").set(code) end) end
     local function both(name)
@@ -235,6 +235,41 @@ function SCENARIOS.drill()
         local e = g.drill.state.emitter
         return e ~= nil and e.warn and math.abs(g.player.x - 240) < 40
     end)
+    -- Attack drills at level 2: priority while a big ship flashes with the
+    -- ghost under it, firing. Then one bomb demonstration (a second one
+    -- would skip the tutorial card, and with it the demonstration): frozen
+    -- as an open wall falls with the ghost on its way to the gap, then
+    -- just after the ghost bombs a closed wall, the shockwave half-way.
+    -- The first two walls are one open, one closed, in either order.
+    demoOf("priority", function(g)
+        local big = g.drill.state.big
+        return big ~= nil and not big.e.dead and big.e.warn and math.abs(g.player.x - big.e.x) < 2 and #g.shots >= 9
+    end)
+    local function bombDemo() return require("src.scenes.drill").demoGame end
+    at(function()
+        require("src.scenes").switch("drill", { drill = "bomb", level = 2, source = "free", returnTo = "drills" })
+    end)
+    wait(0.5) tap("return")
+    freezeWhen(function()
+        local g = bombDemo()
+        local w = g and g.drill and g.drill.state and g.drill.state.wall
+        if not w or w.kind ~= "open" or w.cleared then return false end
+        return 12 + w.vy * (g.tick - w.tick) > 60 and math.abs(g.player.x - w.gap) > 25
+    end)
+    wait(10.0) shot("demo-bomb-l2-open")
+    unfreeze()
+    freezeWhen(function()
+        local g = bombDemo()
+        if not g or g.phase ~= "run" then return false end
+        for _, f in ipairs(g.fx) do
+            if f.kind == "bomb" and f.life <= 24 then return true end
+        end
+        return false
+    end)
+    wait(10.0) shot("demo-bomb-l2-bombed")
+    unfreeze()
+    tap("escape") tap("down") tap("down") tap("return")
+    wait(0.5)
     quit()
 end
 
