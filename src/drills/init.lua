@@ -59,7 +59,7 @@ end
 
 -- Seed of attempt number `attemptNo` (0: the demonstration of a drill with
 -- randomSeed): fixed per level, unless the drill wants a new one every
--- attempt. The drill scene numbers the attempts across visits.
+-- attempt. The drill scene numbers a run from the attempts recorded so far.
 function Drills.seed(def, level, attemptNo)
     if def.randomSeed then return 1000 + level + 7919 * attemptNo end
     return 1000 + level

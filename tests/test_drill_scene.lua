@@ -210,6 +210,33 @@ return function(H, M)
                 id .. ": the fixed seed of level 1, demonstration included")
         end
     end
+    -- The final review's sequence: a run of rain retried from the pause list
+    -- records nothing; the attempts recorded after it, then the next visit,
+    -- never replay a recorded layout (an abandoned one may come back).
+    M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
+    H.boot()
+    Scenes = require("src.scenes")
+    local recorded = {}
+    Scenes.switch("drill", { drill = "rain", level = 1, source = "daily", tutorial = false, attempts = 2,
+        returnTo = "home", onDone = function() Scenes.switch("home") end })
+    local d = Scenes.current()
+    H.frame(125)
+    H.check(d.phase == "run", "retried rain: the first run started")
+    H.tap("escape") H.tap("down") H.tap("return")
+    H.check(d.phase == "countdown" and require("src.progress").count("rain") == 0, "retried rain: nothing recorded")
+    for k = 1, 2 do
+        H.check(d.demoGame.seed ~= d.runGame.seed, "retried rain: demonstration seed differs from run " .. k)
+        local seed = d.runGame.seed
+        H.frame(125) d.runGame.tick = d.runGame.total - 1 H.frame(3)
+        H.check(d.phase == "result", "retried rain: attempt " .. k .. " recorded")
+        H.check(not recorded[seed], "retried rain: attempt " .. k .. " on a layout not recorded before (" .. seed .. ")")
+        recorded[seed] = true
+        H.frame(40) H.tap("return")
+    end
+    H.check(scene() == "home" and require("src.progress").count("rain") == 2, "retried rain: two attempts recorded")
+    local again = visit("rain", 2)
+    H.check(not recorded[again[1]] and not recorded[again[2]] and again[1] ~= again[2],
+        "retried rain: the next visit replays no recorded layout (" .. again[1] .. ", " .. again[2] .. ")")
     M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
 
     -- Library, keyboard alone with Fire and Focus unbound: home row 2, the

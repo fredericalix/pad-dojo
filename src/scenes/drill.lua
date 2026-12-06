@@ -15,11 +15,11 @@
 -- that leaves between two attempts, default "drill.back").
 -- The demonstration and the run are two games with the same drill and level.
 -- A fixed-seed drill uses its level's seed for both: the ghost shows the very
--- layout the player is about to face. A drill with randomSeed draws the run
--- of each attempt from a counter that goes on across visits and launches
--- (the attempts recorded for the drill when the visit began, plus the
--- attempt number of the visit), and its demonstration uses seed number 0,
--- which no attempt uses.
+-- layout the player is about to face. A drill with randomSeed numbers each
+-- run from the attempts recorded for the drill when the run is prepared
+-- (count + 1), so a recorded layout never comes back, across visits and
+-- launches (a run abandoned without a record may be dealt again); its
+-- demonstration uses seed number 0, which no run uses.
 local Drills = require("src.drills")
 local Game = require("src.game")
 local Grading = require("src.grading")
@@ -67,13 +67,13 @@ local function setPhase(phase)
     Drill.phase, Drill.phaseTick = phase, 0
 end
 
--- Fresh demonstration and run games for the current attempt number.
+-- Fresh demonstration and run games for the next run.
 local function prepare()
     local def, level = Drill.def, Drill.level
     Drill.demoGame = Game.new()
     Drill.demoGame:configureDrill(def, level, Drills.seed(def, level, 0))
     Drill.runGame = Game.new()
-    Drill.runGame:configureDrill(def, level, Drills.seed(def, level, Drill.seedBase + Drill.attemptNo))
+    Drill.runGame:configureDrill(def, level, Drills.seed(def, level, Progress.count(def.id) + 1))
     Drill.runGame.autoFire = Drill.autoFire
     Drill.game = Drill.runGame
 end
@@ -93,10 +93,9 @@ local function startCountdown()
     setPhase("countdown")
 end
 
--- A new attempt (its number may change the seed), from the tutorial card or
--- straight from the countdown.
+-- A new attempt (a drill with randomSeed gets a new layout once the last
+-- one is recorded), from the tutorial card or straight from the countdown.
 local function newAttempt(tutorial)
-    Drill.attemptNo = Drill.attemptNo + 1
     prepare()
     if tutorial then setPhase("tutorial") else startCountdown() end
 end
@@ -285,8 +284,6 @@ function Drill:enter(args)
     self.source = args.source or "free"
     self.attempts = args.attempts
     self.results = {}
-    self.attemptNo = 0
-    self.seedBase = Progress.count(def.id)
     self.clock = 0
     self.autoFire = false
     self.pausedFrom, self.last = nil, nil

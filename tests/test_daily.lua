@@ -105,21 +105,26 @@ return function(H, M)
     p = D.plan(day)
     H.check(p.blocks[2].drill == "herd" and p.blocks[3].drill == "stream",
         "every drill tried: weak point under 60, then the oldest drill at 60+ for review")
-    -- Weak drills by grade first (none before C), then the least recently practised.
+    -- Weak drills (under 60 at their level) take turns: the least recently
+    -- practised first, whatever their grade; on a tie, the lower usual score.
     P.data.attempts = {}
     past("lanes", 30) past("stream", 50) past("cutback", 35) past("rain", 45)
     p = D.plan(day)
-    H.check(p.blocks[2].drill == "lanes", "weak point: no grade before C, the least recently practised first")
+    H.check(p.blocks[2].drill == "lanes", "weak point: the least recently practised weak drill")
     past("lanes", 30)
     p = D.plan(day)
-    H.check(p.blocks[2].drill == "cutback", "weak point: then the other drill without a grade")
-    past("cutback", 10)
+    H.check(p.blocks[2].drill == "stream", "weak point: then the next one, a C drill included")
+    past("stream", 50) past("cutback", 10)
     p = D.plan(day)
-    H.check(p.blocks[2].drill == "lanes" and P.usual("cutback", 1) < P.usual("lanes", 1),
+    H.check(p.blocks[2].drill == "rain" and P.usual("cutback", 1) < P.usual("rain", 1),
         "weak point: a lower score does not keep the block (least recent first)")
-    for _, id in ipairs({ "lanes", "cutback" }) do past(id, 75) end
+    P.data.attempts = {}
+    for k = 1, 3 do
+        P.data.attempts[#P.data.attempts + 1] = { t = now - 100 + k, d = "lanes", l = 1, s = 50, h = 0, p = 1, src = "free", m = {} }
+        P.data.attempts[#P.data.attempts + 1] = { t = now - 100 + k, d = "herd", l = 1, s = 30, h = 0, p = 1, src = "free", m = {} }
+    end
     p = D.plan(day)
-    H.check(p.blocks[2].drill == "stream", "weak point: the C drills once no drill is without a grade")
+    H.check(p.blocks[2].drill == "herd", "weak point: practised at the same time, the lower usual score first")
 
     ------------------------------------------------------------------------
     -- Resume (review focus 3), the change of day (review focus 4).
@@ -325,13 +330,15 @@ return function(H, M)
     -- score. Returns picks[day] = { { drill, level } x3, usual = { [id] = n } },
     -- `usual` holding, for each id of the list `watch`, its usual score at its
     -- level when the plan was made.
-    local function simulate(days, scoreOf, watch)
+    local function simulate(days, scoreOf, watch, memory)
         clearProgress() H.boot()
         P, D = require("src.progress"), require("src.daily")
         local first = os.date("*t", now)
         local clock = 0
         P.clock = function() return clock end
         P.load()
+        -- `memory`: the history stays in memory (no file written), for speed.
+        P.readOnly = memory == true
         local picks = {}
         for day = 1, days do
             clock = os.time({ year = first.year, month = first.month, day = first.day + day - 1, hour = 12 })
@@ -444,6 +451,51 @@ return function(H, M)
     ok, missing = allPicked(picks, 1, 21)
     H.check(ok, "beginner at 45: every drill proposed within 21 days (missing " .. tostring(missing) .. ")")
     rotates(picks, 22, 14, "beginner at 45")
+
+    -- Rotation as a property: players whose every drill has a fixed score
+    -- (the final review's profile, all 45, all 20, and fuzzed profiles drawing
+    -- each drill's score from 20, 45, 70 and 85), 90 days each: every drill
+    -- proposed within 21 days, then never more than 21 days in a row without
+    -- being proposed; three different drills every day.
+    local profiles = {
+        { name = "rain 30, lanes / bomb / combo 50, 85 elsewhere",
+            scores = { rain = 30, lanes = 50, bomb = 50, combo = 50 }, default = 85 },
+        { name = "all 45", scores = {}, default = 45 },
+        { name = "all 20", scores = {}, default = 20 },
+    }
+    local state = 12345     -- Park-Miller generator: exact in doubles and integers
+    local function draw(n)
+        state = state * 16807 % 2147483647
+        return state % n + 1
+    end
+    local LEVELS = { 20, 45, 70, 85 }
+    for k = 1, 30 do
+        local scores, names = {}, {}
+        for _, id in ipairs(ORDER) do
+            scores[id] = LEVELS[draw(4)]
+            names[#names + 1] = id .. "=" .. scores[id]
+        end
+        profiles[#profiles + 1] = { name = "fuzz " .. k .. " (" .. table.concat(names, " ") .. ")", scores = scores }
+    end
+    local worst, worstName = 0, nil
+    for _, prof in ipairs(profiles) do
+        picks = simulate(90, function(id) return prof.scores[id] or prof.default end, nil, true)
+        ok, missing = allPicked(picks, 1, 21)
+        H.check(ok, prof.name .. ": every drill proposed within 21 days (missing " .. tostring(missing) .. ")")
+        local absent = {}
+        for _, id in ipairs(ORDER) do absent[id] = 0 end
+        for n, day in ipairs(picks) do
+            local a, b, c = day[1].drill, day[2].drill, day[3].drill
+            H.check(a ~= b and b ~= c and a ~= c, prof.name .. ": three different drills on day " .. n)
+            for _, id in ipairs(ORDER) do
+                if inPlan(day, id) then absent[id] = 0 else absent[id] = absent[id] + 1 end
+                if absent[id] > worst then worst, worstName = absent[id], prof.name .. ", " .. id end
+            end
+        end
+    end
+    print(string.format("daily picks: worst run without a drill over %d profiles x 90 days: %d days (%s)",
+        #profiles, worst, tostring(worstName)))
+    H.check(worst <= 21, "no drill goes more than 21 days without being proposed (worst " .. worst .. ")")
 
     ------------------------------------------------------------------------
     -- Drill scene: the per-call attempt hook.
