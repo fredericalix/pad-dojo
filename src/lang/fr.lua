@@ -331,4 +331,5 @@ return {
     ["progress.readonly"] = "Progression enregistrée par une version plus récente :\ncette séance ne sera pas enregistrée",
     ["progress.write_failed"] = "Impossible d'enregistrer la progression\n(elle est gardée jusqu'à la fermeture)",
     ["progress.restored"] = "Progression restaurée depuis la copie de secours\n(le dernier essai peut manquer)",
+    ["progress.unreadable"] = "Le fichier de progression est illisible :\ncette séance ne sera pas enregistrée",
 }

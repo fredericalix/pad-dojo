@@ -264,7 +264,7 @@ function M.install()
                     if f then f:close() return { type = "file" } end
                     return nil
                 end
-                return M.files[n] and { type = "file" } or nil
+                return M.files[n] and { type = "file", size = #M.files[n] } or nil
             end,
             load = function(n) return load(M.files[n], n) end,
             read = function(n)

@@ -318,4 +318,5 @@ return {
     ["progress.readonly"] = "新しいバージョンの Pad Dojo で保存された進捗です：\n今回の練習は保存されません",
     ["progress.write_failed"] = "進捗を保存できませんでした\n（終了するまでは保持されます）",
     ["progress.restored"] = "バックアップから進捗を復元しました\n（最後の1回分が欠けている可能性があります）",
+    ["progress.unreadable"] = "進捗ファイルを読み込めませんでした：\n今回の練習は保存されません",
 }

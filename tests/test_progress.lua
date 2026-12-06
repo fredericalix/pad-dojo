@@ -312,6 +312,76 @@ return function(H, M)
     love.filesystem.write = write
     H.check(M.files["progress.lua"] == before and #P.data.attempts == 2 and notice() == T("progress.write_failed"),
         "backup write fails: main file not replaced, told")
+    -- A newer backup used because the main file is bad or missing: read-only,
+    -- never overwritten.
+    for _, main in ipairs({ "return {", false }) do
+        clear()
+        M.files["progress.lua"] = main or nil
+        M.files["progress.bak.lua"] = "return { version = 4, attempts = {} }"
+        H.boot()
+        P = require("src.progress")
+        rec("tap", 1, 10) rec("tap", 1, 20)
+        H.check(P.readOnly and M.files["progress.bak.lua"] == "return { version = 4, attempts = {} }"
+            and M.files["progress.lua"] == (main or nil) and M.files["progress.bad.lua"] == nil,
+            "newer backup, main " .. (main and "bad" or "missing") .. ": read-only, nothing written")
+    end
+    -- A bad main file whose bytes cannot be read: never overwritten.
+    clear()
+    M.files["progress.lua"] = "return {"
+    local read = love.filesystem.read
+    love.filesystem.read = function(name)
+        if name == "progress.lua" then return nil, "Could not read file" end
+        return read(name)
+    end
+    H.boot()
+    P = require("src.progress")
+    rec("tap", 1, 10)
+    love.filesystem.read = read
+    H.check(P.readOnly and M.files["progress.lua"] == "return {" and M.files["progress.bad.lua"] == nil
+        and #P.data.attempts == 1 and notice() == T("progress.unreadable"), "unreadable bad file: read-only, told")
+    -- The backup of a file this launch wrote comes from memory (no second
+    -- parse), unless the file on disk changed size meanwhile.
+    clear()
+    H.boot()
+    P = require("src.progress")
+    rec("tap", 1, 10)
+    local written, reads = M.files["progress.lua"], 0
+    love.filesystem.read = function(name) reads = reads + 1 return read(name) end
+    rec("tap", 1, 20)
+    love.filesystem.read = read
+    H.check(reads == 0 and M.files["progress.bak.lua"] == written, "backup from the text written last, file not read again")
+    local outside = written:gsub('%["s"%] = 20', '["s"] = 2000')
+    M.files["progress.lua"] = outside
+    rec("tap", 1, 30)
+    H.check(M.files["progress.bak.lua"] == outside, "file changed on disk: backed up from disk")
+    -- Data-safety notices survive the gamepad notice sent after love.load.
+    local function survives(label, key)
+        local pad = H.pad("Pad", true)
+        love.joystickadded(pad)
+        H.check(notice() == T(key), label .. ": still shown after a pad notice")
+        H.frame(150)
+        H.check(notice() == T("notice.pad_on", "Pad"), label .. ": the pad notice comes after")
+        love.joystickremoved(pad) H.frame(150)
+    end
+    clear()
+    M.files["progress.lua"] = "return {"
+    M.files["progress.bak.lua"] = "return { version = 1, attempts = {} }"
+    H.boot()
+    survives("restored", "progress.restored")
+    clear()
+    M.files["progress.lua"] = "return { version = 2, attempts = {} }"
+    H.boot()
+    P = require("src.progress")
+    rec("tap", 1, 10)
+    survives("read-only", "progress.readonly")
+    clear()
+    H.boot()
+    P = require("src.progress")
+    love.filesystem.write = function() return false end
+    rec("tap", 1, 10)
+    love.filesystem.write = write
+    survives("write failed", "progress.write_failed")
+    clear()
     H.check(M.files["save.lua"] == saveBefore, "save.lua untouched by the backup cases")
     clear()
 

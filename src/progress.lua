@@ -45,11 +45,17 @@ local HEADER = "-- Pad Dojo progress (generated automatically)\nreturn "
 
 local badText = nil     -- content of an unreadable file, copied aside before the first save
 local told = {}         -- notice key -> true once shown in this launch
+local readOnlyKey = "progress.readonly"     -- why this launch is read-only
+-- Text of progress.lua as this process last wrote it (nil: not written, or
+-- the last write failed): the next backup is made from it without parsing
+-- the file again, as long as the file on disk still has its size.
+local lastText = nil
 
+-- Important notices: an ordinary one (a pad plugged in) cannot hide them.
 local function tell(key)
     if told[key] then return end
     told[key] = true
-    Scenes.notify(I18n.t(key))
+    Scenes.notify(I18n.t(key), true)
 end
 
 local function fresh()
@@ -113,10 +119,12 @@ local function adopt(raw)
 end
 
 -- Load order: progress.lua; if it is missing or bad, progress.bak.lua (the
--- file as it was before the last save); else fresh data. A newer
--- progress.lua makes this launch read-only and the backup is not used.
+-- file as it was before the last save); else fresh data. A newer file
+-- (main or, when used, backup) makes this launch read-only, and so does a
+-- bad main file whose bytes cannot be read (it could not be copied aside).
 function Progress.load()
-    Progress.readOnly, badText, told = false, nil, {}
+    Progress.readOnly, badText, told, lastText = false, nil, {}, nil
+    readOnlyKey = "progress.readonly"
     Progress.data = fresh()
     local kind, raw = inspect(Progress.FILE)
     if kind == "newer" then
@@ -126,12 +134,17 @@ function Progress.load()
         adopt(raw)
         return
     elseif kind == "bad" then
-        badText = readText(Progress.FILE) or ""
+        badText = readText(Progress.FILE)
+        if not badText then
+            Progress.readOnly, readOnlyKey = true, "progress.unreadable"
+        end
     end
     local bakKind, bak = inspect(Progress.BAK_FILE)
     if bakKind == "valid" then
         adopt(bak)
         tell("progress.restored")
+    elseif bakKind == "newer" then
+        Progress.readOnly = true
     end
 end
 
@@ -149,7 +162,7 @@ end
 -- spoil progress.lua: the previous valid file is in progress.bak.lua.
 function Progress.save()
     if Progress.readOnly then
-        tell("progress.readonly")
+        tell(readOnlyKey)
         return false
     end
     if badText then
@@ -159,11 +172,19 @@ function Progress.save()
     end
     -- The bytes on disk, only when they are a valid progress file: a bad
     -- file never replaces the backup.
-    if inspect(Progress.FILE) == "valid" then
-        local text = readText(Progress.FILE)
-        if not text or not write(Progress.BAK_FILE, text) then return failed() end
+    local info = love.filesystem.getInfo(Progress.FILE)
+    local backup
+    if lastText and info and info.size == #lastText then
+        backup = lastText
+    elseif info and inspect(Progress.FILE) == "valid" then
+        backup = readText(Progress.FILE)
+        if not backup then return failed() end
     end
-    if not write(Progress.FILE, HEADER .. Serial.encode(Progress.data, 2) .. "\n") then return failed() end
+    lastText = nil
+    if backup and not write(Progress.BAK_FILE, backup) then return failed() end
+    local text = HEADER .. Serial.encode(Progress.data, 2) .. "\n"
+    if not write(Progress.FILE, text) then return failed() end
+    lastText = text
     return true
 end
 

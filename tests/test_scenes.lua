@@ -245,6 +245,27 @@ return function(H, M)
         { ghost = true, overlay = function() overlaid = true end })
     H.check(overlaid and M.drawCalls() > calls, "renderer: ghost player and overlay draw")
 
+    -- Notices: a new one replaces the current one, but not an important one,
+    -- which is shown for its full time; notices sent meanwhile wait.
+    H.boot()
+    local S = require("src.scenes")
+    local function text() return (S.notice()) end
+    S.notify("a") S.notify("b")
+    H.check(text() == "b", "notices: the latest ordinary one shows")
+    S.notify("keep", true) S.notify("c") S.notify("keep2", true)
+    for i = 1, 5 do S.notify("x" .. i) end
+    H.check(text() == "keep", "notices: an important one is not replaced")
+    H.frame(149) H.check(text() == "keep", "notices: shown for its full time")
+    H.frame(1) H.check(text() == "c", "notices: then the next one in order")
+    H.frame(1) S.notify("d") H.check(text() == "d", "notices: an ordinary one still replaces an ordinary one")
+    H.frame(150) H.check(text() == "keep2", "notices: the waiting important one")
+    H.frame(150) H.check(text() == "x1", "notices: queue in order (1)")
+    H.frame(150) H.check(text() == "x2", "notices: queue in order (2)")
+    H.frame(150) H.check(text() == nil, "notices: the queue keeps four, the rest is dropped")
+    S.notify("e") S.notify("f", true)
+    H.check(text() == "f", "notices: an important one replaces an ordinary one")
+    H.frame(150)
+
     -- Leave a fresh save and a windowed mode for the files that follow.
     M.files["save.lua"], M.window.fullscreen = nil, false
 end

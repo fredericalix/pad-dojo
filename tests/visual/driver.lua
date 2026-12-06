@@ -293,6 +293,61 @@ function SCENARIOS.drill()
     quit()
 end
 
+-- A full progress history under LuaJIT: Progress.MAX realistic attempts
+-- (every drill, level and layout, three measures, distinct times): the
+-- encoding and the write timed apart, then saved twice (the second save
+-- backs up the first file from memory), loaded back, and saved once more
+-- (that backup is validated from disk). Prints the times and the file
+-- size; any mismatch raises (exit status 3).
+function SCENARIOS.progresscap()
+    wait(1.0)
+    at(function()
+        local Progress, Drills = require("src.progress"), require("src.drills")
+        local ids, list, seed = Drills.ORDER, {}, 12345
+        local function rand(n)
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            return seed % n
+        end
+        local base = os.time() - Progress.MAX * 3600
+        for i = 1, Progress.MAX do
+            list[i] = {
+                t = base + i * 3600 + rand(600), d = ids[rand(#ids) + 1], l = rand(3) + 1, s = rand(101),
+                h = rand(6), p = rand(4) + 1, src = (rand(4) == 0) and "daily" or "free",
+                m = { good = rand(30), total = 30, rate = rand(1000) / 7 },
+            }
+        end
+        Progress.data.attempts = list
+        local usual = Progress.usual("tap", 1, 1)
+        -- The parts of a save: encoding, then writing the text.
+        local e0 = love.timer.getTime()
+        local text = require("src.serial").encode(Progress.data, 2)
+        local e1 = love.timer.getTime()
+        assert(love.filesystem.write("progresscap-write.lua", text), "scratch write failed")
+        local e2 = love.timer.getTime()
+        print(string.format("progresscap: encode %.1f ms, write %.1f ms", (e1 - e0) * 1000, (e2 - e1) * 1000))
+        local t0 = love.timer.getTime()
+        assert(Progress.save(), "first save failed")
+        local t1 = love.timer.getTime()
+        assert(Progress.save(), "second save failed")
+        local t2 = love.timer.getTime()
+        Progress.load()
+        local t3 = love.timer.getTime()
+        local n = #Progress.data.attempts
+        assert(not Progress.readOnly and n == Progress.MAX, "reloaded " .. n .. " of " .. Progress.MAX .. " attempts")
+        assert(Progress.usual("tap", 1, 1) == usual, "usual score changed: " .. tostring(usual) .. " -> "
+            .. tostring(Progress.usual("tap", 1, 1)))
+        assert(love.filesystem.getInfo(Progress.BAK_FILE), "no backup written")
+        -- First save after a load: the file on disk is parsed to validate it.
+        assert(Progress.save(), "save after load failed")
+        local t4 = love.timer.getTime()
+        print(string.format("progresscap: %d attempts, file %d bytes, first save %.1f ms, second save (backup from memory) %.1f ms, "
+            .. "load %.1f ms, save after load (backup validated from disk) %.1f ms",
+            n, love.filesystem.getInfo(Progress.FILE).size, (t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000, (t4 - t3) * 1000))
+    end)
+    wait(0.5) shot("home")
+    quit()
+end
+
 local function known()
     local names = {}
     for name in pairs(SCENARIOS) do names[#names + 1] = name end

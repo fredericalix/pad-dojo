@@ -8,18 +8,22 @@
 -- reaches the scene's keypressed instead (text entry, remapping...).
 -- A switch starts a short fade from black; input is never blocked by it.
 -- The manager also shows short notices at the bottom of the playfield, for
--- every scene (drawn by Render.finish).
+-- every scene (drawn by Render.finish). A new notice replaces the current
+-- one, except an important one (data safety): it is shown for its full
+-- time, and notices sent meanwhile wait in a short queue.
 local Scenes = {
     fade = 1,   -- 0..1, 1 = fully visible
 }
 
 local FADE_STEPS = 9
 local NOTICE_TICKS = 150
+local QUEUE_MAX = 4
 
 local registry = {}
 local current, currentName
 local fadeTicks = FADE_STEPS
-local noticeText, noticeTicks = nil, 0
+local noticeText, noticeTicks, noticeImportant = nil, 0, false
+local waiting = {}      -- { text, important } behind an important notice
 
 -- Calls `scene[method](scene, ...)` on the current scene if it has it.
 local function call(method, ...)
@@ -49,9 +53,18 @@ function Scenes.current()
     return current, currentName
 end
 
+local function show(text, important)
+    noticeText, noticeTicks, noticeImportant = text, NOTICE_TICKS, important == true
+end
+
 -- Shows `text` (may hold one line break) for a couple of seconds.
-function Scenes.notify(text)
-    noticeText, noticeTicks = text, NOTICE_TICKS
+-- `important`: no later notice replaces it before its time is up.
+function Scenes.notify(text, important)
+    if noticeTicks > 0 and noticeImportant then
+        if #waiting < QUEUE_MAX then waiting[#waiting + 1] = { text, important } end
+        return
+    end
+    show(text, important)
 end
 
 -- The notice being shown and its opacity (it fades out at the end), or nil.
@@ -65,7 +78,13 @@ function Scenes.step()
         fadeTicks = fadeTicks + 1
         Scenes.fade = fadeTicks / FADE_STEPS
     end
-    if noticeTicks > 0 then noticeTicks = noticeTicks - 1 end
+    if noticeTicks > 0 then
+        noticeTicks = noticeTicks - 1
+        if noticeTicks == 0 and #waiting > 0 then
+            local nextOne = table.remove(waiting, 1)
+            show(nextOne[1], nextOne[2])
+        end
+    end
     call("step")
 end
 

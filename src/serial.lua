@@ -17,49 +17,91 @@ local function number(v)
     return string.format("%.17g", v)
 end
 
-local function sortedKeys(t)
+local function before(a, b)
+    local ta, tb = type(a), type(b)
+    if ta == tb then return a < b end
+    return ta == "number"
+end
+
+-- Keys in writing order: a sequence 1..n as it is, otherwise sorted
+-- (numbers first). Keys that are neither numbers nor strings are skipped.
+local function orderedKeys(t)
     local keys = {}
     for k in pairs(t) do
         local kt = type(k)
         if kt == "number" or kt == "string" then keys[#keys + 1] = k end
     end
-    table.sort(keys, function(a, b)
-        if type(a) == type(b) then return a < b end
-        return type(a) == "number"
-    end)
+    local n = #t
+    if #keys == n then
+        local sequence = true
+        for i = 1, n do
+            if t[i] == nil then sequence = false break end
+        end
+        if sequence then
+            for i = 1, n do keys[i] = i end
+            return keys
+        end
+    end
+    table.sort(keys, before)
     return keys
 end
 
-local function encode(v, indent, depth, inlineDepth)
+-- Appends the text of `v` to `out` (one buffer for the whole value).
+-- `cache` holds the text of strings already written: "[key] = " for keys,
+-- the quoted string for values (drill ids and sources repeat a lot).
+local function encode(out, v, indent, depth, inlineDepth, cache)
     local t = type(v)
     if t == "table" then
-        local keys = sortedKeys(v)
+        local keys = orderedKeys(v)
         local inline = inlineDepth and depth >= inlineDepth
-        local out = {}
-        for _, k in ipairs(keys) do
-            local ks = (type(k) == "number") and number(k) or string.format("%q", k)
-            out[#out + 1] = "[" .. ks .. "] = " .. encode(v[k], indent .. "  ", depth + 1, inlineDepth)
-        end
+        local inner = inline and indent or indent .. "  "
         if inline then
-            if #out == 0 then return "{}" end
-            return "{ " .. table.concat(out, ", ") .. " }"
+            if #keys == 0 then out[#out + 1] = "{}" return end
+            out[#out + 1] = "{ "
+        else
+            out[#out + 1] = "{\n"
         end
-        local lines = { "{\n" }
-        for _, item in ipairs(out) do lines[#lines + 1] = indent .. "  " .. item .. ",\n" end
-        lines[#lines + 1] = indent .. "}"
-        return table.concat(lines)
+        for i, k in ipairs(keys) do
+            local ks
+            if type(k) == "number" then
+                ks = "[" .. number(k) .. "] = "
+            else
+                ks = cache.keys[k]
+                if not ks then
+                    ks = "[" .. string.format("%q", k) .. "] = "
+                    cache.keys[k] = ks
+                end
+            end
+            if inline then
+                if i > 1 then out[#out + 1] = ", " end
+            else
+                out[#out + 1] = inner
+            end
+            out[#out + 1] = ks
+            encode(out, v[k], inner, depth + 1, inlineDepth, cache)
+            if not inline then out[#out + 1] = ",\n" end
+        end
+        out[#out + 1] = inline and " }" or indent .. "}"
     elseif t == "string" then
-        return string.format("%q", v)
+        local text = cache.values[v]
+        if not text then
+            text = string.format("%q", v)
+            cache.values[v] = text
+        end
+        out[#out + 1] = text
     elseif t == "number" then
-        return number(v)
+        out[#out + 1] = number(v)
     elseif t == "boolean" then
-        return tostring(v)
+        out[#out + 1] = tostring(v)
+    else
+        out[#out + 1] = "nil"
     end
-    return "nil"
 end
 
 function Serial.encode(value, inlineDepth)
-    return encode(value, "", 0, inlineDepth)
+    local out = {}
+    encode(out, value, "", 0, inlineDepth, { keys = {}, values = {} })
+    return table.concat(out)
 end
 
 -- LuaJIT (Lua 5.1): love.filesystem.load, then setfenv. Lua 5.2+ (the
