@@ -317,4 +317,5 @@ return {
     ["result.best"] = "New best",
     ["progress.readonly"] = "Progress saved by a newer version of Pad Dojo:\nthis session will not be saved",
     ["progress.write_failed"] = "Progress could not be saved\n(it is kept until you quit)",
+    ["progress.restored"] = "Progress restored from the backup copy\n(the last attempt may be missing)",
 }

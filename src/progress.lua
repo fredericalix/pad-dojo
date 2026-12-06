@@ -16,9 +16,12 @@
 -- Fields this version does not know are kept as they are.
 --
 -- Safety: a file from a newer version is never written (readOnly: this
--- launch keeps its progress in memory only); a file that cannot be read is
--- copied to progress.bad.lua before the first save replaces it; a failed
--- write keeps the data in memory. Each case is told once per launch.
+-- launch keeps its progress in memory only); before each save the valid
+-- file on disk is copied to progress.bak.lua, which is loaded when
+-- progress.lua is missing or bad (an interrupted write costs at most the
+-- last change); a file that cannot be read is copied to progress.bad.lua
+-- before the first save replaces it; a failed write keeps the data in
+-- memory. Each case is told once per launch.
 local Serial = require("src.serial")
 local Grading = require("src.grading")
 local Drills = require("src.drills")
@@ -28,6 +31,7 @@ local I18n = require("src.i18n")
 
 local Progress = {
     FILE = "progress.lua",
+    BAK_FILE = "progress.bak.lua",
     BAD_FILE = "progress.bad.lua",
     MAX = 5000,
     VERSION = 1,
@@ -80,21 +84,27 @@ end
 -- File
 ----------------------------------------------------------------------------
 
-function Progress.load()
-    Progress.readOnly, badText, told = false, nil, {}
-    Progress.data = fresh()
-    local fs = love.filesystem
-    if not fs.getInfo(Progress.FILE) then return end
-    local raw = Serial.read(Progress.FILE)
+-- What a data file holds: "missing", "newer" (a later version), "bad"
+-- (unreadable or malformed) or "valid", with its value when valid.
+local function inspect(name)
+    if not love.filesystem.getInfo(name) then return "missing" end
+    local raw = Serial.read(name)
     if type(raw) == "table" and type(raw.version) == "number" and raw.version > Progress.VERSION then
-        Progress.readOnly = true
-        return
+        return "newer"
     end
     if type(raw) ~= "table" or raw.version ~= Progress.VERSION or type(raw.attempts) ~= "table" then
-        local ok, text = pcall(fs.read, Progress.FILE)
-        badText = (ok and type(text) == "string") and text or ""
-        return
+        return "bad"
     end
+    return "valid", raw
+end
+
+local function readText(name)
+    local ok, text = pcall(love.filesystem.read, name)
+    return (ok and type(text) == "string") and text or nil
+end
+
+-- Unknown fields are kept; missing tables are created.
+local function adopt(raw)
     for _, name in ipairs({ "tutorials", "badges", "days" }) do
         if type(raw[name]) ~= "table" then raw[name] = {} end
     end
@@ -102,12 +112,41 @@ function Progress.load()
     Progress.data = raw
 end
 
+-- Load order: progress.lua; if it is missing or bad, progress.bak.lua (the
+-- file as it was before the last save); else fresh data. A newer
+-- progress.lua makes this launch read-only and the backup is not used.
+function Progress.load()
+    Progress.readOnly, badText, told = false, nil, {}
+    Progress.data = fresh()
+    local kind, raw = inspect(Progress.FILE)
+    if kind == "newer" then
+        Progress.readOnly = true
+        return
+    elseif kind == "valid" then
+        adopt(raw)
+        return
+    elseif kind == "bad" then
+        badText = readText(Progress.FILE) or ""
+    end
+    local bakKind, bak = inspect(Progress.BAK_FILE)
+    if bakKind == "valid" then
+        adopt(bak)
+        tell("progress.restored")
+    end
+end
+
 local function write(name, text)
     local ok, done = pcall(love.filesystem.write, name, text)
     return ok and done
 end
 
--- Returns true when the file was written.
+local function failed()
+    tell("progress.write_failed")
+    return false
+end
+
+-- Returns true when the file was written. An interrupted write can only
+-- spoil progress.lua: the previous valid file is in progress.bak.lua.
 function Progress.save()
     if Progress.readOnly then
         tell("progress.readonly")
@@ -115,16 +154,16 @@ function Progress.save()
     end
     if badText then
         -- Never replace an unreadable file before a copy of it exists.
-        if not write(Progress.BAD_FILE, badText) then
-            tell("progress.write_failed")
-            return false
-        end
+        if not write(Progress.BAD_FILE, badText) then return failed() end
         badText = nil
     end
-    if not write(Progress.FILE, HEADER .. Serial.encode(Progress.data, 2) .. "\n") then
-        tell("progress.write_failed")
-        return false
+    -- The bytes on disk, only when they are a valid progress file: a bad
+    -- file never replaces the backup.
+    if inspect(Progress.FILE) == "valid" then
+        local text = readText(Progress.FILE)
+        if not text or not write(Progress.BAK_FILE, text) then return failed() end
     end
+    if not write(Progress.FILE, HEADER .. Serial.encode(Progress.data, 2) .. "\n") then return failed() end
     return true
 end
 

@@ -1,7 +1,11 @@
 -- Progress store (attempt history, usual grades, belts, training time) and
 -- the serialiser shared with the profiles' save file.
 return function(H, M)
-    M.files["progress.lua"], M.files["progress.bad.lua"] = nil, nil
+    -- The main file, its backup and the copy of a bad file.
+    local function clear()
+        M.files["progress.lua"], M.files["progress.bak.lua"], M.files["progress.bad.lua"] = nil, nil, nil
+    end
+    clear()
     H.boot()
     local P, G = require("src.progress"), require("src.grading")
     local now = 1765000000   -- fixed clock
@@ -38,6 +42,7 @@ return function(H, M)
     rec("tap", 1, 1) H.check(#P.data.attempts == P.MAX, "history capped")
     -- Review focus 1: bad files.
     local save = M.files["save.lua"]
+    M.files["progress.bak.lua"] = nil   -- no backup to restore from
     for _, bad in ipairs({ "not lua", "return 42", "error('boom')", "return { attempts = 3 }" }) do
         M.files["progress.lua"] = bad H.boot()
         P = require("src.progress")
@@ -48,7 +53,7 @@ return function(H, M)
     rec("tap", 1, 10)
     H.check(P.readOnly and M.files["progress.lua"] == "return { version = 99, attempts = {} }", "newer file never overwritten")
     H.check(M.files["save.lua"] == save, "save.lua untouched")
-    M.files["progress.lua"] = nil
+    clear()
     -- Serial keys.
     local S = require("src.serial")
     H.check(S.encode({ ["2026-12-05"] = 1 }):find('["2026-12-05"]', 1, true) ~= nil, "date keys quoted")
@@ -78,7 +83,7 @@ return function(H, M)
     H.frame(200) rec("tap", 1, 10) P.addTime(30) P.sawTutorial("reach")
     H.check(notice() == nil and P.hasSeen("reach"), "read-only: told once")
     H.check(M.files["progress.lua"] == "return { version = 2, attempts = {} }", "read-only: still never written")
-    M.files["progress.lua"] = nil
+    clear()
 
     -- A failed write never crashes and is told once; the data stays.
     H.boot()
@@ -97,6 +102,7 @@ return function(H, M)
 
     -- Unknown fields of a valid file are kept; missing tables are created;
     -- malformed attempts are skipped, not deleted.
+    clear()
     M.files["progress.lua"] = [[return { version = 1, future = { x = 1 }, attempts = {
         { t = 1, d = "tap", l = 1, s = 80, p = 1 }, { d = "tap" }, 7, { t = 2, d = "tap", l = 1, s = "x", p = 1 },
         { t = 3, d = "tap", l = 1, s = 90, p = 1 }, { t = 4, d = "tap", l = 1, s = 85, p = 1 } } }]]
@@ -110,7 +116,7 @@ return function(H, M)
     P = require("src.progress")
     H.check(#P.data.attempts == 7 and P.data.future.x == 1, "and still there after a save")
     H.check(P.count("tap") == 6 and P.lastTime("reach") == nil, "count and last time")
-    M.files["progress.lua"] = nil
+    clear()
 
     -- Exam records never count toward belts; daily attempts do count.
     H.boot()
@@ -145,7 +151,7 @@ return function(H, M)
     P.data.days = {}
     for d in pairs(seen) do P.data.days[d] = 1 end
     H.check(P.streak() == n and n >= 399, "streak walks every calendar day")
-    M.files["progress.lua"] = nil
+    clear()
 
     -- Serial: round trip of nested data, numbers of every kind.
     local value = { a = { 1, 2.5, -3, 1e300, "x\n\"y\"" }, [10] = true, b = false, ["k-1"] = { [2] = "z" },
@@ -207,7 +213,7 @@ return function(H, M)
     H.check(cells[2][1] == "A" and cells[2][2] == 0.4, "L2: best grade, dimmed")
     H.check(cells[3][1] == nil and cells[3][2] == 1, "L3: neutral cell")
     H.check(Library.nextDrill() == "reach", "next drill: the first never attempted")
-    M.files["progress.lua"] = nil
+    clear()
 
     -- Free play: a finished session adds its length; one cut short adds nothing.
     H.freeplay()
@@ -219,7 +225,95 @@ return function(H, M)
     H.check(P.data.days[P.today()] == nil, "a session cut short adds no time")
     while A.game.phase == "run" do H.frame(20) end
     H.check(P.data.days[P.today()] == A.game.duration and A.game.duration > 0, "a finished session adds its length")
+    clear()
+
+    -- Backup against interrupted writes: before each save, the valid file on
+    -- disk goes to progress.bak.lua; a missing or bad main file falls back
+    -- on it. save.lua is never touched.
+    clear()
+    local function attempts(name)
+        local v = S.read(name)
+        return type(v) == "table" and type(v.attempts) == "table" and #v.attempts or nil
+    end
+    H.boot()
+    require("src.profiles").save()
+    local saveBefore = M.files["save.lua"]
+    H.check(saveBefore ~= nil, "save.lua present")
+    P = require("src.progress")
+    rec("tap", 1, 50)
+    H.check(M.files["progress.bak.lua"] == nil, "first save: nothing to back up")
+    local first = M.files["progress.lua"]
+    rec("tap", 1, 60)
+    H.check(M.files["progress.bak.lua"] == first and attempts("progress.bak.lua") == 1,
+        "second save: the backup holds the file with one attempt, byte for byte")
+    for i = 3, 9 do rec("tap", 1, 60 + i) end
+    H.check(attempts("progress.lua") == 9 and attempts("progress.bak.lua") == 8, "nine saved, eight in the backup")
+    -- A write cut in the middle.
+    local full = M.files["progress.lua"]
+    local cut = full:sub(1, math.floor(#full / 2))
+    M.files["progress.lua"] = cut
+    H.boot()
+    P = require("src.progress")
+    H.check(#P.data.attempts == 8 and not P.readOnly and notice() == T("progress.restored"), "truncated file: eight attempts from the backup, told")
+    H.check(M.files["progress.lua"] == cut, "nothing written by loading")
+    rec("tap", 1, 99)
+    H.check(M.files["progress.bad.lua"] == cut, "the truncated file is kept as progress.bad.lua")
+    H.check(attempts("progress.bak.lua") == 8, "a bad file never replaces the backup")
+    H.check(attempts("progress.lua") == 9, "the next save leaves a valid main file")
+    H.boot()
+    P = require("src.progress")
+    H.check(#P.data.attempts == 9 and P.data.attempts[9].s == 99 and notice() == nil, "and it loads without the backup")
+    -- Main file missing: the backup.
     M.files["progress.lua"] = nil
+    H.boot()
+    P = require("src.progress")
+    H.check(#P.data.attempts == 8 and notice() == T("progress.restored"), "missing file: the backup")
+    rec("tap", 1, 98)
+    H.check(attempts("progress.lua") == 9 and attempts("progress.bak.lua") == 8, "saved again from the backup's state")
+    -- A truncated backup next to a valid main file is ignored, then replaced.
+    local bak = M.files["progress.bak.lua"]
+    M.files["progress.bak.lua"] = bak:sub(1, math.floor(#bak / 2))
+    H.boot()
+    P = require("src.progress")
+    H.check(#P.data.attempts == 9 and notice() == nil, "bad backup ignored")
+    rec("tap", 1, 97)
+    H.check(attempts("progress.bak.lua") == 9 and attempts("progress.lua") == 10, "the backup is valid again after a save")
+    -- Both bad: fresh data, no crash; the bad main file is kept aside.
+    M.files["progress.lua"], M.files["progress.bad.lua"] = "return {", nil
+    M.files["progress.bak.lua"] = "return 42"
+    H.boot()
+    P = require("src.progress")
+    H.check(#P.data.attempts == 0 and not P.readOnly and notice() == nil, "both bad: fresh data")
+    rec("tap", 1, 10)
+    H.check(M.files["progress.bad.lua"] == "return {" and M.files["progress.bak.lua"] == "return 42"
+        and attempts("progress.lua") == 1, "both bad: main copied aside, backup left alone")
+    -- Newer main file: read-only, the backup is neither used nor touched.
+    rec("tap", 1, 20)
+    local valid = M.files["progress.bak.lua"]
+    H.check(attempts("progress.bak.lua") == 1, "valid backup")
+    M.files["progress.lua"] = "return { version = 3, attempts = {} }"
+    H.boot()
+    P = require("src.progress")
+    rec("tap", 1, 30)
+    H.check(P.readOnly and #P.data.attempts == 1 and M.files["progress.bak.lua"] == valid
+        and M.files["progress.lua"] == "return { version = 3, attempts = {} }", "newer file: backup unused and untouched")
+    -- A failed backup write leaves the main file as it was.
+    clear()
+    H.boot()
+    P = require("src.progress")
+    rec("tap", 1, 40)
+    local before = M.files["progress.lua"]
+    local write = love.filesystem.write
+    love.filesystem.write = function(name, text)
+        if name == "progress.bak.lua" then return false, "disk full" end
+        return write(name, text)
+    end
+    rec("tap", 1, 41)
+    love.filesystem.write = write
+    H.check(M.files["progress.lua"] == before and #P.data.attempts == 2 and notice() == T("progress.write_failed"),
+        "backup write fails: main file not replaced, told")
+    H.check(M.files["save.lua"] == saveBefore, "save.lua untouched by the backup cases")
+    clear()
 
     -- save.lua: same text as the serialiser it came from (legacy copy below).
     local function number(v)

@@ -2,7 +2,7 @@
 -- library: the flow, what is reported, and navigation with the pad alone and
 -- the keyboard alone.
 return function(H, M)
-    M.files["progress.lua"] = nil
+    M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
     H.boot()
     local Scenes, Drill = require("src.scenes"), require("src.scenes.drill")
     local got = {}
@@ -107,7 +107,7 @@ return function(H, M)
     Scenes.switch("drill", { drill = "tap", level = 1 })
     H.check(Scenes.current().phase == "countdown" and require("src.progress").hasSeen("tap"),
         "tutorial read in an earlier launch: straight to the countdown")
-    M.files["progress.lua"] = nil
+    M.files["progress.lua"], M.files["progress.bak.lua"] = nil, nil
 
     -- Library, keyboard alone with Fire and Focus unbound: home row 2, the
     -- recommended drill selected, level changed, started, tutorial left.
