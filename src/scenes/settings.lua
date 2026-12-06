@@ -1,6 +1,8 @@
 -- Settings scene: what free play's pause menu offers (profiles, bindings,
--- session options, rotation, language, records) plus glow and fullscreen.
+-- session options, rotation, language, records) plus glow, sound and
+-- fullscreen.
 -- The setting changes themselves are in src/actions.lua.
+local Audio = require("src.audio")
 local Actions = require("src.actions")
 local Glow = require("src.glow")
 local Input = require("src.input")
@@ -14,7 +16,7 @@ local Recap = require("src.recap")
 
 local T = I18n.t
 
-local Settings = {}
+local Settings = { music = "menu" }
 
 local function settings() return Profiles.data.settings end
 
@@ -23,6 +25,7 @@ local function settings() return Profiles.data.settings end
 ----------------------------------------------------------------------------
 
 local armed = false   -- pending confirmation before clearing the records
+local CARD_GAP = 24   -- room kept between the list's card and the footer
 
 local function cycle(fn)
     return function(dir) fn(dir or 1) end
@@ -74,6 +77,16 @@ Settings.list = Ui.List.new({
         action = cycle(Actions.cycleGlow),
     },
     {
+        id = "settings.sfx", adjust = true,
+        value = function() return T("volume." .. settings().sfx) end,
+        action = cycle(Actions.cycleSfx),
+    },
+    {
+        id = "settings.music", adjust = true,
+        value = function() return T("volume." .. settings().music) end,
+        action = cycle(Actions.cycleMusic),
+    },
+    {
         id = "settings.language", adjust = true,
         value = function() return I18n.NAMES[I18n.lang] end,
         action = cycle(Actions.cycleLanguage),
@@ -104,6 +117,7 @@ end
 
 local function nav(cmd)
     if not cmd then return end
+    Audio.ui(cmd)
     if cmd == "back" then
         Scenes.switch("home")
         return
@@ -130,9 +144,11 @@ function Settings:draw()
     local L = Render.begin()
     Ui.page()
     Ui.title("settings.title")
+    -- The list is long: its rows shrink so that the card ends above the footer.
     local n = #Settings.list.items
-    Ui.card(Ui.CARD_X, Ui.TOP, Ui.CARD_W, n * Ui.ROW_H + 16)
-    Settings.list:draw(Ui.MARGIN, Ui.TOP + 8, Ui.CARD_W - 16, Ui.ROW_H)
+    local rowH = math.min(Ui.ROW_H, math.floor((Ui.FOOTER_Y - CARD_GAP - Ui.TOP - 16) / n))
+    Ui.card(Ui.CARD_X, Ui.TOP, Ui.CARD_W, n * rowH + 16)
+    Settings.list:draw(Ui.MARGIN, Ui.TOP + 8, Ui.CARD_W - 16, rowH)
     Ui.footer({ T("ui.help_adjust"), T("ui.help_back") })
     Render.finish(L, { state = T("panel.state_settings"), lines = Recap.summary(), note = Recap.weekNote() })
 end

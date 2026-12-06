@@ -13,6 +13,7 @@
 -- scene again the same day shows the summary: one session per day.
 -- enter args: summary (true: show the plan just finished, even when it
 -- began on an earlier day).
+local Audio = require("src.audio")
 local Daily = require("src.daily")
 local Drills = require("src.drills")
 local Grading = require("src.grading")
@@ -32,6 +33,7 @@ local C = Gfx.C
 local lg = love.graphics
 
 local Scene = {
+    music = "menu",
     page = "overview",      -- "overview" or "summary"
     plan = nil,
 }
@@ -99,6 +101,7 @@ end
 
 local function nav(cmd)
     if not cmd then return end
+    Audio.ui(cmd)
     if Scene.page == "summary" then
         if cmd == "confirm" or cmd == "back" then Scenes.switch("home") end
     elseif cmd == "confirm" then

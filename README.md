@@ -16,9 +16,10 @@ the controller. It has two halves:
   on leverless (all-button) controllers: timed sessions, bullet patterns or
   enemy waves, and a table comparing four layout profiles.
 
-It is written for LÖVE 11.5 in pure Lua, with no images and no sound: everything
-is drawn with simple shapes. The interface is available in English, French and
-Japanese; the only bundled asset is the Japanese font.
+It is written for LÖVE 11.5 in pure Lua, with no images and no sound samples:
+everything is drawn with simple shapes, and the sound effects are computed by
+the program. The interface is available in English, French and Japanese; the
+bundled assets are the Japanese font and the music.
 
 ![An attempt in progress at the "Static and aimed" drill, level 2: the ship weaves through two fixed fans of green bullets while pink aimed shots follow it; the panel on the right shows the time left, the hits taken and the state of every button](docs/images/drill.png)
 
@@ -390,6 +391,8 @@ They can be rebound just like the controller inputs.
 | Seed | free play's seed |
 | Screen rotation (TATE) | none, 90° clockwise, 90° counter-clockwise; rotated, the panel moves under the playfield |
 | Glow | off, low, high (see below) |
+| Sound effects | off, low, medium, high (see below) |
+| Music | off, low, medium, high (see below) |
 | Language | English, French, Japanese |
 | Fullscreen | on, off |
 | Clear profile records | clears the free-play records of the active profile (training progress is kept) |
@@ -402,6 +405,28 @@ off, and a bloom around the bright shapes. **Low** uses one soft, wide bloom;
 directly. Text is never blurred, and the game plays the same with glow off.
 If the graphics card cannot create the shaders or canvases, the setting shows
 "unavailable" and the game runs without glow.
+
+### Sound
+
+Sound effects and music each have their own level: off, low, medium (the
+default) or high.
+
+- **Sound effects** are computed by the program at launch, in the manner of
+  8-bit sound chips; there is no sound file. In a game: your shots, an enemy
+  destroyed, a hit taken, a bomb, a graze, and a chime when a drill counts a
+  success (a gate cleared, a mark held). Around it: the countdown, the end of
+  an attempt (a fanfare when it earns a badge) and the menus.
+- **Music** changes with the screen: one track for the menus, one for the
+  drills, one for free play and one for the daily exam. A track fades out
+  before the next one fades in, and the music is lowered while the game is
+  paused.
+
+The music is four synthwave tracks by MintoDog, published under CC0: see
+[`assets/music/CREDITS.md`](assets/music/CREDITS.md).
+
+Sound never changes a run: the game plays and scores the same with sound on,
+off, or without an audio device, in which case it simply runs silent. A
+missing music file only makes its screens silent.
 
 ## Languages (F12)
 
@@ -497,10 +522,11 @@ tests/visual.sh <scenario>
 
 The screenshots are copied to `/tmp/paddojo-shots/<scenario>/`. The scenarios
 are defined in `tests/visual/driver.lua`: `freeplay`, `glow`, `drill`,
-`progresscap`, `progress`, `daily`, `readme` (the screenshot at the top of this
+`progresscap`, `progress`, `daily`, `audio` (checks that the effects are built
+and that the four tracks play), `readme` (the screenshot at the top of this
 file, `docs/images/drill.png`), and `all`, which shows every screen in the
 three languages, with and without rotation. Set `LOVE_BIN` to use another LÖVE
-executable.
+executable. The visual checks are silent: the driver mutes the output.
 
 ## Packages
 
@@ -569,11 +595,14 @@ The packages keep the LÖVE icon, and they are not signed or notarized.
 | `src/serial.lua` | data files written as Lua tables |
 | `src/render.lua` | scaling, rotation, playfield, overlays |
 | `src/glow.lua` | glow post-process |
+| `src/audio.lua` | sound effects and music: levels, music of each screen, fades |
+| `src/synth.lua` | recipes of the sound effects and their synthesis |
 | `src/panel.lua` | information panel |
 | `src/ui.lua` | shared interface components |
 | `src/gfx.lua` | palette, fonts, text and line breaking |
 | `src/i18n.lua`, `src/lang/` | interface strings in the three languages |
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
+| `assets/music/` | the four music tracks and their credits |
 | `docs/images/` | the logo and the screenshot of this file |
 | `tools/logo.py` | draws the pixel-art logo (`docs/images/logo.png`) |
 | `tests/` | test runner, fake `love` module, test files, visual checks |
@@ -586,5 +615,7 @@ The packages keep the LÖVE icon, and they are not signed or notarized.
 Pad Dojo is released under the BSD 3-Clause License: see [LICENSE](LICENSE).
 
 The Noto Sans JP font in `assets/fonts/` is under the SIL Open Font License
-(`assets/fonts/OFL.txt`). The packages also contain LÖVE, which has its own
-licence (zlib, with the licences of its libraries); they carry both texts.
+(`assets/fonts/OFL.txt`). The music in `assets/music/` is by MintoDog, under
+CC0 (`assets/music/CREDITS.md`). The packages also contain LÖVE, which has its own
+licence (zlib, with the licences of its libraries); they carry these texts
+and the music credits.

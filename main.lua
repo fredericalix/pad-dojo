@@ -1,5 +1,5 @@
 -- Pad Dojo: LÖVE callbacks, 60 Hz fixed-step loop, the global keys (F11
--- fullscreen, F12 language) and gamepad notices; everything else goes to the
+-- fullscreen, F12 language), the music of each scene and gamepad notices; everything else goes to the
 -- current scene. The program starts on the home screen.
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -11,6 +11,7 @@ local Scenes = require("src.scenes")
 local Home = require("src.scenes.home")
 local Settings = require("src.scenes.settings")
 local Actions = require("src.actions")
+local Audio = require("src.audio")
 local Freeplay = require("src.scenes.freeplay")
 local Drill = require("src.scenes.drill")
 local Library = require("src.scenes.drills")
@@ -35,6 +36,8 @@ function love.load()
     I18n.japaneseAvailable = Gfx.loadJapaneseFont()
     -- Glow shaders: if they do not compile, the game runs without glow.
     Glow.init()
+    -- Sound effects and music: without an audio device, the game runs silent.
+    Audio.load()
     if not I18n.set(Profiles.data.settings.lang) then
         Profiles.data.settings.lang = I18n.lang
     end
@@ -66,6 +69,9 @@ function love.update(dt)
         acc = acc - STEP
         steps = steps + 1
         Scenes.step()
+        -- The music follows the scene on screen.
+        Audio.follow((Scenes.current()))
+        Audio.step()
     end
     if acc > STEP then acc = 0 end
 end

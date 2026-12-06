@@ -20,6 +20,7 @@
 -- (count + 1), so a recorded layout never comes back, across visits and
 -- launches (a run abandoned without a record may be dealt again); its
 -- demonstration uses seed number 0, which no run uses.
+local Audio = require("src.audio")
 local Drills = require("src.drills")
 local Game = require("src.game")
 local Grading = require("src.grading")
@@ -51,7 +52,11 @@ local Drill = {
     onAttempt = nil,
     phase = nil,
     game = nil,     -- the game on screen: demoGame during the demo, else runGame
+    music = "drill",
 }
+
+-- The music is lowered while the drill is paused.
+function Drill:musicQuiet() return self.phase == "paused" end
 
 local PAUSABLE = { demo = true, countdown = true, run = true }
 
@@ -75,6 +80,7 @@ local function prepare()
     Drill.runGame = Game.new()
     Drill.runGame:configureDrill(def, level, Drills.seed(def, level, Progress.count(def.id) + 1))
     Drill.runGame.autoFire = Drill.autoFire
+    Drill.demoGame.onSound, Drill.runGame.onSound = Audio.play, Audio.play
     Drill.game = Drill.runGame
 end
 
@@ -107,6 +113,7 @@ end
 local function pause()
     if not PAUSABLE[Drill.phase] then return end
     Drill.pausedFrom, Drill.phase = Drill.phase, "paused"
+    Audio.play("back")
     Drill.pauseList.index = 1
 end
 
@@ -199,6 +206,8 @@ local function finishAttempt()
         recorded = Drill.onAttempt(payload)
         Drill.last.badges = type(recorded) == "table" and recorded.badges or nil
     end
+    local earned = Drill.last.badges
+    Audio.play((earned and #earned > 0) and "badge" or "result")
     if Drill.args.onAttempt then Drill.args.onAttempt(payload, recorded) end
 end
 
@@ -211,6 +220,9 @@ end
 local function command(cmd)
     local phase = Drill.phase
     if not cmd then return end
+    -- A press meant for the end of the run must not pick a row.
+    if phase == "result" and Drill.phaseTick < RESULT_GUARD then return end
+    Audio.ui(cmd)
     if phase == "tutorial" then
         if cmd == "confirm" then startDemo()
         elseif cmd == "back" then exit() end
@@ -219,8 +231,6 @@ local function command(cmd)
     elseif phase == "paused" then
         if cmd == "back" then resume() else Drill.pauseList:nav(cmd) end
     elseif phase == "result" then
-        -- A press meant for the end of the run must not pick a row.
-        if Drill.phaseTick < RESULT_GUARD then return end
         if cmd == "back" then
             if not lastOfSeries() then exit() end
         else
@@ -304,7 +314,12 @@ function Drill:step()
         g:step(inp)
         if self.phaseTick >= DEMO_TICKS or g.phase == "done" then startCountdown() end
     elseif phase == "countdown" then
-        if self.phaseTick >= COUNT_FROM * COUNT_STEP then setPhase("run") end
+        if self.phaseTick >= COUNT_FROM * COUNT_STEP then
+            setPhase("run")
+            Audio.play("go")
+        elseif (self.phaseTick - 1) % COUNT_STEP == 0 then
+            Audio.play("count")
+        end
     elseif phase == "run" then
         local g, inp = self.runGame, runInput
         inp.dx, inp.dy = Input.direction()

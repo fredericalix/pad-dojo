@@ -40,7 +40,8 @@ local function defaults()
     local d = {
         version = 1,
         active = 1,
-        settings = { difficulty = 2, duration = 60, seed = 1, rotation = 0, lang = "en", mode = "session", glow = "high" },
+        settings = { difficulty = 2, duration = 60, seed = 1, rotation = 0, lang = "en", mode = "session", glow = "high",
+            sfx = 2, music = 2 },
         profiles = {},
     }
     for i = 1, Profiles.COUNT do
@@ -81,6 +82,9 @@ local function sanitize(raw)
     d.settings.lang = (s.lang == "fr" or s.lang == "ja") and s.lang or "en"
     d.settings.mode = (s.mode == "waves") and "waves" or "session"
     d.settings.glow = (s.glow == "off" or s.glow == "low") and s.glow or "high"
+    -- Sound levels, 0 (off) to 3; a save from before sound existed gets the default.
+    d.settings.sfx = int(s.sfx, 0, 3, 2)
+    d.settings.music = int(s.music, 0, 3, 2)
 
     local list = (type(raw.profiles) == "table") and raw.profiles or {}
     for i = 1, Profiles.COUNT do

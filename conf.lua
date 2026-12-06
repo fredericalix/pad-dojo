@@ -1,4 +1,4 @@
--- LÖVE configuration: resizable window, vsync, save directory.
+-- LÖVE configuration: resizable window, vsync, save directory, modules.
 function love.conf(t)
     t.identity = "shmup-training"
     t.version = "11.5"
@@ -12,9 +12,7 @@ function love.conf(t)
     t.window.vsync = 1
     t.window.highdpi = true
 
-    -- Modules not needed here (no sound, no physics, no video).
-    t.modules.audio = false
-    t.modules.sound = false
+    -- Modules not needed here (no physics, no video).
     t.modules.physics = false
     t.modules.video = false
 end

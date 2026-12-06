@@ -160,6 +160,9 @@ return {
     ["glow.off"] = "オフ", ["glow.low"] = "低", ["glow.high"] = "高",
     ["glow.unavailable"] = "利用不可",
     ["notice.glow"] = "グロー効果：%s",
+    ["settings.sfx"] = "効果音", ["settings.music"] = "音楽",
+    ["volume.0"] = "オフ", ["volume.1"] = "小", ["volume.2"] = "中", ["volume.3"] = "大",
+    ["notice.sfx"] = "効果音：%s", ["notice.music"] = "音楽：%s",
     ["notice.no_glow"] = "グロー効果は利用できません（シェーダーまたはキャンバス非対応）",
 
     ["drill.tap.name"] = "精密タップ",

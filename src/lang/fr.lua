@@ -173,6 +173,9 @@ return {
     ["glow.off"] = "aucun", ["glow.low"] = "faible", ["glow.high"] = "fort",
     ["glow.unavailable"] = "indisponible",
     ["notice.glow"] = "Halo lumineux : %s",
+    ["settings.sfx"] = "Bruitages", ["settings.music"] = "Musique",
+    ["volume.0"] = "silence", ["volume.1"] = "faible", ["volume.2"] = "moyen", ["volume.3"] = "fort",
+    ["notice.sfx"] = "Bruitages : %s", ["notice.music"] = "Musique : %s",
     ["notice.no_glow"] = "Halo indisponible : shaders ou canvas non pris en charge",
 
     ["drill.tap.name"] = "Tap de précision",

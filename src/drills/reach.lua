@@ -82,6 +82,7 @@ return {
             state.held = state.held + 1
             if state.held >= HOLD then
                 state.marks = state.marks + 1
+                game:sound("goal")
                 state.settleSum = state.settleSum + (game.tick - state.entered + 1 - HOLD)
                 newMark(state, state.mark.x, state.mark.y)
             end

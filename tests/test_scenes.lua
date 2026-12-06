@@ -123,7 +123,7 @@ return function(H, M)
     button("a")
     H.check(scene() == "settings", "settings opened with the gamepad")
     local function row(id)
-        for _ = 1, 12 do
+        for _ = 1, #Settings.list.items do
             if Settings.list.items[Settings.list.index].id == id then return end
             button("dpdown")
         end

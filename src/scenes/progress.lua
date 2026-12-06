@@ -14,6 +14,7 @@
 -- detail. Training time, streak, belt summary and badges belong to the
 -- player and are never filtered (the panel lines come from src/recap.lua).
 -- This screen never writes the progress file.
+local Audio = require("src.audio")
 local Badges = require("src.badges")
 local Drills = require("src.drills")
 local Grading = require("src.grading")
@@ -33,6 +34,7 @@ local C = Gfx.C
 local lg = love.graphics
 
 local Prog = {
+    music = "menu",
     page = "overview",      -- "overview", "badges" or "detail"
     filter = nil,           -- nil: every layout; else a profile index
     drill = nil,            -- detail: drill id and level shown
@@ -138,6 +140,7 @@ end
 
 local function nav(cmd)
     if not cmd then return end
+    Audio.ui(cmd)
     if Prog.page == "overview" then
         if cmd == "back" then
             Scenes.switch("home")

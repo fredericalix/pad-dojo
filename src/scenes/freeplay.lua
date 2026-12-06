@@ -11,6 +11,7 @@
 -- records nor saved, and the result card's confirm calls onDone(result)
 -- once. Abandoning switches to returnTo (default "daily") and reports
 -- nothing.
+local Audio = require("src.audio")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Progress = require("src.progress")
@@ -44,6 +45,11 @@ local app = {
 }
 
 local Freeplay = { app = app }
+
+-- Music: the exam has its own track; it is lowered outside the game itself
+-- (pause menu, remapping, renaming, comparison table).
+function Freeplay:music() return app.exam and "exam" or "freeplay" end
+function Freeplay:musicQuiet() return app.state ~= "game" end
 
 local stepInput = { dx = 0, dy = 0, fire = false, focus = false }
 
@@ -98,6 +104,7 @@ function app.openPause()
     if app.state == "game" then
         Menu.open()
         app.state = "pause"
+        Audio.play("back")
     end
 end
 
@@ -246,6 +253,7 @@ function Freeplay:enter(args)
     applyProfile()
     Menu.build(app)
     app.game = Game.new()
+    app.game.onSound = Audio.play
     resetSession()
     if open then
         open()
@@ -309,6 +317,7 @@ function Freeplay:step()
     stepInput.fire = Input.isDown("fire")
     stepInput.focus = Input.isDown("focus")
     g:step(stepInput)
+    if was == "run" and g.phase == "done" then Audio.play("result") end
 
     -- End of session: the result is compared with the active profile's record,
     -- and the session's length is added to today's training time.

@@ -3,6 +3,7 @@
 -- does nothing. Back does nothing here: leaving is the Quit row. The
 -- overall belt and today's training time sit beside the title; the panel
 -- sums up the player's progress.
+local Audio = require("src.audio")
 local Input = require("src.input")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
@@ -18,7 +19,7 @@ local Daily = require("src.daily")
 local T = I18n.t
 local C = Gfx.C
 
-local Home = {}
+local Home = { music = "menu" }
 
 -- Row leading to scene `name`, with the translated description `hintKey`.
 local function sceneRow(id, name, hintKey)
@@ -56,7 +57,10 @@ Home.list = Ui.List.new({
 local ROW_H = 56        -- two-line rows: label and description
 
 local function nav(cmd)
-    if cmd and cmd ~= "back" then Home.list:nav(cmd) end
+    if cmd and cmd ~= "back" then
+        Audio.ui(cmd)
+        Home.list:nav(cmd)
+    end
 end
 
 function Home:press(id, actions)

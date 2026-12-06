@@ -4,6 +4,7 @@
 -- row shows the active layout's usual grade at the three levels (its best
 -- grade, dimmed, before the usual score exists), and the first drill never
 -- attempted is marked as the next one. Back returns to the home screen.
+local Audio = require("src.audio")
 local Drills = require("src.drills")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -20,7 +21,7 @@ local T = I18n.t
 local C = Gfx.C
 local lg = love.graphics
 
-local Library = {}
+local Library = { music = "menu" }
 
 local themeIndex = nil      -- nil until the first visit
 local levels = {}           -- drill id -> chosen level, kept while the program runs
@@ -102,6 +103,7 @@ end
 
 local function nav(cmd)
     if not cmd then return end
+    Audio.ui(cmd)
     if cmd == "back" then
         Scenes.switch("home")
     else

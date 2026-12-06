@@ -74,6 +74,7 @@ return {
             state.held = state.held + 1
             if state.held >= HOLD then
                 state.gates = state.gates + 1
+                game:sound("goal")
                 newGate(state, x)
                 return
             end

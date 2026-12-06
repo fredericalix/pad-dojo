@@ -44,6 +44,11 @@ There is no way to run a single test file other than editing `FILES` in
 - **The simulation is deterministic.** Fixed 60 Hz step, every random draw
   comes from the run's seed, no wall clock inside the game logic. The drill
   tests depend on it: the same seed must give the same score.
+- **Sound is cosmetic.** The game asks for an effect with `game:sound(name)`
+  and never reads anything back from `src/audio.lua`; a run gives the same
+  result with or without a listener, and `tests/test_audio.lua` checks it for
+  every drill. Effects are recipes in `src/synth.lua`, not files. Visual
+  checks are muted by the driver.
 - **Every interface string exists in the three languages.** `tests/test_i18n.lua`
   fails on a missing key and on a string used in code but not defined.
 - **Tests use a strict fake `love`** (`tests/mock.lua`): calling a LÖVE

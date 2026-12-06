@@ -1,4 +1,5 @@
 -- Pause menu: gives access to every setting, from the keyboard or the gamepad.
+local Audio = require("src.audio")
 local Profiles = require("src.profiles")
 local Actions = require("src.actions")
 local I18n = require("src.i18n")
@@ -100,6 +101,7 @@ end
 
 -- Commands: "up", "down", "left", "right", "confirm", "back".
 function Menu.nav(cmd, app)
+    Audio.ui(cmd)
     local item = Menu.items[Menu.index]
     if cmd == "up" or cmd == "down" then
         local n = #Menu.items

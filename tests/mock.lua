@@ -59,6 +59,37 @@ function Font:getHeight() return self.px * 1.2 end
 function Font:hasGlyphs(s) assert(type(s) == "string") return self.data ~= nil end
 function Font:setFallbacks(f) assert(getmetatable(f) == Font and f.px == self.px, "setFallbacks: same size expected") self.fallback = f end
 
+-- Sound. Every source made since the last install is in M.sources (static
+-- ones are effects, stream ones are music tracks); a source remembers
+-- whether it plays, its volume and how many times it was started.
+-- M.audioBroken makes newSource fail, as without an audio device.
+local SoundData = {}
+SoundData.__index = SoundData
+function SoundData:setSample(i, v)
+    assert(type(i) == "number" and i == math.floor(i) and i >= 0 and i < self.count, "setSample: index out of range")
+    assert(isnum(v) and v >= -1 and v <= 1, "setSample: sample out of -1..1")
+    self.written = self.written + 1
+end
+
+local Source = {}
+Source.__index = Source
+function Source:play() self.playing, self.plays = true, self.plays + 1 return true end
+function Source:stop() self.playing = false end
+function Source:isPlaying() return self.playing end
+function Source:setVolume(v) assert(isnum(v) and v >= 0 and v <= 1, "setVolume: 0..1 expected") self.volume = v end
+function Source:getVolume() return self.volume end
+function Source:setLooping(on) assert(type(on) == "boolean", "setLooping") self.looping = on end
+local function newSource(fields)
+    fields.playing, fields.volume, fields.plays, fields.looping = false, 1, 0, false
+    local src = setmetatable(fields, Source)
+    M.sources[#M.sources + 1] = src
+    return src
+end
+function Source:clone()
+    assert(self.kind == "static", "clone: only effects are cloned")
+    return newSource({ kind = self.kind, data = self.data })
+end
+
 local Canvas = {}
 Canvas.__index = Canvas
 local CANVAS_SETTINGS = { type = true, format = true, readable = true, msaa = true, dpiscale = true, mipmaps = true }
@@ -117,6 +148,7 @@ end
 M.TIME = 1765022400
 
 function M.install()
+    M.sources = {}
     local realTime, realDate = os.time, os.date
     os.time = function(t)
         if t == nil then return M.TIME end
@@ -306,6 +338,27 @@ function M.install()
             end,
         }),
         event = strict("love.event", { quit = function() M.quitCalled = true end }),
+        sound = strict("love.sound", {
+            newSoundData = function(count, rate, bits, channels)
+                nums("newSoundData", count, rate, bits, channels)
+                assert(count >= 1 and count == math.floor(count) and rate == 22050 and bits == 16 and channels == 1,
+                    "newSoundData: unexpected format")
+                return setmetatable({ count = count, written = 0 }, SoundData)
+            end,
+        }),
+        audio = strict("love.audio", {
+            newSource = function(what, kind)
+                if M.audioBroken then error("Could not open device", 2) end
+                if getmetatable(what) == SoundData then
+                    assert(kind == "static", "newSource: an effect is static")
+                    assert(what.written == what.count, "newSource: sound data not filled")
+                    return newSource({ kind = "static", data = what })
+                end
+                assert(type(what) == "string" and kind == "stream", "newSource: a music file is streamed")
+                assert(M.files[what], "newSource: no such file: " .. what)
+                return newSource({ kind = "stream", path = what })
+            end,
+        }),
     })
     -- Callbacks start out absent, so lift the protection for them.
     setmetatable(love, nil)

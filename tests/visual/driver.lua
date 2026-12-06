@@ -401,7 +401,36 @@ function SCENARIOS.readme()
     quit()
 end
 
--- A full progress history under LuaJIT: Progress.MAX realistic attempts
+-- Sound in real LÖVE: the effects are built, and the music files decode and
+-- play (home screen, then a drill). The driver mutes the output; this only
+-- checks that the sources exist and run.
+function SCENARIOS.audio()
+    local function playing(name)
+        local Audio = require("src.audio")
+        local track, level = Audio.state()
+        assert(Audio.available, "audio: the effects could not be built")
+        assert(track == name and level > 0.9, "audio: expected the '" .. name .. "' track at full level, got "
+            .. tostring(track) .. " at " .. tostring(level))
+        assert(love.audio.getActiveSourceCount() >= 1, "audio: no source is playing")
+        print("visual driver: audio: '" .. name .. "' is playing")
+    end
+    wait(2.0) at(function() playing("menu") end)
+    at(function()
+        require("src.scenes").switch("drill", { drill = "combo", level = 2, source = "free", returnTo = "drills", tutorial = false })
+    end)
+    wait(3.0) at(function() playing("drill") end)
+    at(function() require("src.audio").play("explosion") end)
+    wait(0.2) shot("drill")
+    at(function() require("src.scenes").switch("freeplay") end)
+    wait(3.0) at(function() playing("freeplay") end)
+    at(function()
+        require("src.scenes").switch("freeplay", { exam = { mode = "session", level = 2, seed = 7, duration = 60,
+            onDone = function() end, returnTo = "home" } })
+    end)
+    wait(3.0) at(function() playing("exam") end)
+    quit()
+end
+
 -- (every drill, level and layout, three measures, distinct times): the
 -- encoding and the write timed apart, then saved twice (the second save
 -- backs up the first file from memory), loaded back, and saved once more
@@ -821,6 +850,8 @@ function love.load(args, ...)
     if not build then
         error("unknown scenario '" .. tostring(name) .. "' (known: " .. known() .. ")")
     end
+    -- A visual check is silent: the program's sound is on, the output is not.
+    if love.audio then love.audio.setVolume(0) end
     appLoad(args, ...)
     build()
     print("visual driver: scenario " .. name .. ", " .. shots .. " screenshots, "

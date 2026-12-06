@@ -128,6 +128,13 @@ function Game:spawnBullet(x, y, angle, speed, kind)
     }
 end
 
+-- Asks for the sound effect `name` (see src/synth.lua). Only the scene that
+-- shows this game listens (it sets `onSound`); a game run without a
+-- listener, as in the tests, is silent. Nothing in the game depends on it.
+function Game:sound(name)
+    if self.onSound then self.onSound(name) end
+end
+
 function Game:addFx(kind, x, y, life, size)
     self.fx[#self.fx + 1] = { kind = kind, x = x, y = y, life = life, max = life, size = size }
 end
@@ -205,6 +212,7 @@ local function hit(self)
     p.invuln = HIT_INVULN
     self.flash = 18
     self:addFx("hit", p.x, p.y, 24, 46)
+    self:sound("hit")
 end
 
 local function updatePlayer(self, inp)
@@ -226,6 +234,7 @@ local function updatePlayer(self, inp)
     if p.fireCd > 0 then p.fireCd = p.fireCd - 1 end
     if (inp.fire or self.autoFire) and p.fireCd <= 0 then
         p.fireCd = FIRE_PERIOD
+        self:sound("shot")
         local shots = self.shots
         shots[#shots + 1] = { x = p.x, y = p.y - 14, vx = 0, vy = -SHOT_SPEED }
         if inp.focus then
@@ -251,6 +260,7 @@ local function updatePlayer(self, inp)
             self.justBombed = true
             if p.invuln < BOMB_INVULN then p.invuln = BOMB_INVULN end
             self:addFx("bomb", p.x, p.y, 36, 520)
+            self:sound("bomb")
             if self.phase == "run" then
                 self.bombStock = self.bombStock - 1
                 self.stats.bombs = self.stats.bombs + 1
@@ -364,6 +374,7 @@ local function updateShots(self)
                         e.dead, e.killed = true, true
                         self.stats.kills = self.stats.kills + 1
                         self:addFx("burst", e.x, e.y, 20, e.half * 2.2)
+                        self:sound("explosion")
                     end
                     break
                 end
@@ -391,6 +402,7 @@ local function updateBullets(self)
                 b.grazed = true
                 self.stats.graze = self.stats.graze + 1
                 self:addFx("spark", b.x, b.y, 10, 5)
+                self:sound("graze")
             end
         end
     end

@@ -160,6 +160,9 @@ return {
     ["glow.off"] = "off", ["glow.low"] = "low", ["glow.high"] = "high",
     ["glow.unavailable"] = "unavailable",
     ["notice.glow"] = "Glow: %s",
+    ["settings.sfx"] = "Sound effects", ["settings.music"] = "Music",
+    ["volume.0"] = "off", ["volume.1"] = "low", ["volume.2"] = "medium", ["volume.3"] = "high",
+    ["notice.sfx"] = "Sound effects: %s", ["notice.music"] = "Music: %s",
     ["notice.no_glow"] = "Glow unavailable: shaders or canvases not supported",
 
     ["drill.tap.name"] = "Precision tap",

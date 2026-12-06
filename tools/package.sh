@@ -111,6 +111,7 @@ build_windows() {
     mv "$dir/license.txt" "$dir/LOVE-license.txt"
     cp "$ROOT/assets/fonts/OFL.txt" "$dir/NotoSansJP-license.txt"
     cp "$ROOT/LICENSE" "$dir/PadDojo-license.txt"
+    cp "$ROOT/assets/music/CREDITS.md" "$dir/Music-credits.txt"
     rm -f "$out"
     (cd "$work" && zip -q -9 -r -X "$out" "$APP_NAME")
     say "built $(basename "$out")"
@@ -130,6 +131,7 @@ build_macos() {
     cp "$LOVE_FILE" "$app/Contents/Resources/$SLUG.love"
     cp "$ROOT/assets/fonts/OFL.txt" "$app/Contents/Resources/NotoSansJP-license.txt"
     cp "$ROOT/LICENSE" "$app/Contents/Resources/PadDojo-license.txt"
+    cp "$ROOT/assets/music/CREDITS.md" "$app/Contents/Resources/Music-credits.txt"
     python3 - "$app/Contents/Info.plist" "$APP_NAME" "$BUNDLE_ID" "${VERSION#v}" <<'PY'
 import plistlib, sys
 
@@ -169,6 +171,7 @@ build_linux() {
     cp "$LOVE_FILE" "$root/$SLUG.love"
     cp "$ROOT/assets/fonts/OFL.txt" "$root/NotoSansJP-license.txt"
     cp "$ROOT/LICENSE" "$root/PadDojo-license.txt"
+    cp "$ROOT/assets/music/CREDITS.md" "$root/Music-credits.txt"
     # The launcher of the official image has a commented-out line for this.
     # shellcheck disable=SC2016  # $APPDIR is literal text of the launcher
     grep -q '^#FUSE_PATH="\$APPDIR/my_game.love"$' "$root/AppRun" \

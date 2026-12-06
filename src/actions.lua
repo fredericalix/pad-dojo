@@ -2,6 +2,7 @@
 -- scene, free play's pause menu and F keys, the global F11 / F12 in
 -- main.lua). Each one changes the setting, saves and shows a notice; no
 -- drawing, no scene.
+local Audio = require("src.audio")
 local Glow = require("src.glow")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
@@ -89,6 +90,23 @@ function Actions.cycleGlow(d)
     local text = T("notice.glow", T("glow." .. s.glow))
     if not Glow.available then text = text .. "\n" .. T("notice.no_glow") end
     saved(text)
+end
+
+-- Sound levels, 0 (off) to 3. The effect level answers with a sound, so the
+-- new volume is heard at once; the music's is heard on the music itself.
+local function cycleLevel(name, d)
+    local s = settings()
+    s[name] = (s[name] + (d or 1)) % (Audio.LEVELS + 1)
+    return T("volume." .. s[name])
+end
+
+function Actions.cycleSfx(d)
+    saved(T("notice.sfx", cycleLevel("sfx", d)))
+    Audio.play("confirm")
+end
+
+function Actions.cycleMusic(d)
+    saved(T("notice.music", cycleLevel("music", d)))
 end
 
 function Actions.toggleFullscreen()
