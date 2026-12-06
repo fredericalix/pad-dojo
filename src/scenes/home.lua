@@ -1,6 +1,8 @@
 -- Home scene: the dojo's main menu, where the program starts. Rows lead to
 -- the other scenes; a row whose scene is not registered yet says so and
--- does nothing. Back does nothing here: leaving is the Quit row.
+-- does nothing. Back does nothing here: leaving is the Quit row. The
+-- overall belt and today's training time sit beside the title; the panel
+-- sums up the player's progress.
 local Input = require("src.input")
 local I18n = require("src.i18n")
 local Nav = require("src.nav")
@@ -8,6 +10,9 @@ local Scenes = require("src.scenes")
 local Render = require("src.render")
 local Ui = require("src.ui")
 local Gfx = require("src.gfx")
+local Grading = require("src.grading")
+local Progress = require("src.progress")
+local ProgressScene = require("src.scenes.progress")
 
 local T = I18n.t
 local C = Gfx.C
@@ -56,16 +61,34 @@ function Home:keypressed(key, scancode, isrepeat)
     if cmd then nav(cmd) else Input.keypressed(scancode) end
 end
 
+-- The overall belt beside the title, today's training time under it.
+local function drawBelt()
+    local belt = Progress.belt(nil)
+    local name = Gfx.fit(T("belt." .. Grading.BELTS[belt]), 11, 96)
+    local right = 448
+    local x = right - Gfx.width(name, 11)
+    Gfx.color(Ui.beltTint(belt))
+    Gfx.text(name, x, 52, 11)
+    Ui.belt(belt, x - Ui.BELT_W - 8, 54)
+    Gfx.color(C.dim)
+    Gfx.text(T("progress.home_today", ProgressScene.minutes(Progress.todaySeconds())), 320, 70, 10, "right", right - 320)
+end
+
 function Home:draw()
     local L = Render.begin()
     Ui.page()
     Ui.title("title", 48)
+    drawBelt()
     Ui.centered(T("home.tagline"), 100, 12, C.dim)
     local n = #Home.list.items
     Ui.card(32, 140, 416, n * ROW_H + 16)
     Home.list:draw(40, 148, 400, ROW_H)
     Ui.footer({ T("ui.help_home") })
-    Render.finish(L, { state = T("panel.state_home") })
+    Render.finish(L, {
+        state = T("panel.state_home"),
+        lines = ProgressScene.summary(),
+        note = T("progress.note_home", ProgressScene.minutes(Progress.weekSeconds())),
+    })
 end
 
 return Home

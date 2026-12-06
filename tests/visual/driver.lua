@@ -359,6 +359,102 @@ function SCENARIOS.progresscap()
     quit()
 end
 
+-- Progress screen, first with an empty history (home, overview, badges and
+-- an empty detail), then with a seeded history of about 120 attempts over
+-- twelve days and two layouts, varied belts and seven badges: home, the
+-- overview (all layouts and F1), the detail of a level with 30+ scores, of
+-- a lower level and of a level with a single attempt, the badges page on an
+-- earned and on a locked badge. Each view in English and Japanese, upright
+-- (side panel) and rotated (bottom panel); the densest ones also in French.
+-- The history is set in memory only: nothing is recorded or saved.
+function SCENARIOS.progress()
+    local function lang(code) at(function() require("src.i18n").set(code) end) end
+    -- One frozen moment in several languages and rotations: { lang, rotation }.
+    local function views(name, list)
+        freeze()
+        for _, v in ipairs(list) do
+            lang(v[1]) set("rotation", v[2]) wait(0.15)
+            shot(name .. "-" .. v[1] .. "-r" .. v[2])
+        end
+        lang("en") set("rotation", 0) wait(0.1)
+        unfreeze()
+    end
+    local ALL = { { "en", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } }
+    local DENSE = { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 }, { "ja", 1 } }
+    local PAIR = { { "en", 0 }, { "ja", 1 } }
+    set("rotation", 0)
+
+    -- Empty history.
+    wait(1.0) views("home-empty", PAIR)
+    tap("down") tap("down") tap("down") tap("return")
+    wait(0.6) views("overview-empty", ALL)
+    tap("right")
+    wait(0.3) views("badges-empty", PAIR)
+    tap("left") tap("down") tap("return")           -- back to the overview, first drill
+    wait(0.3) views("detail-empty", PAIR)
+    tap("escape") tap("escape")
+
+    -- Seeded history: { drill, level, attempts, first score, last score }.
+    at(function()
+        local Progress = require("src.progress")
+        local SERIES = {
+            { "tap", 1, 12, 70, 97 }, { "tap", 2, 10, 60, 86 }, { "tap", 3, 34, 38, 86 },
+            { "reach", 1, 8, 60, 86 }, { "reach", 2, 5, 58, 70 }, { "focus", 1, 6, 55, 72 },
+            { "tapdodge", 1, 7, 65, 88 }, { "tapdodge", 2, 4, 52, 68 }, { "stream", 1, 6, 55, 74 },
+            { "stream", 2, 4, 60, 68 }, { "cutback", 1, 5, 58, 72 }, { "herd", 1, 3, 42, 50 },
+            { "lanes", 1, 5, 58, 72 }, { "combo", 1, 3, 42, 52 }, { "rain", 1, 2, 30, 45 },
+            { "lookahead", 1, 1, 52, 52 }, { "priority", 1, 4, 60, 74 }, { "bomb", 1, 3, 40, 55 },
+        }
+        local now, list, seed = Progress.clock(), {}, 7
+        local function noise()
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            return seed % 9 - 4
+        end
+        for _, sr in ipairs(SERIES) do
+            local n = sr[3]
+            for i = 1, n do
+                local base = (n == 1) and sr[4] or sr[4] + (sr[5] - sr[4]) * (i - 1) / (n - 1)
+                local score = math.max(0, math.min(100, math.floor(base + noise() + 0.5)))
+                list[#list + 1] = { t = now - (n - i) * 7 * 3600 - #list, d = sr[1], l = sr[2], s = score, h = 0,
+                    p = (i % 4 == 0) and 2 or 1, src = "free", m = {} }
+            end
+        end
+        table.sort(list, function(a, b) return a.t < b.t end)
+        Progress.data.attempts = list
+        local day = 86400
+        for back, seconds in pairs({ [0] = 840, [1] = 1260, [2] = 600, [3] = 900, [5] = 1500, [6] = 720,
+            [7] = 480, [9] = 1100, [11] = 300 }) do
+            Progress.data.days[Progress.dayOf(now - back * day)] = seconds
+        end
+        for id, back in pairs({ first_steps = 11, student = 10, first_s = 6, streak_3 = 1, attempts_100 = 0,
+            both_hands = 3, regular_1 = 9 }) do
+            Progress.data.badges[id] = now - back * day
+        end
+    end)
+    wait(0.3) views("home", { { "en", 0 }, { "ja", 0 }, { "en", 1 }, { "fr", 1 } })
+    tap("return")                                   -- the home screen kept its selection: Progress
+    wait(0.6) views("overview", DENSE)
+    tap("up") tap("return")                         -- filter: F1
+    wait(0.2) views("overview-f1", { { "en", 0 } })
+    for _ = 1, 4 do tap("return") end               -- back to every layout
+    tap("down") tap("return")                       -- tap: level 3, 34 attempts
+    wait(0.3) views("detail", DENSE)
+    tap("left")
+    wait(0.2) views("detail-l2", { { "en", 0 } })
+    tap("escape")
+    for _ = 1, 10 do tap("down") end                -- lookahead: a single attempt
+    tap("return")
+    wait(0.3) views("detail-one", PAIR)
+    tap("escape")
+    tap("right") tap("right") tap("right")          -- badges, cursor on First S (earned)
+    wait(0.3) views("badges", DENSE)
+    tap("right")                                    -- a locked theme badge, the longest text
+    wait(0.2) views("badges-locked", { { "en", 0 }, { "fr", 0 }, { "ja", 0 } })
+    tap("escape") tap("escape")
+    wait(0.5) shot("home-after")
+    quit()
+end
+
 local function known()
     local names = {}
     for name in pairs(SCENARIOS) do names[#names + 1] = name end

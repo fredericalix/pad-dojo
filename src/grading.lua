@@ -34,6 +34,18 @@ function Grading.usual(scores)
     return last[math.ceil(#last / 2)]
 end
 
+-- Share (0..1) of the last ten scores (oldest first; fewer if fewer exist)
+-- at 60 or more, a B or better; nil without any score.
+function Grading.regularity(scores)
+    local n = #scores
+    if n == 0 then return nil end
+    local good, first = 0, math.max(1, n - 9)
+    for i = first, n do
+        if scores[i] >= 60 then good = good + 1 end
+    end
+    return good / (n - first + 1)
+end
+
 -- Index into BELTS of the highest belt whose threshold the ratio reaches.
 function Grading.belt(ratio)
     local idx = 1

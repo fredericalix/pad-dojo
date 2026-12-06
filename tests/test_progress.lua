@@ -141,6 +141,10 @@ return function(H, M)
     H.check(P.streak() == 4 and P.weekSeconds() == 6 * 60, "streak stops at the gap, week is seven days")
     P.addTime(-5) P.addTime(0 / 0)
     H.check(P.data.days[P.today()] == 60, "no negative or invalid time")
+    H.check(P.todaySeconds() == 60, "training time of today")
+    P.data.days[P.today()] = "bogus"
+    H.check(P.todaySeconds() == 0, "training time of today: a bad value counts as none")
+    P.data.days[P.today()] = 60
     -- Daylight-saving days: every one of 400 consecutive days is found once.
     local seen, n, t = {}, 0, now
     for _ = 1, 400 do

@@ -342,6 +342,9 @@ function Progress.streak()
     return days
 end
 
+-- Training time of today.
+function Progress.todaySeconds() return secondsOn(Progress.today()) end
+
 -- Training time of the last seven days, today included.
 function Progress.weekSeconds()
     local noon, total = noonOf(Progress.clock()), 0

@@ -5,7 +5,6 @@
 -- grade, dimmed, before the usual score exists), and the first drill never
 -- attempted is marked as the next one. Back returns to the home screen.
 local Drills = require("src.drills")
-local Grading = require("src.grading")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
 local Progress = require("src.progress")
@@ -154,14 +153,7 @@ end
 -- exists, else its best grade dimmed, else the neutral cell.
 local function drawGrade(id, level, x, y)
     local profile = Profiles.data.active
-    local usual = Progress.usual(id, level, profile)
-    if usual then
-        Ui.grade(Grading.grade(usual), x, y, 22)
-        return
-    end
-    local best = Progress.best(id, level, profile)
-    local grade = best and Grading.grade(best)
-    Ui.grade(grade, x, y, 22, grade and 0.4 or 1)
+    Ui.levelGrade(Progress.usual(id, level, profile), Progress.best(id, level, profile), x, y, 22)
 end
 
 -- The three level cells of a drill row: "L1".."L3" over the grade badge; the

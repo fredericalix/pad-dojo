@@ -408,17 +408,8 @@ local function drawCountdown()
     Ui.centered(drillName() .. "  -  " .. T("drill.level", Drill.level), 336, 12, C.dim)
 end
 
--- A small badge mark: a gold diamond with a dark core and a light centre.
+-- New badges: one line each, with the badge's medal.
 local BADGE_LINES, BADGE_H = 3, 22
-local function drawBadgeMark(cx, cy)
-    local function diamond(r, color)
-        Gfx.color(color)
-        lg.polygon("fill", cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy)
-    end
-    diamond(8, C.warn)
-    diamond(5, C.panel)
-    diamond(2.5, C.warn)
-end
 
 local function ease(t) return 1 - (1 - t) * (1 - t) end
 
@@ -490,8 +481,8 @@ local function drawResult()
 
     for i = 1, badgeLines do
         local y = badgesY + (i - 1) * BADGE_H
-        drawBadgeMark(84, y + 8)
         local id = badges[i]
+        Ui.badge(id, true, 84, y + 8, 8)
         local more = (i == BADGE_LINES and #badges > BADGE_LINES) and T("badge.more", #badges - BADGE_LINES) or nil
         Gfx.color(C.text)
         Gfx.text(Gfx.fit(T("badge." .. id .. ".name"), 13, more and 240 or 290), 100, y, 13)

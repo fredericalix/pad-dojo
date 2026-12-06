@@ -1,9 +1,11 @@
 -- Interface components shared by every screen: the menu list, titles, cards,
--- bars and the page background. Everything is drawn in playfield coordinates
+-- bars, grade cells, the marks of progress (belts, badge medals, score
+-- curve) and the page background. Everything is drawn in playfield coordinates
 -- (480 x 640 logical units), inside the transform set by Render.begin.
 local Gfx = require("src.gfx")
 local Game = require("src.game")
 local I18n = require("src.i18n")
+local Grading = require("src.grading")
 
 local Ui = {}
 local C = Gfx.C
@@ -224,6 +226,345 @@ function Ui.grade(grade, x, y, size, alpha)
     Gfx.color(textColor, alpha)
     local th = Gfx.font(letterSize):getHeight() / Gfx.scale
     Gfx.text(grade, x, y + (size - th) / 2, letterSize, "center", size)
+end
+
+-- Grade cell of a drill level: the usual score's grade once it exists, else
+-- the best score's grade dimmed (provisional), else the neutral cell.
+function Ui.levelGrade(usual, best, x, y, size)
+    if usual then
+        Ui.grade(Grading.grade(usual), x, y, size)
+        return
+    end
+    local grade = best and Grading.grade(best)
+    Ui.grade(grade, x, y, size, grade and 0.4 or 1)
+end
+
+----------------------------------------------------------------------------
+-- Progress marks: belts, badges, score curve
+----------------------------------------------------------------------------
+
+-- Chip colours of Grading.BELTS, in order.
+Ui.BELT_COLORS = {
+    { 0.92, 0.92, 0.95 }, { 1, 0.85, 0.25 }, { 1, 0.55, 0.2 }, { 0.3, 0.85, 0.45 },
+    { 0.3, 0.6, 1 }, { 0.6, 0.4, 0.25 }, { 0.25, 0.25, 0.3 },
+}
+Ui.BELT_W, Ui.BELT_H = 26, 10
+local BLACK = #Ui.BELT_COLORS
+
+-- A belt index clamped to 1..7 (anything else than a number: white).
+function Ui.beltIndex(index)
+    if type(index) ~= "number" or index ~= index then return 1 end
+    return math.max(1, math.min(BLACK, math.floor(index)))
+end
+
+-- Colour for text and gauges of a belt: the black belt's own colour would
+-- vanish on the dark page, so it is drawn in the text colour.
+function Ui.beltTint(index)
+    local i = Ui.beltIndex(index)
+    return i == BLACK and C.text or Ui.BELT_COLORS[i]
+end
+
+-- Belt chip of Grading.BELTS[index], top-left corner at (x, y), BELT_W x
+-- BELT_H: a band with a knot in the middle; the black belt is outlined in
+-- white.
+function Ui.belt(index, x, y)
+    local i = Ui.beltIndex(index)
+    local w, h = Ui.BELT_W, Ui.BELT_H
+    local kx, kw = x + (w - 6) / 2, 6
+    Gfx.color(Ui.BELT_COLORS[i])
+    lg.rectangle("fill", x, y + 2, w, h - 4, 2, 2)
+    lg.rectangle("fill", kx, y, kw, h, 1.5, 1.5)
+    lg.setLineWidth(1)
+    if i == BLACK then
+        Gfx.color(C.core, 0.9)
+        lg.rectangle("line", x, y + 2, w, h - 4, 2, 2)
+        lg.rectangle("line", kx, y, kw, h, 1.5, 1.5)
+    else
+        -- The knot stands out from the band.
+        Gfx.color(C.bg, 0.45)
+        lg.rectangle("line", kx, y, kw, h, 1.5, 1.5)
+    end
+end
+
+-- Badge medals: an outline shape per family and a small glyph (or number)
+-- per badge, all vector. Earned: a gold ring with a dark core and a soft
+-- halo, the glyph in gold; not earned: a dim outline.
+local FRAME = {
+    first_steps = "diamond", student = "diamond", first_s = "diamond", clean_sheet = "diamond",
+    bomb_sense = "diamond", both_hands = "diamond",
+    theme_control = "hexagon", theme_aimed = "hexagon", theme_static = "hexagon", theme_reading = "hexagon",
+    theme_attack = "hexagon",
+    black_belt = "circle", grand_master = "circle",
+    streak_3 = "square", streak_7 = "square", streak_30 = "square",
+    attempts_100 = "octagon", attempts_500 = "octagon",
+    regular_1 = "sun", regular_10 = "sun",
+}
+local NUMBER = { streak_3 = "3", streak_7 = "7", streak_30 = "30", attempts_100 = "100", attempts_500 = "500",
+    regular_1 = "1", regular_10 = "10" }
+
+local unpack = table.unpack or unpack
+
+local function ngon(cx, cy, r, n, phase)
+    local p = {}
+    for i = 0, n - 1 do
+        local a = phase + i * 2 * math.pi / n
+        p[#p + 1] = cx + r * math.cos(a)
+        p[#p + 1] = cy + r * math.sin(a)
+    end
+    return p
+end
+
+-- The family shape of radius r (about the same visual weight for each).
+local function frame(kind, mode, cx, cy, r)
+    if kind == "diamond" then
+        r = r * 1.15
+        lg.polygon(mode, cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy)
+    elseif kind == "hexagon" then
+        lg.polygon(mode, unpack(ngon(cx, cy, r * 1.04, 6, -math.pi / 2)))
+    elseif kind == "octagon" then
+        lg.polygon(mode, unpack(ngon(cx, cy, r, 8, math.pi / 8)))
+    elseif kind == "square" then
+        local s = r * 0.86
+        lg.rectangle(mode, cx - s, cy - s, 2 * s, 2 * s, r * 0.22, r * 0.22)
+    else
+        lg.circle(mode, cx, cy, r)
+    end
+end
+
+-- Glyphs, drawn with lines of the current colour and width within radius g.
+local GLYPH = {}
+function GLYPH.first_steps(cx, cy, g)        -- a staircase
+    local s = g * 2 / 3
+    lg.line(cx - g, cy + g, cx - g, cy + g - s, cx - g + s, cy + g - s, cx - g + s, cy + g - 2 * s,
+        cx - g + 2 * s, cy + g - 2 * s, cx - g + 2 * s, cy - g, cx + g, cy - g)
+end
+function GLYPH.student(cx, cy, g)            -- an open book
+    lg.polygon("line", cx, cy - g * 0.55, cx - g, cy - g * 0.85, cx - g, cy + g * 0.6, cx, cy + g * 0.9)
+    lg.polygon("line", cx, cy - g * 0.55, cx + g, cy - g * 0.85, cx + g, cy + g * 0.6, cx, cy + g * 0.9)
+end
+function GLYPH.first_s(cx, cy, g)            -- a five-point star
+    local p = {}
+    for i = 0, 9 do
+        local a = -math.pi / 2 + i * math.pi / 5
+        local r = (i % 2 == 0) and g * 1.1 or g * 0.45
+        p[#p + 1] = cx + r * math.cos(a)
+        p[#p + 1] = cy + r * math.sin(a)
+    end
+    lg.polygon("line", unpack(p))
+end
+function GLYPH.clean_sheet(cx, cy, g)        -- a check mark
+    lg.line(cx - g, cy, cx - g * 0.3, cy + g * 0.7, cx + g, cy - g * 0.7)
+end
+function GLYPH.bomb_sense(cx, cy, g)         -- a bomb and its fuse
+    lg.circle("line", cx - g * 0.2, cy + g * 0.25, g * 0.65)
+    lg.line(cx + g * 0.25, cy - g * 0.2, cx + g * 0.7, cy - g * 0.75)
+    lg.circle("fill", cx + g * 0.8, cy - g * 0.85, g * 0.2)
+end
+function GLYPH.both_hands(cx, cy, g)         -- two overlapping rings
+    lg.circle("line", cx - g * 0.42, cy, g * 0.6)
+    lg.circle("line", cx + g * 0.42, cy, g * 0.6)
+end
+function GLYPH.theme_control(cx, cy, g)      -- a directional cross
+    local a, b = g * 0.32, g
+    lg.polygon("line", cx - a, cy - b, cx + a, cy - b, cx + a, cy - a, cx + b, cy - a, cx + b, cy + a,
+        cx + a, cy + a, cx + a, cy + b, cx - a, cy + b, cx - a, cy + a, cx - b, cy + a, cx - b, cy - a, cx - a, cy - a)
+end
+function GLYPH.theme_aimed(cx, cy, g)        -- a crosshair
+    lg.circle("line", cx, cy, g * 0.62)
+    lg.line(cx, cy - g, cx, cy - g * 0.3)
+    lg.line(cx, cy + g, cx, cy + g * 0.3)
+    lg.line(cx - g, cy, cx - g * 0.3, cy)
+    lg.line(cx + g, cy, cx + g * 0.3, cy)
+end
+function GLYPH.theme_static(cx, cy, g)       -- a fan of three shots
+    local oy = cy - g * 0.8
+    for _, dx in ipairs({ -0.85, 0, 0.85 }) do
+        local ex, ey = cx + dx * g, cy + g * 0.8
+        lg.line(cx, oy, ex, ey)
+        lg.circle("fill", ex, ey, g * 0.16)
+    end
+end
+function GLYPH.theme_reading(cx, cy, g)      -- an eye
+    local p = {}
+    for i = 0, 15 do
+        local t = i * math.pi / 8
+        p[#p + 1] = cx + g * math.cos(t)
+        p[#p + 1] = cy + g * 0.55 * math.sin(t)
+    end
+    lg.polygon("line", unpack(p))
+    lg.circle("fill", cx, cy, g * 0.28)
+end
+function GLYPH.theme_attack(cx, cy, g)       -- a burst
+    for i = 0, 7 do
+        local a = i * math.pi / 4
+        local r1 = (i % 2 == 0) and g or g * 0.65
+        lg.line(cx + g * 0.28 * math.cos(a), cy + g * 0.28 * math.sin(a), cx + r1 * math.cos(a), cy + r1 * math.sin(a))
+    end
+end
+function GLYPH.black_belt(cx, cy, g)         -- a belt knot with its two ends
+    lg.rectangle("line", cx - g, cy - g * 0.35, 2 * g, g * 0.45)
+    lg.rectangle("fill", cx - g * 0.22, cy - g * 0.5, g * 0.44, g * 0.75)
+    lg.line(cx - g * 0.1, cy + g * 0.25, cx - g * 0.5, cy + g)
+    lg.line(cx + g * 0.1, cy + g * 0.25, cx + g * 0.5, cy + g)
+end
+function GLYPH.grand_master(cx, cy, g)       -- a crown
+    lg.polygon("line", cx - g, cy + g * 0.6, cx - g, cy - g * 0.45, cx - g * 0.5, cy + g * 0.05, cx, cy - g * 0.75,
+        cx + g * 0.5, cy + g * 0.05, cx + g, cy - g * 0.45, cx + g, cy + g * 0.6)
+end
+
+-- Medal of badge `id` centred on (x, y), radius `r` (default 18). Numbers
+-- are written only from radius 14; below, a dot stands for them. An unknown
+-- id is drawn as a plain dimmed circle.
+function Ui.badge(id, earned, x, y, r)
+    r = r or 18
+    local kind = FRAME[id]
+    if not kind then earned = false end
+    local lw = math.max(1, r * 0.09)
+    local color = earned and C.warn or C.line
+    if earned then
+        -- Halo, gold ring, dark core and a thin light line inside the ring.
+        lg.setLineWidth(r * 0.45)
+        Gfx.color(C.warn, 0.1)
+        frame(kind, "line", x, y, r)
+        lg.setLineWidth(r * 0.2)
+        Gfx.color(C.warn, 0.2)
+        frame(kind, "line", x, y, r)
+        Gfx.color(C.warn)
+        frame(kind, "fill", x, y, r)
+        Gfx.color(C.panel)
+        frame(kind, "fill", x, y, r * 0.72)
+        Gfx.color(C.warn, 0.12)
+        frame(kind, "fill", x, y, r * 0.72)
+        lg.setLineWidth(1)
+        Gfx.color(C.core, 0.7)
+        frame(kind, "line", x, y, r * 0.86)
+    else
+        Gfx.color(C.panel, 0.85)
+        frame(kind, "fill", x, y, r)
+        lg.setLineWidth(lw)
+        Gfx.color(C.line)
+        frame(kind, "line", x, y, r)
+        lg.setLineWidth(1)
+        Gfx.color(C.line, 0.6)
+        frame(kind, "line", x, y, r * 0.72)
+    end
+    if kind == "sun" then
+        -- Rays around the daily-session medals.
+        lg.setLineWidth(lw)
+        Gfx.color(color, earned and 0.9 or 0.8)
+        for i = 0, 7 do
+            local a = math.pi / 8 + i * math.pi / 4
+            local c, s = math.cos(a), math.sin(a)
+            lg.line(x + c * r * 1.14, y + s * r * 1.14, x + c * r * 1.36, y + s * r * 1.36)
+        end
+    elseif kind == "square" then
+        -- The rings of a calendar page.
+        lg.setLineWidth(lw * 1.4)
+        Gfx.color(color)
+        lg.line(x - r * 0.4, y - r * 1.04, x - r * 0.4, y - r * 0.68)
+        lg.line(x + r * 0.4, y - r * 1.04, x + r * 0.4, y - r * 0.68)
+    end
+    local glyphColor = earned and C.warn or C.dim
+    local glyphAlpha = earned and 1 or 0.45
+    local number = NUMBER[id]
+    if number then
+        Gfx.color(glyphColor, glyphAlpha)
+        if r >= 14 then
+            local size = r * (#number >= 3 and 0.56 or 0.7)
+            local th = Gfx.font(size):getHeight() / Gfx.scale
+            Gfx.text(number, x - r, y - th / 2 + (kind == "square" and r * 0.08 or 0), size, "center", 2 * r)
+        else
+            lg.circle("fill", x, y, r * 0.18)
+        end
+    elseif GLYPH[id] then
+        lg.setLineWidth(math.max(1, r * 0.1))
+        Gfx.color(glyphColor, glyphAlpha)
+        GLYPH[id](x, y, r * 0.4)
+    end
+    lg.setLineWidth(1)
+end
+
+-- Curve of up to the last thirty scores (oldest first) in the box (x, y, w,
+-- h), 0 at the bottom and 100 at the top. Faint guides at the grade
+-- thresholds, labelled with their letter just left of the box (the caller
+-- leaves 16 units free there); each point in its grade's colour, the latest
+-- one emphasised with its score. No score: a "no attempt yet" line instead.
+local GUIDES = { { 95, "S" }, { 80, "A" }, { 60, "B" }, { 40, "C" } }
+local CURVE_MAX = 30
+
+function Ui.curve(scores, x, y, w, h)
+    local list = type(scores) == "table" and scores or {}
+    local values = {}
+    for i = math.max(1, #list - CURVE_MAX + 1), #list do
+        local s = list[i]
+        if type(s) == "number" and s == s then values[#values + 1] = math.max(0, math.min(100, s)) end
+    end
+    local function py(v) return y + h - h * v / 100 end
+
+    lg.setLineWidth(1)
+    for _, guide in ipairs(GUIDES) do
+        local gy = py(guide[1])
+        local c = GRADE_COLOR[guide[2]]
+        Gfx.color(c, 0.2)
+        lg.line(x, gy, x + w, gy)
+        Gfx.color(c, 0.75)
+        Gfx.text(guide[2], x - 15, gy - 7, 10, "center", 10)
+    end
+    Gfx.color(C.line)
+    lg.line(x, y + h, x + w, y + h)
+
+    local n = #values
+    if n == 0 then
+        Gfx.color(C.dim)
+        Gfx.text(T("progress.no_attempt"), x, py(20) - 9, 13, "center", w)
+        return
+    end
+    local function px(i)
+        if n == 1 then return x + w / 2 end
+        return x + (i - 1) * w / (n - 1)
+    end
+    if n >= 2 then
+        -- Faint area under the curve, one quad per segment (each is convex).
+        Gfx.color(C.accent, 0.07)
+        for i = 1, n - 1 do
+            lg.polygon("fill", px(i), py(values[i]), px(i + 1), py(values[i + 1]), px(i + 1), y + h, px(i), y + h)
+        end
+        local points = {}
+        for i, v in ipairs(values) do
+            points[#points + 1] = px(i)
+            points[#points + 1] = py(v)
+        end
+        lg.setLineWidth(6)
+        Gfx.color(C.accent, 0.12)
+        lg.line(unpack(points))
+        lg.setLineWidth(2)
+        Gfx.color(C.accent, 0.9)
+        lg.line(unpack(points))
+        lg.setLineWidth(1)
+    end
+    for i, v in ipairs(values) do
+        local c = GRADE_COLOR[Grading.grade(v)] or C.dim
+        Gfx.color(c)
+        lg.circle("fill", px(i), py(v), 2.5)
+    end
+    -- The latest score: a haloed point with its value above it (below it
+    -- near the top of the box).
+    local lx, ly, last = px(n), py(values[n]), values[n]
+    local c = GRADE_COLOR[Grading.grade(last)] or C.dim
+    Gfx.color(c, 0.25)
+    lg.circle("fill", lx, ly, 9)
+    Gfx.color(C.core)
+    lg.circle("fill", lx, ly, 4.5)
+    Gfx.color(c)
+    lg.setLineWidth(2)
+    lg.circle("line", lx, ly, 6)
+    lg.setLineWidth(1)
+    local label = tostring(math.floor(last + 0.5))
+    local lw = Gfx.width(label, 12)
+    local tx = math.max(x, math.min(x + w - lw, lx - lw / 2))
+    local ty = (ly - y < 24) and ly + 10 or ly - 26
+    Gfx.color(C.text)
+    Gfx.text(label, tx, ty, 12)
 end
 
 -- Key help at the bottom of a page, one centred line per entry (texts
