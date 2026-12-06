@@ -35,6 +35,9 @@ return {
     ["panel.as_joystick"] = "mode joystick brut",
     ["panel.no_pad"] = "Aucune manette branchée", ["panel.keyboard"] = "clavier actif",
     ["panel.save_error"] = "Sauvegarde impossible",
+    ["panel.progress_readonly"] = "Progression non enregistrée : son fichier vient d'une version plus récente",
+    ["panel.progress_unreadable"] = "Progression non enregistrée : son fichier est illisible",
+    ["panel.progress_write_failed"] = "Progression non enregistrée : la dernière écriture a échoué",
     ["panel.help1"] = "F5 attribuer   Tab tableau",
     ["panel.help2"] = "Échap menu   F12 langue",
 
@@ -334,6 +337,7 @@ return {
     ["progress.write_failed"] = "Impossible d'enregistrer la progression\n(elle est gardée jusqu'à la fermeture)",
     ["progress.restored"] = "Progression restaurée depuis la copie de secours\n(le dernier essai peut manquer)",
     ["progress.unreadable"] = "Le fichier de progression est illisible :\ncette séance ne sera pas enregistrée",
+    ["progress.lost"] = "Le fichier de progression est illisible : nouveau départ\n(l'ancien fichier est gardé dans progress.bad.lua)",
 
     -- Badges
     ["badge.earned"] = "Badge obtenu : %s",

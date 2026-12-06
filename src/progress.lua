@@ -21,7 +21,10 @@
 -- progress.lua is missing or bad (an interrupted write costs at most the
 -- last change); a file that cannot be read is copied to progress.bad.lua
 -- before the first save replaces it; a failed write keeps the data in
--- memory. Each case is told once per launch.
+-- memory. Each case is told once per launch by an important notice (the
+-- newer, unreadable and lost cases as soon as the file is loaded), and
+-- Progress.warning() names what the panel shows while nothing is being
+-- saved: the store is read-only or its last write failed.
 local Serial = require("src.serial")
 local Grading = require("src.grading")
 local Drills = require("src.drills")
@@ -38,6 +41,7 @@ local Progress = {
     clock = os.time,
     data = nil,
     readOnly = false,
+    writeFailed = false,    -- the last save failed (cleared by the next one that succeeds)
 }
 
 local DAY = 86400
@@ -126,12 +130,13 @@ end
 -- (main or, when used, backup) makes this launch read-only, and so does a
 -- bad main file whose bytes cannot be read (it could not be copied aside).
 function Progress.load()
-    Progress.readOnly, badText, told, lastText = false, nil, {}, nil
+    Progress.readOnly, Progress.writeFailed, badText, told, lastText = false, false, nil, {}, nil
     readOnlyKey = "progress.readonly"
     Progress.data = fresh()
     local kind, raw = inspect(Progress.FILE)
     if kind == "newer" then
         Progress.readOnly = true
+        tell(readOnlyKey)
         return
     elseif kind == "valid" then
         adopt(raw)
@@ -140,6 +145,7 @@ function Progress.load()
         badText = readText(Progress.FILE)
         if not badText then
             Progress.readOnly, readOnlyKey = true, "progress.unreadable"
+            tell(readOnlyKey)
         end
     end
     local bakKind, bak = inspect(Progress.BAK_FILE)
@@ -148,7 +154,22 @@ function Progress.load()
         tell("progress.restored")
     elseif bakKind == "newer" then
         Progress.readOnly = true
+        tell(readOnlyKey)
+    elseif badText then
+        -- A bad main file and no usable backup: a fresh start, the old
+        -- bytes kept in progress.bad.lua at the first save.
+        tell("progress.lost")
     end
+end
+
+-- I18n key of the line the panel shows while progress is not being saved
+-- (read-only store, or the last write failed), or nil.
+function Progress.warning()
+    if Progress.readOnly then
+        return readOnlyKey == "progress.unreadable" and "panel.progress_unreadable" or "panel.progress_readonly"
+    end
+    if Progress.writeFailed then return "panel.progress_write_failed" end
+    return nil
 end
 
 local function write(name, text)
@@ -157,6 +178,7 @@ local function write(name, text)
 end
 
 local function failed()
+    Progress.writeFailed = true
     tell("progress.write_failed")
     return false
 end
@@ -188,6 +210,7 @@ function Progress.save()
     local text = HEADER .. Serial.encode(Progress.data, 2) .. "\n"
     if not write(Progress.FILE, text) then return failed() end
     lastText = text
+    Progress.writeFailed = false
     return true
 end
 

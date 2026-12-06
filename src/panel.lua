@@ -18,6 +18,7 @@
 local Gfx = require("src.gfx")
 local Input = require("src.input")
 local Profiles = require("src.profiles")
+local Progress = require("src.progress")
 local I18n = require("src.i18n")
 
 local Panel = {}
@@ -207,14 +208,29 @@ local function sectionPad(x, y, w)
     end
 end
 
+-- Persistent warnings, in place of the help lines: the save file could not
+-- be written, the progress store is not being saved (wrapped). At most
+-- `maxLines` lines (default two); returns false when there is none.
+local function warnings(x, y, w, maxLines)
+    local lines = {}
+    if Profiles.error then lines[1] = T("panel.save_error") end
+    local key = Progress.warning()
+    if key then
+        for _, line in ipairs(Gfx.wrap(T(key), 10, w)) do lines[#lines + 1] = line end
+    end
+    if #lines == 0 then return false end
+    Gfx.color(C.bad)
+    for i, line in ipairs(lines) do
+        if i > (maxLines or 2) then break end
+        Gfx.text(Gfx.fit(line, 10, w), x, y + (i - 1) * 13, 10)
+    end
+    return true
+end
+
 -- Help lines; with `split`, a line too long for the width is cut at its
 -- wide gaps (three spaces) into several lines, up to `maxLines` in all.
 local function sectionHelp(model, x, y, w, split, maxLines)
-    if Profiles.error then
-        Gfx.color(C.bad)
-        Gfx.text(Gfx.fit(T("panel.save_error"), 10, w), x, y, 10)
-        return
-    end
+    if warnings(x, y, w, maxLines) then return end
     local lines = {}
     for _, line in ipairs(model.help or { T("panel.help_global") }) do
         if split and Gfx.width(line, 10) > w then

@@ -29,7 +29,6 @@ function love.load()
     love.keyboard.setKeyRepeat(false)
 
     Profiles.load()
-    Progress.load()
     local profile = Profiles.active()
     Input.setBindings(profile.pad, profile.key)
     -- Bundled Japanese font: if the file is missing, Japanese is not offered.
@@ -39,6 +38,8 @@ function love.load()
     if not I18n.set(Profiles.data.settings.lang) then
         Profiles.data.settings.lang = I18n.lang
     end
+    -- After the language: what loading tells is in the player's language.
+    Progress.load()
 
     Scenes.register("home", Home)
     Scenes.register("settings", Settings)

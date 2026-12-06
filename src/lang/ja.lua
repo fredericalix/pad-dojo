@@ -31,6 +31,9 @@ return {
     ["panel.as_joystick"] = "汎用ジョイスティックとして認識",
     ["panel.no_pad"] = "コントローラー未接続", ["panel.keyboard"] = "キーボード操作中",
     ["panel.save_error"] = "セーブできません",
+    ["panel.progress_readonly"] = "進捗は保存されていません：新しいバージョンのファイルです",
+    ["panel.progress_unreadable"] = "進捗は保存されていません：ファイルを読み込めません",
+    ["panel.progress_write_failed"] = "進捗は保存されていません：最後の書き込みに失敗しました",
     ["panel.help1"] = "F5 キー設定   Tab 比較表",
     ["panel.help2"] = "Esc メニュー   F12 言語",
 
@@ -321,6 +324,7 @@ return {
     ["progress.write_failed"] = "進捗を保存できませんでした\n（終了するまでは保持されます）",
     ["progress.restored"] = "バックアップから進捗を復元しました\n（最後の1回分が欠けている可能性があります）",
     ["progress.unreadable"] = "進捗ファイルを読み込めませんでした：\n今回の練習は保存されません",
+    ["progress.lost"] = "進捗ファイルを読み込めませんでした：最初からやり直します\n（元のファイルは progress.bad.lua に保管されます）",
 
     -- バッジ
     ["badge.earned"] = "バッジ獲得：%s",

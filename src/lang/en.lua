@@ -31,6 +31,9 @@ return {
     ["panel.as_joystick"] = "recognised as a raw joystick",
     ["panel.no_pad"] = "No gamepad connected", ["panel.keyboard"] = "keyboard active",
     ["panel.save_error"] = "Cannot write the save file",
+    ["panel.progress_readonly"] = "Progress is not being saved: its file comes from a newer version",
+    ["panel.progress_unreadable"] = "Progress is not being saved: its file cannot be read",
+    ["panel.progress_write_failed"] = "Progress is not being saved: the last write failed",
     ["panel.help1"] = "F5 remap   Tab table",
     ["panel.help2"] = "Esc menu   F12 language",
 
@@ -321,6 +324,7 @@ return {
     ["progress.write_failed"] = "Progress could not be saved\n(it is kept until you quit)",
     ["progress.restored"] = "Progress restored from the backup copy\n(the last attempt may be missing)",
     ["progress.unreadable"] = "The progress file could not be read:\nthis session will not be saved",
+    ["progress.lost"] = "The progress file could not be read: starting afresh\n(the old file is kept as progress.bad.lua)",
 
     -- Badges
     ["badge.earned"] = "Badge earned: %s",

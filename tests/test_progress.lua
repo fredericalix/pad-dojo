@@ -308,7 +308,7 @@ return function(H, M)
     M.files["progress.bak.lua"] = "return 42"
     H.boot()
     P = require("src.progress")
-    H.check(#P.data.attempts == 0 and not P.readOnly and notice() == nil, "both bad: fresh data")
+    H.check(#P.data.attempts == 0 and not P.readOnly and notice() == T("progress.lost"), "both bad: fresh data, told")
     rec("tap", 1, 10)
     H.check(M.files["progress.bad.lua"] == "return {" and M.files["progress.bak.lua"] == "return 42"
         and attempts("progress.lua") == 1, "both bad: main copied aside, backup left alone")
@@ -408,6 +408,117 @@ return function(H, M)
     survives("write failed", "progress.write_failed")
     clear()
     H.check(M.files["save.lua"] == saveBefore, "save.lua untouched by the backup cases")
+    clear()
+
+    -- Data-safety states in plain sight. Told at load: a newer file, an
+    -- unreadable one, and a bad file without a usable backup (its bytes go
+    -- to progress.bad.lua), in the player's language. While the store is
+    -- read-only or its last write failed, the panel says so on every scene,
+    -- until a write succeeds.
+    local function frameText()
+        local G = require("src.gfx")
+        local seen, draw = {}, G.text
+        G.text = function(str, ...) seen[#seen + 1] = tostring(str) return draw(str, ...) end
+        H.frame(1)
+        G.text = draw
+        return table.concat(seen, " ")
+    end
+    -- True when the panel of the frame drawn now shows the warning `key`
+    -- (wrapped on several lines: every word of it is drawn).
+    local function warns(key)
+        local text = frameText()
+        for word in T(key):gmatch("%S+") do
+            if not text:find(word, 1, true) then return false end
+        end
+        return true
+    end
+    local SCENES = { "home", "drills", "progress", "daily", "settings", "freeplay" }
+    local function everywhere(key, label)
+        local Sc = require("src.scenes")
+        for _, name in ipairs(SCENES) do
+            Sc.switch(name) H.frame(1)
+            H.check(warns(key), label .. ": the panel warns on " .. name)
+        end
+        Sc.switch("drill", { drill = "tap", level = 1, tutorial = false }) H.frame(1)
+        H.check(warns(key), label .. ": the panel warns on drill")
+        Sc.switch("home") H.frame(1)
+    end
+    for _, size in ipairs({ { 900, 720 }, { 600, 1000 } }) do
+        M.window.w, M.window.h = size[1], size[2]
+        local where = " (" .. size[1] .. "x" .. size[2] .. ")"
+        -- Newer file: told at load, before anything is saved.
+        clear()
+        M.files["progress.lua"] = "return { version = 2, attempts = {} }"
+        H.boot()
+        H.check(notice() == T("progress.readonly"), "newer file: told at load" .. where)
+        everywhere("panel.progress_readonly", "newer file" .. where)
+        -- Unreadable bad file: told at load.
+        clear()
+        M.files["progress.lua"] = "return {"
+        local read = love.filesystem.read
+        love.filesystem.read = function(name)
+            if name == "progress.lua" then return nil, "Could not read file" end
+            return read(name)
+        end
+        H.boot()
+        love.filesystem.read = read
+        H.check(notice() == T("progress.unreadable"), "unreadable file: told at load" .. where)
+        everywhere("panel.progress_unreadable", "unreadable file" .. where)
+        -- A failed write: the line stays until a write succeeds.
+        clear()
+        H.boot()
+        P = require("src.progress")
+        H.check(not warns("panel.progress_write_failed") and not warns("panel.progress_readonly"),
+            "no warning while all is well" .. where)
+        local write = love.filesystem.write
+        love.filesystem.write = function() return false, "disk full" end
+        rec("tap", 1, 10)
+        everywhere("panel.progress_write_failed", "write failed" .. where)
+        love.filesystem.write = write
+        rec("tap", 1, 20)
+        H.check(not warns("panel.progress_write_failed"), "write failed: the line goes once a write succeeds" .. where)
+        -- With the save file's error as well, both are shown.
+        require("src.profiles").error = "disk full"
+        love.filesystem.write = function() return false, "disk full" end
+        rec("tap", 1, 30)
+        love.filesystem.write = write
+        H.check(warns("panel.save_error") and warns("panel.progress_write_failed"), "both warnings at once" .. where)
+        require("src.profiles").error = nil
+    end
+    M.window.w, M.window.h = 900, 720
+    -- Main file bad, backup bad or missing: told at load, naming the copy.
+    for _, bak in ipairs({ "return 42", false }) do
+        clear()
+        M.files["progress.lua"] = "return {"
+        M.files["progress.bak.lua"] = bak or nil
+        H.boot()
+        P = require("src.progress")
+        H.check(notice() == T("progress.lost") and T("progress.lost"):find("progress.bad.lua", 1, true)
+            and #P.data.attempts == 0 and not P.readOnly,
+            "bad file, backup " .. (bak and "bad" or "missing") .. ": fresh data, told at load")
+        rec("tap", 1, 10)
+        H.check(M.files["progress.bad.lua"] == "return {", "and its bytes are kept in progress.bad.lua")
+    end
+    -- In the player's language: the language is set before the progress
+    -- store is loaded.
+    clear()
+    H.boot()
+    local Profiles = require("src.profiles")
+    Profiles.data.settings.lang = "fr"
+    Profiles.save()
+    for _, case in ipairs({ { "return { version = 2, attempts = {} }", "progress.readonly" }, { "return {", "progress.lost" } }) do
+        clear()
+        M.files["progress.lua"] = case[1]
+        H.boot()
+        local I18n = require("src.i18n")
+        H.check(I18n.lang == "fr" and notice() == I18n.STRINGS.fr[case[2]] and notice() ~= I18n.STRINGS.en[case[2]],
+            "told at load in French: " .. case[2])
+    end
+    Profiles = require("src.profiles")
+    Profiles.data.settings.lang = "en"
+    Profiles.save()
+    require("src.i18n").set("en")
+    M.files["save.lua"] = saveBefore
     clear()
 
     -- save.lua: same text as the serialiser it came from (legacy copy below).
