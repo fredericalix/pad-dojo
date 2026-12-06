@@ -4,7 +4,7 @@ return function(H, M)
     local function clear()
         M.files["progress.lua"], M.files["progress.bak.lua"], M.files["progress.bad.lua"] = nil, nil, nil
     end
-    local now0 = 1765000000
+    local now0 = M.TIME
     local now, P, B, Drills, I18n, Scenes
     local day = 86400
 

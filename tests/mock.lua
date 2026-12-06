@@ -107,7 +107,25 @@ function RNG:random(a, b)
     return a + math.floor(u * (b - a + 1))
 end
 
+-- The moment the tests run at: no test reads the real clock, so that the
+-- verdict and the counts do not depend on the day, the hour or the time
+-- zone. os.time() and os.date(format) without a time see this moment
+-- (Progress.clock defaults to os.time); with a time they convert as usual.
+-- 2025-12-06 12:00 UTC: the same local date from UTC-11 to UTC+11, far
+-- from midnight and from daylight-saving changes. Tests that pin their own
+-- clock start from it.
+M.TIME = 1765022400
+
 function M.install()
+    local realTime, realDate = os.time, os.date
+    os.time = function(t)
+        if t == nil then return M.TIME end
+        return realTime(t)
+    end
+    os.date = function(format, t)
+        if t == nil then t = M.TIME end
+        return realDate(format, t)
+    end
     local graphics = strict("love.graphics", {
         getDimensions = function() return M.window.w, M.window.h end,
         setBackgroundColor = function(c) assert(type(c) == "table" and isnum(c[1])) end,

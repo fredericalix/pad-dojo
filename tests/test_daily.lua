@@ -10,7 +10,7 @@ return function(H, M)
     M.files["save.lua"] = nil
     H.boot()
     local P, D = require("src.progress"), require("src.daily")
-    local now = 1765000000 P.clock = function() return now end P.load()
+    local now = M.TIME P.clock = function() return now end P.load()
     local plan = D.plan(P.today())
     H.check(#plan.blocks == 4 and plan.blocks[4].kind == "exam", "four blocks, exam last")
     H.check(plan.blocks[1].drill == ({ "tap", "reach", "focus" })[D.dayNumber(P.today()) % 3 + 1], "warm-up rotates")

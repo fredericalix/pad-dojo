@@ -8,7 +8,7 @@ return function(H, M)
     clear()
     H.boot()
     local P, G = require("src.progress"), require("src.grading")
-    local now = 1765000000   -- fixed clock
+    local now = M.TIME   -- fixed clock
     P.clock = function() return now end
     P.load()
     H.check(#P.data.attempts == 0 and P.usual("tap", 1) == nil, "fresh progress")
@@ -145,16 +145,37 @@ return function(H, M)
     P.data.days[P.today()] = "bogus"
     H.check(P.todaySeconds() == 0, "training time of today: a bad value counts as none")
     P.data.days[P.today()] = 60
-    -- Daylight-saving days: every one of 400 consecutive days is found once.
-    local seen, n, t = {}, 0, now
-    for _ = 1, 400 do
-        local d = P.dayOf(t)
+    -- Daylight-saving days: 400 consecutive calendar days, built at local
+    -- noon as the product walks them (a step of 24 h from any other hour
+    -- can skip or repeat a day), all form one streak.
+    local today = os.date("*t", now)
+    local seen, n = {}, 0
+    for i = 0, 399 do
+        local d = P.dayOf(os.time({ year = today.year, month = today.month, day = today.day - i, hour = 12 }))
         if not seen[d] then seen[d], n = true, n + 1 end
-        t = t - day
     end
     P.data.days = {}
     for d in pairs(seen) do P.data.days[d] = 1 end
-    H.check(P.streak() == n and n >= 399, "streak walks every calendar day")
+    H.check(n == 400 and P.streak() == 400, "streak walks every calendar day")
+    clear()
+
+    -- An attempt recorded just after local midnight belongs to the new day.
+    H.boot()
+    P = require("src.progress")
+    local eve = os.time({ year = today.year, month = today.month, day = today.day, hour = 23, min = 59, sec = 50 })
+    local after = os.time({ year = today.year, month = today.month, day = today.day + 1, hour = 0, min = 0, sec = 10 })
+    local clock = eve
+    P.clock = function() return clock end
+    P.record({ drill = "tap", level = 1, score = 50, metrics = {}, hits = 0, source = "free", ticks = 600 })
+    local before = P.today()
+    clock = after
+    P.record({ drill = "tap", level = 1, score = 60, metrics = {}, hits = 0, source = "free", ticks = 1200 })
+    H.check(P.today() ~= before and P.today() == P.dayOf(after), "just after midnight: a new day")
+    H.check(P.data.days[before] == 10 and P.data.days[P.today()] == 20 and P.todaySeconds() == 20,
+        "just after midnight: the attempt's time goes to the new day")
+    H.check(P.data.attempts[2].t == after and P.dayOf(P.data.attempts[2].t) == P.today(),
+        "just after midnight: the attempt is dated the new day")
+    H.check(P.streak() == 2 and P.weekSeconds() == 30, "just after midnight: two days in a row")
     clear()
 
     -- Serial: round trip of nested data, numbers of every kind.
