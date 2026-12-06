@@ -81,7 +81,7 @@ return function(H, M)
     Scenes.switch("drill", { drill = "tap", level = 1, source = "daily", tutorial = false, attempts = 2,
         onDone = function(results) done, calls = results, calls + 1 end })
     s = Scenes.current() H.frame(125 + 40 * 60 + 5)
-    H.check(rowIds(s.resultList) == "drill.next_attempt,drill.replay_tutorial", "attempt 1 of 2")
+    H.check(rowIds(s.resultList) == "drill.next_attempt,drill.replay_tutorial,drill.back", "attempt 1 of 2")
     H.frame(40) H.tap("return")
     H.check(s.phase == "countdown" and done == nil, "next attempt")
     H.frame(125 + 40 * 60 + 5)
@@ -90,6 +90,36 @@ return function(H, M)
     H.check(done and #done == 2 and done[2].source == "daily", "continue hands over both attempts")
     H.tap("return") H.tap("return")
     H.check(calls == 1, "continue hands over only once")
+    -- Leaving a series between two attempts: back, or the last row (its text
+    -- from the caller), returns to returnTo without onDone.
+    for _, how in ipairs({ "escape", "row" }) do
+        done, calls = nil, 0
+        Scenes.switch("drill", { drill = "tap", level = 1, source = "daily", tutorial = false, attempts = 3,
+            backLabel = "drill.back_session", returnTo = "home",
+            onDone = function(results) done, calls = results, calls + 1 end })
+        s = Scenes.current() H.frame(125 + 40 * 60 + 5)
+        H.check(rowIds(s.resultList) == "drill.next_attempt,drill.replay_tutorial,drill.back_session",
+            "attempt 1 of 3: the caller's back row (" .. how .. ")")
+        H.tap("escape")
+        H.check(scene() == "drill" and s.phase == "result", "the card ignores back for a moment (" .. how .. ")")
+        H.frame(40)
+        if how == "escape" then
+            H.tap("escape")
+        else
+            H.tap("down") H.tap("down") H.tap("return")
+        end
+        H.frame(10)
+        H.check(scene() == "home" and calls == 0 and done == nil, "left between attempts, onDone not called (" .. how .. ")")
+    end
+    -- On the last card back still does nothing: continue hands over.
+    Scenes.switch("drill", { drill = "tap", level = 1, source = "daily", tutorial = false, attempts = 1,
+        returnTo = "home", onDone = function(results) done, calls = results, calls + 1 end })
+    s = Scenes.current() H.frame(125 + 40 * 60 + 5) H.frame(40)
+    H.tap("escape")
+    H.check(scene() == "drill" and s.phase == "result" and calls == 0, "last card: back does nothing")
+    H.tap("return")
+    H.check(calls == 1, "last card: continue hands over")
+
     -- Without attempts, onDone is never called.
     local called = false
     Scenes.switch("drill", { drill = "tap", level = 1, tutorial = false, onDone = function() called = true end })

@@ -306,6 +306,7 @@ return {
     ["drill.next_level"] = "Niveau suivant", ["drill.next_attempt"] = "Essai suivant",
     ["drill.continue"] = "Continuer", ["drill.replay_tutorial"] = "Revoir le tutoriel",
     ["drill.back"] = "Retour",
+    ["drill.back_session"] = "Retour à la séance",
     ["drill.level"] = "N%d", ["drill.level_long"] = "Niveau %d",
     ["drill.level_info"] = "Niveau %d - %d s par essai",
     ["drill.what_title"] = "LA TECHNIQUE", ["drill.when_title"] = "QUAND S'EN SERVIR",

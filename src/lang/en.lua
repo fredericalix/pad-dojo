@@ -293,6 +293,7 @@ return {
     ["drill.next_level"] = "Next level", ["drill.next_attempt"] = "Next attempt",
     ["drill.continue"] = "Continue", ["drill.replay_tutorial"] = "Replay the tutorial",
     ["drill.back"] = "Back",
+    ["drill.back_session"] = "Back to the session",
     ["drill.level"] = "L%d", ["drill.level_long"] = "Level %d",
     ["drill.level_info"] = "Level %d - %d s per attempt",
     ["drill.what_title"] = "WHAT IT IS", ["drill.when_title"] = "WHEN TO USE IT",

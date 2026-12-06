@@ -11,7 +11,8 @@
 -- every finished attempt, with what that hook returned), attemptsDone
 -- (attempts of the same series made before this visit: the header counts
 -- from there), tutorial (false: never show the card), returnTo (scene to
--- leave to, default "drills").
+-- leave to, default "drills"), backLabel (attempts mode: i18n key of the row
+-- that leaves between two attempts, default "drill.back").
 -- The demonstration and the run are two games with the same drill and level.
 -- A fixed-seed drill uses its level's seed for both: the ghost shows the very
 -- layout the player is about to face. A drill with randomSeed draws the run
@@ -148,15 +149,22 @@ local ROWS = {
     back = { id = "drill.back", action = function() exit() end },
 }
 
+-- True on the result card of the last attempt of a series (attempts mode).
+local function lastOfSeries()
+    return Drill.attempts ~= nil and #Drill.results >= Drill.attempts
+end
+
 -- Free mode loops (retry, next level, tutorial, back); attempts mode leads
--- through the n attempts, then only hands over.
+-- through the n attempts (or leaves between two of them, without handing
+-- over: the caller has every attempt already), then only hands over.
 local function resultList()
     local items
     if Drill.attempts then
-        if #Drill.results >= Drill.attempts then
+        if lastOfSeries() then
             items = { ROWS.continue }
         else
-            items = { ROWS.nextAttempt, ROWS.tutorial }
+            items = { ROWS.nextAttempt, ROWS.tutorial,
+                { id = Drill.args.backLabel or "drill.back", action = function() exit() end } }
         end
     else
         items = { ROWS.retry }
@@ -215,7 +223,7 @@ local function command(cmd)
         -- A press meant for the end of the run must not pick a row.
         if Drill.phaseTick < RESULT_GUARD then return end
         if cmd == "back" then
-            if not Drill.attempts then exit() end
+            if not lastOfSeries() then exit() end
         else
             Drill.resultList:nav(cmd)
         end
@@ -468,8 +476,10 @@ local function drawResult()
     local rowH = Ui.ROW_H
     local top = 60
     local measuresY = top + 136 + (versus and 18 or 0)
+    -- The last card of a series only continues: one help line.
+    local help = lastOfSeries() and { T("ui.help_home") } or { T("drill.help_select"), T("ui.help_back") }
     local height = measuresY - top + #shown * 26 + 12 + adviceH + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
-        + rows * rowH + 18 + 16 * (Drill.attempts and 1 or 2) + 8
+        + rows * rowH + 18 + 16 * #help + 8
     -- A tall card moves up rather than off the screen.
     if top + height > FH - 12 then
         top = FH - 12 - height
@@ -479,7 +489,6 @@ local function drawResult()
     local badgesY = adviceY + adviceH
     local rowsY = badgesY + (badgeLines > 0 and badgeLines * BADGE_H + 6 or 0)
     local helpY = rowsY + rows * rowH + 18
-    local help = Drill.attempts and { T("ui.help_home") } or { T("drill.help_select"), T("ui.help_back") }
     local bottom = helpY + #help * 16 + 8
     Ui.card(36, top, 408, bottom - top)
 

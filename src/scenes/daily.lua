@@ -62,6 +62,7 @@ local function startDrill(block)
     Scenes.switch("drill", {
         drill = block.drill, level = block.level, source = "daily",
         attempts = block.attempts - block.done, attemptsDone = block.done, returnTo = "daily",
+        backLabel = "drill.back_session",
         onAttempt = function(payload, recorded)
             Daily.attemptDone(payload.hits, payload.score, type(recorded) == "table" and recorded.badges or nil)
         end,

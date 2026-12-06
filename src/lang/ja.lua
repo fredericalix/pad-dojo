@@ -293,6 +293,7 @@ return {
     ["drill.next_level"] = "次のレベルへ", ["drill.next_attempt"] = "次の挑戦へ",
     ["drill.continue"] = "続ける", ["drill.replay_tutorial"] = "説明をもう一度見る",
     ["drill.back"] = "戻る",
+    ["drill.back_session"] = "稽古に戻る",
     ["drill.level"] = "L%d", ["drill.level_long"] = "レベル%d",
     ["drill.level_info"] = "レベル%d - 1回%d秒",
     ["drill.what_title"] = "どんな技？", ["drill.when_title"] = "使いどころ",

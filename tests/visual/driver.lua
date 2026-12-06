@@ -493,6 +493,10 @@ function SCENARIOS.daily()
     wait(1.5) tap("return")                         -- third attempt...
     wait(0.5) tap("escape") tap("down") tap("down") tap("return")    -- ...left from the pause list
     wait(0.6) views("overview-mid", { { "en", 0 }, { "fr", 0 }, { "ja", 0 }, { "en", 1 } })
+    -- The panel's persistent line while progress is not being saved.
+    at(function() require("src.progress").writeFailed = true end)
+    wait(0.2) views("progress-warning", { { "en", 0 }, { "fr", 0 }, { "ja", 1 }, { "fr", 1 } })
+    at(function() require("src.progress").writeFailed = false end)
     at(function()
         local Daily = require("src.daily")
         for _, score in ipairs({ 84, 45, 52, 61, 90, 96, 97 }) do Daily.attemptDone(0, score) end

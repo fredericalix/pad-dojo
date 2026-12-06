@@ -433,7 +433,19 @@ return function(H, M)
     H.check(cur.blocks[1].done == 1 and cur.blocks[1].scores[1] ~= nil, "each attempt advances the plan")
     H.tap("return")         -- next attempt
     playAttempt()
-    H.tap("return")         -- third attempt, quit from the pause list
+    H.check(s.resultList.items[3].id == "drill.back_session", "mid-block card: back to the session")
+    H.tap("escape")         -- back from the result card of the second attempt
+    H.check(scene() == "daily" and cur.blocks[1].done == 2 and cur.index == 1, "back from the card: the overview, two done")
+    local G = require("src.gfx")
+    local drawn, gtext = {}, G.text
+    G.text = function(str, ...) drawn[#drawn + 1] = tostring(str) return gtext(str, ...) end
+    H.frame(1)
+    G.text = gtext
+    H.check(table.concat(drawn, "\n"):find(T("daily.state.attempt", 3, 3), 1, true) ~= nil, "the overview shows attempt 3 of 3")
+    H.tap("return")
+    s = Scenes.current()
+    H.check(scene() == "drill" and s.args.attempts == 1 and s.args.attemptsDone == 2, "confirm resumes with one attempt left")
+    -- This time quit from the pause list.
     H.frame(125) H.tap("escape") H.tap("down") H.tap("down") H.tap("return") H.frame(5)
     H.check(scene() == "daily" and cur.blocks[1].done == 2 and cur.index == 1, "quitting: back to the overview, two done")
     H.tap("escape")
