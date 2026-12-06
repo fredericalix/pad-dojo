@@ -1,0 +1,71 @@
+---
+title: Réglages
+description: Toutes les lignes de l'écran des réglages - profils, difficulté, rotation de l'écran pour les moniteurs verticaux, halo lumineux, bruitages, musique, langue et plein écran.
+---
+
+import Shot from '@/components/Shot.astro';
+
+**Réglages**, sur l'écran d'accueil, contient tout ce qui peut se modifier. **Haut** et **Bas** choisissent une ligne, **Gauche** et **Droite** modifient sa valeur, **Tir** ou **Entrée** ouvre les lignes qui mènent à un autre écran. Chaque changement est enregistré aussitôt.
+
+<Shot name="settings" alt="L'écran des réglages : treize lignes, de Profil et Attribuer les touches à Halo lumineux, Bruitages, Musique, Langue, Plein écran et Effacer les records du profil." />
+
+| Ligne | Valeurs |
+|---|---|
+| Profil | le profil de disposition actif, F1 à F4 |
+| Attribuer les touches | ouvre l'attribution des touches : voyez [Manette et touches](../../start/controller/#attribuer-les-touches) |
+| Renommer le profil | 16 caractères au plus, japonais compris |
+| Difficulté | Facile, Normal ou Difficile, pour le jeu libre et l'examen du jour |
+| Durée de session | 60 ou 120 secondes, pour le jeu libre |
+| Graine | la graine du jeu libre |
+| Rotation de l'écran (TATE) | aucune, 90° horaire ou 90° antihoraire |
+| Halo lumineux | aucun, faible ou fort |
+| Bruitages | silence, faible, moyen ou fort |
+| Musique | silence, faible, moyen ou fort |
+| Langue (Language) | anglais, français ou japonais |
+| Plein écran | oui ou non |
+| Effacer les records du profil | efface les records de jeu libre du profil actif ; la progression d'entraînement est gardée |
+
+La difficulté, la durée de session et la graine ne changent pas les exercices : un exercice ne dépend que de son niveau.
+
+## Rotation de l'écran
+
+Beaucoup de shoot 'em up se jouent sur un moniteur tourné sur le côté (*tate*). **Rotation de l'écran** tourne l'image d'un quart de tour, dans un sens ou dans l'autre, selon le sens dans lequel votre moniteur est tourné. Une fois l'écran tourné, le panneau passe sous l'aire de jeu.
+
+<Shot name="freeplay-tate" shape="tall" alt="Le jeu libre sur un écran tourné : l'aire de jeu occupe le haut d'une image en hauteur et le panneau se trouve dessous.">
+  Un écran tourné, tel qu'il apparaît sur un moniteur posé sur le côté.
+</Shot>
+
+## Halo lumineux
+
+L'aire de jeu peut recevoir un halo : une lueur douce autour des formes brillantes, un bord plus sombre autour de l'aire, et une onde de choc quand une bombe explose.
+
+- **Fort**, la valeur par défaut, utilise deux halos, un large et un fin.
+- **Faible** n'utilise que le large.
+- **Aucun** dessine l'aire de jeu directement.
+
+<Shot name="freeplay-patterns" alt="Une session de motifs de projectiles avec le halo réglé sur fort : chaque tir et chaque vaisseau a une lueur douce.">
+  Le halo réglé sur fort.
+</Shot>
+
+<Shot name="freeplay-glow-off" alt="Le même instant de la même session sans halo : les formes sont dessinées à plat, sans lueur.">
+  Le même instant sans halo.
+</Shot>
+
+Le texte n'est jamais flouté, et le jeu se joue exactement de la même façon sans halo. Si la carte graphique ne peut pas fournir l'effet, la ligne affiche *indisponible* et le jeu tourne sans lui.
+
+## Son
+
+Les bruitages et la musique ont chacun leur niveau : silence, faible, moyen (la valeur par défaut) ou fort. Les deux lignes figurent aussi dans tous les menus de pause : vous pouvez les modifier sans quitter un exercice, une session ou l'examen.
+
+- Les **bruitages** sont calculés par le programme, à la manière des puces sonores 8 bits : vos tirs, un ennemi détruit, un impact reçu, une bombe, un frôlement, un carillon quand un exercice compte une réussite, le compte à rebours, la fin d'un essai et les menus.
+- La **musique** change avec l'écran : un morceau pour les menus, un pour les exercices, un pour le jeu libre et un pour l'examen du jour. Elle est baissée pendant la pause.
+
+Le son ne change jamais une partie : le jeu se joue et se note de la même façon avec ou sans son.
+
+## Langue
+
+L'interface existe en anglais, en français et en japonais. **F12** change de langue depuis n'importe où, sauf pendant l'examen du jour.
+
+## Plein écran
+
+**F11** bascule depuis n'importe où. La fenêtre se redimensionne aussi librement : l'image s'adapte à sa taille.

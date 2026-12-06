@@ -13,6 +13,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore:     # the website has its own workflow (site.yml)
+      - 'site/**'
+      - '.github/workflows/site.yml'
   workflow_dispatch:
 
 permissions:

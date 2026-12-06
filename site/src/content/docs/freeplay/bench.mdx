@@ -1,0 +1,95 @@
+---
+title: The layout bench
+description: Free play - timed sessions of bullet patterns or enemy waves, replayed from the same seed, to compare up to four button layouts on equal terms.
+---
+
+import Shot from '@/components/Shot.astro';
+
+Free play is a small vertical shoot 'em up made for one question: which button layout suits your hands? It keeps four layout profiles, plays timed sessions, and replays exactly the same session for each of them.
+
+<Shot name="freeplay-ready" alt="Free play before a session: the ship alone on the playfield under a card that says Free practice, with the keys that start a session and change the mode.">
+  Before a session you can move and shoot freely, to get the feel of a layout.
+</Shot>
+
+## A session
+
+**Restart** or **Enter** starts a timed session of 60 or 120 seconds. **Restart** starts it again at any moment.
+
+<Shot name="freeplay-patterns" alt="A bullet-pattern session: a large ship and a diamond fire rings of yellow and green bullets, and the player's ship answers with a stream of shots.">
+  A session of bullet patterns, at Normal difficulty.
+</Shot>
+
+- There is no death and no game over. A hit adds one to a counter and makes the ship invulnerable for a moment.
+- You have three bombs per session. A bomb clears every bullet on the screen; the next one is ready 1.5 seconds later.
+- **Autofire** switches automatic fire on or off.
+
+At the end, the card shows the hits taken, the bombs used, the grazes and the enemies destroyed, and says whether this is the best result of the profile.
+
+## Same seed, same session
+
+A session is entirely drawn from its **seed**: the same seed, mode and difficulty give exactly the same sequence, bullet for bullet. That is what makes two layouts comparable: play the same seed with each of them.
+
+**F9** draws a new seed; the settings and the pause menu show it and let you change it.
+
+## Two modes
+
+**Backspace**, outside a session, or the **Mode** row of the pause menu, switches between two kinds of session.
+
+### Bullet patterns
+
+The original mode, mostly about dodging: enemies settle and fire patterns of aimed shots, rings and fans.
+
+Results are ranked by fewer hits, then fewer bombs, then more enemies destroyed, then more grazes.
+
+### Enemy waves
+
+Formations of ships follow one another. The next wave starts as soon as the previous one is destroyed or has left the screen, so the faster you clear, the more waves you meet in the time you have.
+
+<Shot name="freeplay-waves" alt="An enemy-waves session: two columns of red ships on either side of the playfield and the player's ship firing upward; the panel counts the waves cleared and the ships escaped.">
+  Wave 2 of a session. A wave is cleared when no ship of it escaped.
+</Shot>
+
+Each formation trains one move:
+
+| Formation | What it trains |
+|---|---|
+| Column | lining up quickly under a file of ships |
+| Row | sweeping the full width while firing |
+| V | aiming at the tip, then the wings |
+| Crossing | intercepting ships that rush from one edge to the other |
+| Dive | dodging: the diamonds blink, then charge at you |
+| Pincer | clearing one edge, then crossing the screen to the other |
+| Armoured | holding the narrow shot (focus) on a big ship before it leaves |
+
+The first seven waves go through the seven formations; the following ones are drawn from the seed. Speed goes up by 2% per wave. At Easy, only armoured ships fire; at Normal and Hard, some ships release one or two aimed shots.
+
+<Shot name="freeplay-results" alt="The end of an enemy-waves session: 9 waves cleared out of 10, 4.7 seconds per wave on average, 3 enemies escaped, 2 hits taken, and a line saying this is the best result of the profile." />
+
+Results are ranked by more waves cleared, then fewer hits, then fewer enemies escaped. The records of this mode are kept apart from those of the bullet patterns.
+
+## Comparing layouts
+
+Each of the four profiles keeps its best result, per mode, difficulty and session length. **Tab** opens the comparison table of the current mode.
+
+<Shot name="freeplay-table" alt="The comparison table for enemy waves, 60-second sessions: under Easy, Normal and Hard, one line for each of the four profiles with its waves cleared, hits, enemies escaped and average time; the best profile at Normal is in green.">
+  The four profiles side by side. The best one at each difficulty is in green.
+</Shot>
+
+The table also shows the seed each record was made on: two results only compare if they share it.
+
+A way to use the bench:
+
+1. Bind a layout on each profile you want to try ([Controller and bindings](../../start/controller/)).
+2. Keep one seed, one mode and one difficulty.
+3. Play a few sessions with each profile, on different days: a new layout needs time before it shows what it can do.
+4. Read the table.
+
+**Clear profile records**, in the settings and the pause menu, erases the free-play records of the active profile. Training progress is not touched.
+
+## The pause menu
+
+**Pause** or **Esc** opens the pause menu, which holds every setting of free play. It can be driven from the controller, which helps on a laptop whose F keys need the Fn key.
+
+<Shot name="freeplay-pause" alt="The pause menu of free play: seventeen rows, from Resume and Restart session to Profile, Mode, Difficulty, Session length, Seed, Screen rotation, Language, Sound effects, Music, Comparison table and Back to dojo." />
+
+**Back to dojo** returns to the home screen. The shortcut keys of free play are listed in [Keys](../../reference/keys/).

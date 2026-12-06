@@ -1,0 +1,48 @@
+---
+title: パッド道場
+description: レバーレスコントローラーで遊ぶシューティングプレイヤーのための無料の練習ツール。13種類のドリル、毎日の稽古、ボタン配置を比べるベンチを備えています。
+template: splash
+hero:
+  title: コントローラーで鍛えるシューティング
+  tagline: 短いドリルが13種類、毎日10分の稽古、そしてレバーレスコントローラーのボタン配置を比べるベンチ。無料で、Windows・macOS・Linux に対応。
+  image:
+    file: ../../../assets/logo.png
+    alt: Pad Dojo
+  actions:
+    - text: ダウンロードとインストール
+      link: start/install/
+    - text: 13種類のドリルを見る
+      link: training/catalogue/
+      variant: secondary
+---
+
+import Feature from '@/components/Feature.astro';
+
+<Feature title="技をひとつずつ" shot="demo-stream" alt="ドリル「弾を流す」のお手本。ゴーストの自機がゆっくり左へ動き、ピンク色の自機狙い弾の列がそのすぐ後ろに着弾している。">
+  <p>タップ、弾流し、切り返し、ばら撒きの読み、反射的なボム。どのドリルもシューティングの技をひとつだけ取り出し、40秒か45秒で終わります。</p>
+  <p>カードで技を説明し、ゴーストの自機がお手本を見せ、そのあとがあなたの番です。100点満点のスコアと評価、そして直すべき点のアドバイスが一行返ってきます。</p>
+  <p><a href="training/drills/">ドリルの流れ</a></p>
+</Feature>
+
+<Feature title="あなたに合わせた10分" shot="daily-overview" alt="今日の稽古の画面。ウォームアップ、弱点、復習、試験の4つのブロックが並び、それぞれにドリル、レベル、回数が表示されている。" flip>
+  <p>毎日、あなた自身の履歴から4つのブロックを組み立てます。ウォームアップ、いちばん苦手なドリル、復習、そして1分間の試験です。</p>
+  <p>途中でやめても、稽古は中断したところで待っています。</p>
+  <p><a href="training/daily/">今日の稽古</a></p>
+</Feature>
+
+<Feature title="まぐれに左右されない上達記録" shot="progress-overview" alt="上達記録の画面。5つのテーマそれぞれの帯と、各ドリルの3つのレベルごとの評価が表示されている。">
+  <p>ドリルの評価は直近5回のスコアの中央値で決まるので、一度のまぐれでは変わりません。7段階の帯がテーマごとの実力をまとめ、20個のバッジが節目を刻みます。</p>
+  <p><a href="training/progress/">評価・帯・バッジ</a></p>
+</Feature>
+
+<Feature title="あなたの手に合うボタン配置は？" shot="freeplay-table" alt="フリープレイの比較表。4つのプロファイルのベスト記録が並び、いちばん良いものが緑色で表示されている。" flip>
+  <p>レバーレスコントローラーでは、どのアクションもどのボタンにも置けます。フリープレイは4つのプロファイルを保持し、同じシードから同じウェーブを再現するので、結果を同じ条件で比べられます。</p>
+  <p><a href="freeplay/bench/">ボタン配置の比較</a></p>
+</Feature>
+
+<dl class="facts not-content">
+  <div><dt>対応環境</dt><dd>Windows・macOS・Linux</dd></div>
+  <div><dt>表示言語</dt><dd>英語・フランス語・日本語</dd></div>
+  <div><dt>操作</dt><dd>どんなコントローラーでも、キーボードでも</dd></div>
+  <div><dt>価格</dt><dd>無料。オープンソース（BSD 3-Clause）</dd></div>
+</dl>

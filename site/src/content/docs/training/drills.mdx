@@ -1,0 +1,86 @@
+---
+title: How a drill works
+description: The library, the tutorial card, the ghost demonstration, the attempt and the result card - what happens from choosing a drill to reading your score.
+---
+
+import Shot from '@/components/Shot.astro';
+import DrillTable from '@/components/DrillTable.astro';
+
+A drill teaches one technique of the genre. It lasts 40 or 45 seconds, has three levels, and ends with a score from 0 to 100. There is no death and no game over: a hit costs points and the attempt goes on.
+
+## The library
+
+**Drills**, on the home screen, opens the library. The drills are grouped in five themes; each row shows the grade you hold, with the active layout profile, at each of the three levels.
+
+<Shot name="library" alt="The drill library on the theme Pad control: three drills, each with a grade for levels 1, 2 and 3, and under the list the description of the selected drill.">
+  The library, on the first of its five themes.
+</Shot>
+
+- **Up** and **Down** move through the theme selector and the drills.
+- **Left** and **Right** change the theme when the selector is chosen, and the level when a drill is.
+- **Fire** or **Enter** starts the selected drill at the selected level.
+
+The first drill you have never tried is marked **Next**: it follows the recommended order, which goes from the simplest control exercise to the most demanding technique. In a grade cell, a dash means you never tried that level and a dim dot means you tried it without reaching a grade. [Grades, belts and badges](../progress/) explains the letters.
+
+## The tutorial card
+
+The first time you open a drill, a card presents the technique in three short lines: what it is, when to use it, and the usual mistake.
+
+<Shot name="drill-tutorial" alt="The tutorial card of Precision tap, with three paragraphs titled What it is, When to use it and Usual mistake." />
+
+**Fire** or **Enter** goes on to the demonstration; **Focus** or **Esc** goes back to the library.
+
+## The demonstration
+
+A ghost ship plays the drill for up to 15 seconds, so that you see the move before you try it. For most drills it plays the very layout you are about to face.
+
+<Shot name="demo-tap" alt="The demonstration of Precision tap: the ghost ship stands inside a narrow vertical gate, which fills with green while the ship holds still.">
+  The ghost holds still inside a gate until it is cleared.
+</Shot>
+
+**Fire** or **Enter** skips the demonstration.
+
+## Your turn
+
+After a 3-2-1 countdown, the attempt starts. The panel shows the time left and the measures of the drill as they change.
+
+<Shot name="drill-run" alt="An attempt at Static and aimed: the ship stands in a lane between two fans of green bullets while pink aimed shots come down; the panel shows 34 seconds left and no hit taken.">
+  An attempt in progress. The panel counts the time left, the hits and the distance travelled.
+</Shot>
+
+**Pause** or **Esc** opens the pause list: resume, retry from the start, set the level of the sound effects and of the music, or quit the drill. Quitting an attempt records nothing.
+
+<Shot name="drill-pause" alt="The pause list of a drill: Resume, Retry, Sound effects, Music and Quit the drill." />
+
+## The result card
+
+When the time is up, the card shows your score and its grade, the measures behind the score, and one line of advice chosen from what went wrong.
+
+<Shot name="drill-result" alt="The result card of Precision tap, level 1: score 88, grade A, 13 points above the usual score, 42 gates cleared, no overshoot, a line of advice and a badge earned.">
+  A result card: the score, how it compares with your usual one, the measures, the advice, and a badge earned by this attempt.
+</Shot>
+
+From the third attempt at a level, the card compares the score with your **usual score** at that level. A badge earned by the attempt is announced on the card.
+
+| Row | What it does |
+|---|---|
+| Retry | plays the same level again |
+| Next level | moves up one level (not offered at level 3) |
+| Replay the tutorial | shows the card and the demonstration again |
+| Back | returns to the library |
+
+## Levels
+
+Each drill has three levels. The technique stays the same; the room for error shrinks: narrower gates, faster bullets, shorter warnings. The three levels are open from the start, and each one has its own grade.
+
+## Fixed and random layouts
+
+Most drills use one fixed layout per level: every attempt at that level is the same, so you can measure yourself against it, and the demonstration shows exactly what you will face.
+
+Four drills are about reacting to what cannot be known in advance, and draw a new layout at every attempt: *Priority target*, *Reflex bomb*, *Bullet rain* and *Look ahead*. Their demonstration plays a layout of its own, and a layout you have already played does not come back.
+
+## The thirteen drills
+
+The "#" column is the recommended order. Each name leads to the drill's entry in [the catalogue](../catalogue/).
+
+<DrillTable catalogue="../catalogue/" />

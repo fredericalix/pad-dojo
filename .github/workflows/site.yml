@@ -1,0 +1,74 @@
+# Builds the website (site/, Astro and Starlight) and publishes it on
+# GitHub Pages: https://fredericalix.github.io/pad-dojo/
+#
+#   push to main touching the website or the game's strings -> build, deploy
+#   pull request touching them                              -> build only
+#
+# The build is `npm run build` in site/: it checks the website's data against
+# the game, builds the pages, then checks every internal link. The pages read
+# the names of the drills, badges and belts from src/lang/, hence the paths.
+#
+# The repository's Pages source must be set to "GitHub Actions"
+# (Settings > Pages).
+
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/lang/**'
+      - 'src/drills/**'
+      - 'src/badges.lua'
+      - 'src/grading.lua'
+      - 'src/input.lua'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'src/lang/**'
+      - 'src/drills/**'
+      - 'src/badges.lua'
+      - 'src/grading.lua'
+      - 'src/input.lua'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the website
+        uses: withastro/action@v6
+        with:
+          path: site
+          node-version: 22
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

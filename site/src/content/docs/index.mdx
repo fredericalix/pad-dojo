@@ -1,0 +1,48 @@
+---
+title: Pad Dojo
+description: A free training bench for shoot 'em up players on leverless controllers - thirteen drills, a daily session and a bench for comparing button layouts.
+template: splash
+hero:
+  title: Shmup training on your controller
+  tagline: Thirteen short drills, a ten-minute session every day, and a bench for comparing button layouts on a leverless controller. Free, for Windows, macOS and Linux.
+  image:
+    file: ../../assets/logo.png
+    alt: Pad Dojo
+  actions:
+    - text: Download and install
+      link: start/install/
+    - text: See the thirteen drills
+      link: training/catalogue/
+      variant: secondary
+---
+
+import Feature from '@/components/Feature.astro';
+
+<Feature title="One technique at a time" shot="demo-stream" alt="The demonstration of the Streaming drill: a ghost ship drifts slowly to the left while a line of pink aimed shots lands just behind it.">
+  <p>Tapping, streaming, cutbacks, reading a random spray, bombing on reflex: each drill isolates one move of the genre and plays in 40 or 45 seconds.</p>
+  <p>A card explains the move, a ghost ship demonstrates it, then it is your turn. You get a score out of 100, a grade, and one line of advice on what to change.</p>
+  <p><a href="training/drills/">How a drill works</a></p>
+</Feature>
+
+<Feature title="Ten minutes, picked for you" shot="daily-overview" alt="The daily session screen: four blocks named warm-up, weak point, review and exam, each with its drill, level and number of attempts." flip>
+  <p>Every day the program plans four blocks from your own history: a warm-up, the drill you are weakest at, a review, and a one-minute exam.</p>
+  <p>Leave in the middle and the session waits for you where you stopped.</p>
+  <p><a href="training/daily/">The daily session</a></p>
+</Feature>
+
+<Feature title="Progress you can trust" shot="progress-overview" alt="The progress screen: a belt for each of the five themes, and a grade for every drill at each of its three levels.">
+  <p>Your grade on a drill is the median of your last five scores, so one lucky run changes nothing. Seven belts sum it up theme by theme, and twenty badges mark the milestones.</p>
+  <p><a href="training/progress/">Grades, belts and badges</a></p>
+</Feature>
+
+<Feature title="Which layout suits your hands?" shot="freeplay-table" alt="The comparison table of free play: the best result of four layout profiles side by side, the best one in green." flip>
+  <p>On a leverless controller, every action can sit on any button. Free play keeps four layout profiles and replays the same waves from the same seed, so their results compare on equal terms.</p>
+  <p><a href="freeplay/bench/">The layout bench</a></p>
+</Feature>
+
+<dl class="facts not-content">
+  <div><dt>Runs on</dt><dd>Windows, macOS and Linux</dd></div>
+  <div><dt>Interface in</dt><dd>English, French and Japanese</dd></div>
+  <div><dt>Plays with</dt><dd>any controller, or the keyboard</dd></div>
+  <div><dt>Costs</dt><dd>nothing: open source, BSD 3-Clause</dd></div>
+</dl>

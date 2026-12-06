@@ -1,0 +1,83 @@
+---
+title: Notes, ceintures et badges
+description: Comment un score devient une note, ce qu'est le score habituel, comment s'obtiennent les ceintures, les vingt badges, et comment lire l'écran des progrès.
+---
+
+import Shot from '@/components/Shot.astro';
+import Belts from '@/components/Belts.astro';
+import Badges from '@/components/Badges.astro';
+
+## Les notes
+
+Chaque essai se termine par un score de 0 à 100 et par la note qui lui correspond.
+
+| Note | Score |
+|---|---|
+| S | 95 et plus |
+| A | 80 à 94 |
+| B | 60 à 79 |
+| C | 40 à 59 |
+| aucune | moins de 40 |
+
+## Le score habituel
+
+La note que vous *tenez* à un niveau d'exercice ne vient pas de votre meilleur essai. Elle vient de votre **score habituel** : la médiane de vos cinq derniers scores à ce niveau. Il existe à partir du troisième essai.
+
+La bibliothèque, l'écran des progrès, les ceintures et la séance du jour s'en servent tous. Un coup de chance ne le fait pas bouger ; trois bons essais, si.
+
+Deux autres nombres sont gardés pour chaque niveau :
+
+- le **meilleur** score ;
+- la **régularité** : la part de vos dix derniers scores à 60 ou plus (note B ou mieux).
+
+Avant le troisième essai, les écrans montrent votre meilleure note, estompée, à la place de la note habituelle.
+
+## Les ceintures
+
+Chaque exercice rapporte des points à chacun de ses trois niveaux, d'après la note que vous y tenez :
+
+| Note tenue | C | B | A | S |
+|---|---|---|---|---|
+| Points | 1 | 2 | 3 | 4 |
+
+Cela fait 12 points par exercice au plus. Une ceinture correspond à la part des points possibles que vous avez atteinte. Il y a une ceinture par thème, qui compte les exercices de ce thème, et une ceinture générale, qui compte les treize.
+
+<Belts />
+
+Les ceintures comptent tous les profils de disposition ensemble.
+
+## L'écran des progrès
+
+**Progrès**, sur l'écran d'accueil, s'ouvre sur les compétences et les exercices.
+
+<Shot name="progress-overview" alt="L'écran des progrès : une ceinture et une barre pour chacun des cinq thèmes, puis la liste des treize exercices avec une note pour les niveaux 1, 2 et 3, et les minutes d'entraînement de la semaine.">
+  Une ceinture par thème en haut, une note par exercice et par niveau en dessous.
+</Shot>
+
+- La ligne **Disposition** filtre l'écran par profil de disposition : toutes les dispositions, ou l'un des profils F1 à F4.
+- **Haut** et **Bas** choisissent un exercice ; **Tir** ou **Entrée** ouvre son détail.
+- **Gauche** et **Droite** passent aux badges.
+
+La ligne du bas montre les minutes d'entraînement de la semaine et votre série de jours d'affilée.
+
+### Le détail d'un exercice
+
+<Shot name="progress-detail" alt="Le détail de Tap de précision au niveau 3 : une courbe des trente derniers scores qui monte de la note C à la note A, puis le nombre d'essais, le meilleur score, le score habituel et la régularité.">
+  Les trente derniers scores à un niveau, et les nombres qui les résument.
+</Shot>
+
+**Gauche** et **Droite** changent de niveau. La courbe montre jusqu'à trente scores, les carrés en dessous les dix derniers essais.
+
+### Les badges
+
+<Shot name="progress-badges" alt="La page des badges : une grille de vingt badges, dont sept obtenus et allumés, et sous la grille le nom du badge sélectionné, la façon de l'obtenir et la date à laquelle il l'a été." />
+
+Les flèches choisissent un badge ; la ligne sous la grille dit comment l'obtenir, et quand vous l'avez obtenu.
+
+## Les vingt badges
+
+Un badge s'obtient une fois et ne se perd jamais.
+
+<Badges />
+
+Un jour compte dans une série dès qu'un temps d'entraînement y a été enregistré : les essais d'exercice, les examens du jour et les sessions de jeu libre comptent tous.

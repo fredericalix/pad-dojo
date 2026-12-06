@@ -1,0 +1,64 @@
+---
+title: インストール
+description: Windows・macOS・Linux 用の Pad Dojo をダウンロードし、署名のないプログラムが初回起動時に出す警告を通過する方法。
+---
+
+Pad Dojo は無料で、アカウントも不要です。配布パッケージには必要なものがすべて入っており、ほかに何もインストールする必要はありません。
+
+## ダウンロード
+
+GitHub の[最新リリース](https://github.com/fredericalix/pad-dojo/releases/latest)から、お使いのシステム用のファイルを入手してください。
+
+| システム | ファイル |
+|---|---|
+| Windows 64ビット | `pad-dojo-<version>-windows-x64.zip` |
+| macOS（Intel と Apple シリコン） | `pad-dojo-<version>-macos.zip` |
+| Linux x86_64 | `pad-dojo-<version>-linux-x86_64.AppImage` |
+| LÖVE 11.5 が入っている任意のシステム | `pad-dojo-<version>.love` |
+
+パッケージには署名がないため、どのシステムでも初回起動時に確認を求められます。手順は以下のとおりです。
+
+## Windows
+
+1. ファイルを展開し、フォルダーはそのままにしておきます。`PadDojo.exe` は同じフォルダーにあるファイルを必要とします。
+2. `PadDojo.exe` を実行します。
+3. SmartScreen の警告が出たら、**詳細情報**、続いて**実行**を選びます。
+
+## macOS
+
+1. ファイルを展開し、`Pad Dojo.app` を開きます。macOS は開くのを拒否します。
+2. **システム設定**を開き、**プライバシーとセキュリティ**へ進み、Pad Dojo についてのメッセージまでスクロールします。
+3. **このまま開く**を選び、確認します。
+
+macOS が確認を求めるのは一度だけです。同じアプリケーションが Intel の Mac でも Apple シリコンの Mac でも動きます。
+
+## Linux
+
+```sh
+chmod +x pad-dojo-<version>-linux-x86_64.AppImage
+./pad-dojo-<version>-linux-x86_64.AppImage
+```
+
+プログラムが起動しない場合は、[トラブルシューティング](../../reference/troubleshooting/#appimageが起動しない)をご覧ください。
+
+## LÖVE で実行する
+
+[LÖVE](https://love2d.org) 11.5 がすでに入っているなら、`.love` ファイルがいちばん小さいダウンロードです。
+
+```sh
+love pad-dojo-<version>.love
+```
+
+ソースコードから実行することもできます。システムごとの方法は、プロジェクトの [README](https://github.com/fredericalix/pad-dojo#from-the-project-folder)（英語）に書いてあります。
+
+## アップデート
+
+新しいパッケージをダウンロードし、古いものと置き換えてください。設定と進捗はプログラムの外、ユーザーアカウントのフォルダーに保存されるので、アップデートしてもそのまま残ります。
+
+:::note
+パッケージ版と、LÖVE で実行する `.love` ファイルとでは、セーブファイルの保存先フォルダーが異なります。一方からもう一方へ乗り換えるときは、ファイルをコピーしてください。詳しくは[セーブファイル](../../reference/save-files/)をご覧ください。
+:::
+
+## 次へ
+
+[最初の一歩](../first-steps/)：ホーム画面、メニュー、そして最初のドリル。

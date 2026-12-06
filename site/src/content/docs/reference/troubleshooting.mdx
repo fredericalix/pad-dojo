@@ -1,0 +1,95 @@
+---
+title: Troubleshooting
+description: What to do when the program does not start, a button does nothing, there is no sound, or progress is not being saved.
+---
+
+## The program does not start
+
+### Windows shows a blue warning
+
+The packages are not signed. On the SmartScreen warning, choose **More info**, then **Run anyway**.
+
+If `PadDojo.exe` reports a missing file, it was moved out of its folder: keep it beside the files it was unzipped with.
+
+### macOS refuses to open the application
+
+Open **System Settings**, then **Privacy & Security**, scroll down to the message about Pad Dojo and choose **Open Anyway**. macOS asks only once.
+
+### The AppImage does not start
+
+Check that the file may be run:
+
+```sh
+chmod +x pad-dojo-<version>-linux-x86_64.AppImage
+```
+
+On a system without FUSE, an AppImage cannot mount itself. Ask it to unpack itself instead:
+
+```sh
+./pad-dojo-<version>-linux-x86_64.AppImage --appimage-extract-and-run
+```
+
+The AppImage is built for x86_64 computers. On another kind of computer, install LÖVE 11.5 and use the `.love` file.
+
+## Controller
+
+### A button does nothing
+
+Press it and look at **Last raw input**, at the bottom of the panel.
+
+- **An identifier appears** (`pad:x`, `joy:b3`...): the program receives the button, but no action is bound to it. Bind it in **Settings**, **Remap inputs**.
+- **Nothing appears**: the system itself does not see the button. Check the cable, the mode of the controller (a leverless controller often has several: choose XInput or the PC mode), and try another USB port.
+
+### The controller is "recognised as a raw joystick"
+
+That is fine. The program then reads buttons, hat and axes by number, and they can be bound like any other input.
+
+### Two opposite directions behave oddly
+
+With the directions on the D-pad, the controller's own SOCD setting decides what Left and Right pressed together mean. With the directions bound to other buttons, the last one pressed wins. See [Controller and bindings](../../start/controller/#opposite-directions).
+
+### The F keys do nothing
+
+On many laptops the F keys need the **Fn** key. Everything they do is also in the settings and in the pause menu of free play.
+
+**F12** is switched off on purpose during the daily exam and while the comparison table is open.
+
+## Sound and picture
+
+### There is no sound
+
+Check the **Sound effects** and **Music** rows of the settings: each can be set to off. If the computer has no audio device, the program runs silent and nothing else changes.
+
+Music that stays silent on some screens only means a music file is missing from the program; the rest is not affected.
+
+### Glow shows "unavailable"
+
+The graphics card could not provide what the effect needs. The game runs without it and plays the same.
+
+### Japanese is not offered
+
+Japanese needs the font that comes with the program. If its file was removed, the language is simply not offered.
+
+## Progress
+
+### A red line says progress is not being saved
+
+The panel shows it for one of three reasons:
+
+| The line says | What happened | What to do |
+|---|---|---|
+| its file comes from a newer version | `progress.lua` was written by a more recent Pad Dojo | update the program; nothing is overwritten meanwhile |
+| its file cannot be read | the file is damaged and no backup could replace it | quit, and look at the files described in [Save files](../save-files/) |
+| the last write failed | the disk refused the write | free some space or check the folder's permissions; the next successful save clears the line |
+
+### My progress is gone after switching to a package
+
+A package and the program run with LÖVE keep their files in two different folders. Copy the files from one to the other: [Save files](../save-files/#where-the-files-are).
+
+### I want to start again from zero
+
+See [Starting afresh](../save-files/#starting-afresh).
+
+## Something else
+
+Report a problem, or ask a question, on the [issue tracker](https://github.com/fredericalix/pad-dojo/issues) of the project. Say which system and which package you use, and what the **Last raw input** line shows if the problem is about a controller.

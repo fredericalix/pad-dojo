@@ -25,6 +25,10 @@ bundled assets are the Japanese font and the music.
 
 *A drill in progress: "Static and aimed", level 2.*
 
+The [website](https://fredericalix.github.io/pad-dojo/) holds the player's
+documentation, with screenshots, in English, French and Japanese. This file is
+the reference for running the project from its source and working on it.
+
 ## Running it
 
 There are two ways: a ready-made package, which needs nothing else, or the
@@ -526,8 +530,9 @@ are defined in `tests/visual/driver.lua`: `freeplay`, `glow`, `drill`,
 `progresscap`, `progress`, `daily`, `audio` (checks that the effects are built
 and that the four tracks play), `readme` (the screenshot at the top of this
 file, `docs/images/drill.png`), and `all`, which shows every screen in the
-three languages, with and without rotation. Set `LOVE_BIN` to use another LÖVE
-executable. The visual checks are silent: the driver mutes the output.
+three languages, with and without rotation, and `site` (the screenshots of the
+website, see below). Set `LOVE_BIN` to use another LÖVE executable. The visual
+checks are silent: the driver mutes the output.
 
 ## Packages
 
@@ -562,6 +567,36 @@ Actions:
   ```
 
 The packages keep the LÖVE icon, and they are not signed or notarized.
+
+## Website
+
+`site/` is the website: an introduction page and the player's documentation,
+in English, French and Japanese, built with [Astro](https://astro.build) and
+[Starlight](https://starlight.astro.build) (Node 22 or later). From `site/`:
+
+```
+npm install
+npm run dev       # local preview, rebuilt as the files change
+npm run build     # checks the data, builds into site/dist/, checks every link
+npm run shots     # takes the screenshots again (needs LÖVE, about four minutes)
+```
+
+- The pages are in `site/src/content/docs/`: English at the root, French in
+  `fr/`, Japanese in `ja/`, the same files in each. Links between pages are
+  relative, so they hold in every language.
+- The names and texts of the drills, badges, belts and themes are not copied:
+  the pages read them from `src/lang/`. The few facts the pages need beside
+  that (order of the drills, lengths, measures) are in `site/src/data/game.ts`,
+  and the build fails if they no longer match the game's sources.
+- `npm run shots` runs the visual scenario `site` (`tests/visual.sh site`),
+  which plays the game on a copy with a test save and takes every screenshot
+  in the three languages, then converts them into `site/src/assets/shots/`.
+  The screenshots are committed, so building the website does not need LÖVE.
+- `tools/logo.py --mark` draws the square mark used as the website's icon.
+
+`.github/workflows/site.yml` builds the website and publishes it on GitHub
+Pages on every push to `main` that touches `site/` or the game's strings. The
+repository's Pages source must be set to "GitHub Actions".
 
 ## Project structure
 
@@ -605,11 +640,13 @@ The packages keep the LÖVE icon, and they are not signed or notarized.
 | `assets/fonts/` | Noto Sans JP Japanese font and its licence |
 | `assets/music/` | the four music tracks and their credits |
 | `docs/images/` | the logo and the screenshot of this file |
-| `tools/logo.py` | draws the pixel-art logo (`docs/images/logo.png`) |
+| `tools/logo.py` | draws the pixel-art logo (`docs/images/logo.png`) and the website's icon |
 | `tests/` | test runner, fake `love` module, test files, visual checks |
 | `tools/package.sh` | builds the Windows, macOS and Linux packages |
 | `docs/design.md` | design document of the training part: research, goals, choices |
 | `.github/workflows/build.yml` | tests and packages on GitHub Actions |
+| `site/` | the website: Astro and Starlight, pages in three languages, screenshots |
+| `.github/workflows/site.yml` | builds the website and publishes it on GitHub Pages |
 
 ## License
 

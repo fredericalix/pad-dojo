@@ -1,0 +1,83 @@
+---
+title: Grades, belts and badges
+description: How a score becomes a grade, what the usual score is, how belts are earned, the twenty badges, and how to read the progress screen.
+---
+
+import Shot from '@/components/Shot.astro';
+import Belts from '@/components/Belts.astro';
+import Badges from '@/components/Badges.astro';
+
+## Grades
+
+Every attempt ends with a score from 0 to 100 and the grade that goes with it.
+
+| Grade | Score |
+|---|---|
+| S | 95 and more |
+| A | 80 to 94 |
+| B | 60 to 79 |
+| C | 40 to 59 |
+| none | under 40 |
+
+## The usual score
+
+The grade you *hold* on a drill level does not come from your best run. It comes from your **usual score**: the median of your last five scores at that level. It exists from the third attempt.
+
+The library, the progress screen, the belts and the daily session all use it. One lucky run does not move it; three good ones do.
+
+Two other numbers are kept for each level:
+
+- the **best** score;
+- the **regularity**: the share of your last ten scores at 60 or more (grade B or better).
+
+Before the third attempt, the screens show your best grade, dimmed, in place of the usual one.
+
+## Belts
+
+Each drill earns points at each of its three levels, from the grade you hold there:
+
+| Grade held | C | B | A | S |
+|---|---|---|---|---|
+| Points | 1 | 2 | 3 | 4 |
+
+That makes 12 points per drill at most. A belt is the share of the possible points you have reached. There is one belt per theme, counting the drills of that theme, and one overall belt, counting all thirteen.
+
+<Belts />
+
+Belts count every layout profile together.
+
+## The progress screen
+
+**Progress**, on the home screen, opens on the skills and the drills.
+
+<Shot name="progress-overview" alt="The progress screen: a belt and a bar for each of the five themes, then the list of the thirteen drills with a grade for levels 1, 2 and 3, and the minutes trained this week.">
+  A belt per theme at the top, a grade per drill and level under it.
+</Shot>
+
+- The **Layout** row filters the screen by layout profile: all layouts, or one of F1 to F4.
+- **Up** and **Down** choose a drill; **Fire** or **Enter** opens its detail.
+- **Left** and **Right** switch to the badges.
+
+The bottom line shows the minutes trained this week and your streak of days in a row.
+
+### The detail of a drill
+
+<Shot name="progress-detail" alt="The detail of Precision tap at level 3: a curve of the last thirty scores climbing from grade C to grade A, then the number of attempts, the best score, the usual score and the regularity.">
+  The last thirty scores at one level, and the numbers that sum them up.
+</Shot>
+
+**Left** and **Right** change the level. The curve shows up to thirty scores, the squares under it the last ten attempts.
+
+### The badges
+
+<Shot name="progress-badges" alt="The badges page: a grid of twenty badges, seven of them earned and lit, and under the grid the name of the selected badge, how to earn it and the date it was earned." />
+
+The arrows choose a badge; the line under the grid says how to earn it, and when you did.
+
+## The twenty badges
+
+A badge is earned once and never lost.
+
+<Badges />
+
+A day counts toward a streak when some training time was recorded on it: drill attempts, daily exams and free-play sessions all count.

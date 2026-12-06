@@ -1,0 +1,64 @@
+---
+// One drill of the catalogue: its place in the library, its demonstration,
+// the three lines of its tutorial card and what its result card measures,
+// all in the game's own words. The slot holds what the page adds: how the
+// drill is played and what changes from level to level.
+//   ## Precision tap
+//   <Drill id="tap" alt="...">Text of the page.</Drill>
+import { DRILLS } from '@/data/game';
+import { langOf, sentence, t } from '@/lib/lang';
+import Shot from './Shot.astro';
+
+interface Props {
+	id: string;
+	/** What the demonstration picture shows. */
+	alt: string;
+}
+
+const { id, alt } = Astro.props;
+const lang = langOf(Astro.currentLocale);
+const index = DRILLS.findIndex((d) => d.id === id);
+if (index < 0) throw new Error(`Drill: unknown drill "${id}"`);
+const drill = DRILLS[index];
+
+const WORDS = {
+	en: { theme: 'Theme', order: 'Recommended order', length: 'Length', seconds: 's', layout: 'Layout', fixed: 'the same at every attempt', random: 'new at every attempt', measures: 'Measured' },
+	fr: { theme: 'Thème', order: 'Ordre conseillé', length: 'Durée', seconds: 's', layout: 'Parcours', fixed: 'le même à chaque essai', random: 'nouveau à chaque essai', measures: 'Mesuré' },
+	ja: { theme: 'テーマ', order: 'おすすめの順番', length: '時間', seconds: '秒', layout: '弾の配置', fixed: '毎回同じ', random: '毎回変わる', measures: '計測する項目' },
+}[lang];
+
+const facts = [
+	[WORDS.theme, t(lang, `theme.${drill.theme}`)],
+	[WORDS.order, `${index + 1} / ${DRILLS.length}`],
+	[WORDS.length, lang === 'ja' ? `${drill.seconds}${WORDS.seconds}` : `${drill.seconds} ${WORDS.seconds}`],
+	[WORDS.layout, drill.random ? WORDS.random : WORDS.fixed],
+	[WORDS.measures, drill.shown.map((key) => t(lang, `measure.${key}`).replace(/\s*[（(]%[)）]/, '')).join(lang === 'ja' ? '、' : ', ')],
+];
+
+const card = [
+	[sentence(t(lang, 'drill.what_title')), t(lang, `drill.${id}.what`)],
+	[sentence(t(lang, 'drill.when_title')), t(lang, `drill.${id}.when`)],
+	[sentence(t(lang, 'drill.mistake_title')), t(lang, `drill.${id}.mistake`)],
+];
+---
+
+<div class="drill">
+	<dl class="facts not-content">
+		{facts.map(([label, value]) => (
+			<div>
+				<dt>{label}</dt>
+				<dd>{value}</dd>
+			</div>
+		))}
+	</dl>
+	<Shot name={`demo-${id}`} alt={alt} />
+	<dl class="card not-content">
+		{card.map(([label, text]) => (
+			<div>
+				<dt>{label}</dt>
+				<dd>{text}</dd>
+			</div>
+		))}
+	</dl>
+	<slot />
+</div>

@@ -1,0 +1,28 @@
+---
+// One part of the introduction page: a title and a few lines beside a
+// screenshot. `flip` puts the picture on the other side.
+//   <Feature title="..." shot="library" alt="..." flip>Text.</Feature>
+import { Image } from 'astro:assets';
+import { langOf } from '@/lib/lang';
+import { shot } from '@/lib/shots';
+
+interface Props {
+	title: string;
+	shot: string;
+	alt: string;
+	flip?: boolean;
+}
+
+const { title, shot: name, alt, flip = false } = Astro.props;
+const image = shot(langOf(Astro.currentLocale), name);
+---
+
+<section class:list={['feature', 'not-content', { flip }]}>
+	<div class="feature-copy">
+		<h2>{title}</h2>
+		<slot />
+	</div>
+	<div class="screen">
+		<Image src={image} alt={alt} widths={[480, 800, image.width]} sizes="(min-width: 60rem) 34rem, 100vw" />
+	</div>
+</section>

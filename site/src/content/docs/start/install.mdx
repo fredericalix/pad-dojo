@@ -1,0 +1,64 @@
+---
+title: Install
+description: Download Pad Dojo for Windows, macOS or Linux, and get past the warning an unsigned program shows on its first launch.
+---
+
+Pad Dojo is free and needs no account. A ready-made package contains everything; nothing else has to be installed.
+
+## Download
+
+Get the file for your system from the [latest release](https://github.com/fredericalix/pad-dojo/releases/latest) on GitHub.
+
+| System | File |
+|---|---|
+| Windows 64-bit | `pad-dojo-<version>-windows-x64.zip` |
+| macOS, Intel and Apple silicon | `pad-dojo-<version>-macos.zip` |
+| Linux x86_64 | `pad-dojo-<version>-linux-x86_64.AppImage` |
+| Any system with LÖVE 11.5 | `pad-dojo-<version>.love` |
+
+The packages are not signed, so each system asks you to confirm the first launch. The steps below say how.
+
+## Windows
+
+1. Unzip the file and keep the folder whole: `PadDojo.exe` needs the files beside it.
+2. Run `PadDojo.exe`.
+3. On the SmartScreen warning, choose **More info**, then **Run anyway**.
+
+## macOS
+
+1. Unzip the file, then open `Pad Dojo.app`. macOS refuses to open it.
+2. Open **System Settings**, go to **Privacy & Security** and scroll down to the message about Pad Dojo.
+3. Choose **Open Anyway** and confirm.
+
+macOS asks only once. The same application runs on Intel and Apple silicon Macs.
+
+## Linux
+
+```sh
+chmod +x pad-dojo-<version>-linux-x86_64.AppImage
+./pad-dojo-<version>-linux-x86_64.AppImage
+```
+
+If the program does not start, see [Troubleshooting](../../reference/troubleshooting/#the-appimage-does-not-start).
+
+## With LÖVE
+
+If [LÖVE](https://love2d.org) 11.5 is already installed, the `.love` file is the smallest download:
+
+```sh
+love pad-dojo-<version>.love
+```
+
+You can also run the program from its source code: the [README](https://github.com/fredericalix/pad-dojo#from-the-project-folder) of the project explains how on each system.
+
+## Updating
+
+Download the new package and replace the old one. Your settings and your progress are kept outside the program, in a folder of your user account, so an update leaves them alone.
+
+:::note
+A package and the `.love` file run with LÖVE keep their save files in two different folders. If you switch from one to the other, copy the files across: see [Save files](../../reference/save-files/).
+:::
+
+## Next
+
+[First steps](../first-steps/): the home screen, the menus and your first drill.

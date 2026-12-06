@@ -121,6 +121,116 @@ local function seedHistory()
     end
 end
 
+-- Lets the drill's own autopilot stand in for the player's hands during an
+-- attempt ("your turn"), so that a picture shows the pattern played well.
+-- Outside an attempt the real inputs are read as usual.
+local function pilotPlays()
+    local Input = require("src.input")
+    local Drill = require("src.scenes.drill")
+    local direction, isDown = Input.direction, Input.isDown
+    local inp = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
+    local planned = nil     -- tick the autopilot last planned for: once per tick
+    local function plan()
+        local g = Drill.runGame
+        if Drill.phase ~= "run" or not (g and g.drill and g.drill.state) then return false end
+        if planned ~= g.tick then
+            planned = g.tick
+            inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
+            Drill.def.pilot(g, g.drill.state, inp)
+        end
+        return true
+    end
+    Input.direction = function()
+        if plan() then return inp.dx, inp.dy end
+        return direction()
+    end
+    Input.isDown = function(action)
+        if plan() and (action == "fire" or action == "focus") then return inp[action] end
+        return isDown(action)
+    end
+end
+
+-- The moment of each demonstration worth a picture: { drill, level, extra
+-- seconds before the condition is armed, condition on the demonstration's
+-- game }. Level 2 unless noted. Reach: the ghost holds inside the mark (the
+-- progress arc shows). Focus: the ghost threads a row. The aimed-shot
+-- drills a few seconds in, once the pattern is established (cutback:
+-- half-way through its first cutback; herd: a stream landing on the bait
+-- side, the ghost in the zone). Lanes at level 1 (to see the lane ticks)
+-- after the first switch, 8.5 s in, the ghost in its new lane as the new fan
+-- comes down. Combo and rain once the pattern is established. Lookahead
+-- while an emitter flashes and the ghost is already crossing. Priority
+-- while a big ship flashes with the ghost under it, firing.
+local function established(g) return g.tick >= 280 end
+local DEMO_MOMENTS = {
+    { "reach", 2, 0, function(g) return g.drill.state.held >= 6 end },
+    { "focus", 2, 0, function(g)
+        local p = g.player
+        for _, b in ipairs(g.bullets) do
+            if math.abs(b.y - p.y) < 4 and math.abs(b.x - p.x) < 24 then return true end
+        end
+        return false
+    end },
+    { "tapdodge", 2, 0, established },
+    { "stream", 2, 0, established },
+    { "cutback", 2, 0, function(g)
+        local ps = g.drill.state.pilot
+        return ps.phase == "back" and math.abs(g.player.x - ps.from) >= 25
+    end },
+    { "herd", 2, 0, function(g)
+        if g.drill.state.phase ~= "stream" or g.player.x < 300 then return false end
+        for _, b in ipairs(g.bullets) do
+            if b.y > 420 then return true end
+        end
+        return false
+    end },
+    { "lanes", 1, 9.0, function(g)
+        local st = g.drill.state
+        return st.switches >= 1 and st.pilot.there and g.tick - st.since >= 170
+    end },
+    { "combo", 2, 0, established },
+    { "rain", 2, 0, established },
+    { "lookahead", 2, 0, function(g)
+        local e = g.drill.state.emitter
+        return e ~= nil and e.warn and math.abs(g.player.x - 240) < 40
+    end },
+    { "priority", 2, 0, function(g)
+        local big = g.drill.state.big
+        return big ~= nil and not big.e.dead and big.e.warn and math.abs(g.player.x - big.e.x) < 2 and #g.shots >= 9
+    end },
+}
+
+-- The reflex bomb demonstration just after the ghost bombs a wall with no
+-- gap, the shockwave half-way.
+local function bombed(g)
+    if g.phase ~= "run" then return false end
+    for _, f in ipairs(g.fx) do
+        if f.kind == "bomb" and f.life <= 24 then return true end
+    end
+    return false
+end
+
+-- Opens the drill of `moment` on its tutorial card (never seen yet in the
+-- test identity), starts the demonstration, freezes it at the moment's
+-- condition, calls capture(name, level) `hold` seconds later (default 4),
+-- then leaves the drill from the pause list.
+local function demoOf(moment, capture, hold)
+    local id, level, later, cond = moment[1], moment[2], moment[3], moment[4]
+    at(function()
+        require("src.scenes").switch("drill", { drill = id, level = level, source = "free", returnTo = "drills" })
+    end)
+    wait(0.5) tap("return")                         -- tutorial card: watch the demonstration
+    wait(1.5 + later)
+    freezeWhen(function()
+        local g = require("src.scenes.drill").demoGame
+        return g ~= nil and g.drill ~= nil and g.drill.state ~= nil and cond(g)
+    end)
+    wait(hold or 4.0) capture("demo-" .. id, level)
+    unfreeze()
+    tap("escape") tap("up") tap("return")           -- pause, quit the drill
+    wait(0.5)
+end
+
 ----------------------------------------------------------------------------
 -- Scenarios
 ----------------------------------------------------------------------------
@@ -264,73 +374,15 @@ function SCENARIOS.drill()
     end)
     tap("escape")
     wait(0.8) shot("library-grades")
-    -- Demonstrations at level 2: reach (frozen while the ghost holds inside
-    -- the mark, to see the progress arc), focus (frozen as the ghost threads
-    -- a row), then the aimed-shot drills a few seconds in, once the pattern
-    -- is established (cutback: frozen half-way through its first cutback;
-    -- herd: frozen while a stream lands on the bait side). Then the static
-    -- and reading drills: lanes at level 1 (to see the lane ticks) after the
-    -- first switch, the ghost in its new lane as the new fan comes down;
-    -- combo and rain once the pattern is established; lookahead while an
-    -- emitter flashes and the ghost is already crossing.
-    local function demoOf(id, cond, level, later)
-        level = level or 2
-        at(function()
-            require("src.scenes").switch("drill", { drill = id, level = level, source = "free", returnTo = "drills" })
-        end)
-        wait(0.5) tap("return")                     -- tutorial card: watch the demonstration
-        wait(1.5 + (later or 0))
-        freezeWhen(function()
-            local g = require("src.scenes.drill").demoGame
-            return g ~= nil and g.drill ~= nil and g.drill.state ~= nil and cond(g)
-        end)
-        wait(4.0) shot("demo-" .. id .. "-l" .. level)
-        unfreeze()
-        tap("escape") tap("up") tap("return")    -- pause, quit the drill
-        wait(0.5)
+    -- The demonstrations of the other drills, each at its moment
+    -- (DEMO_MOMENTS). Then one bomb demonstration (a second one would skip
+    -- the tutorial card, and with it the demonstration): frozen as an open
+    -- wall falls with the ghost on its way to the gap, then just after the
+    -- ghost bombs a closed wall, the shockwave half-way. The first two
+    -- walls are one open, one closed, in either order.
+    for _, moment in ipairs(DEMO_MOMENTS) do
+        demoOf(moment, function(name, level) shot(name .. "-l" .. level) end)
     end
-    demoOf("reach", function(g) return g.drill.state.held >= 6 end)
-    demoOf("focus", function(g)
-        local p = g.player
-        for _, b in ipairs(g.bullets) do
-            if math.abs(b.y - p.y) < 4 and math.abs(b.x - p.x) < 24 then return true end
-        end
-        return false
-    end)
-    local function established(g) return g.tick >= 280 end
-    demoOf("tapdodge", established)
-    demoOf("stream", established)
-    demoOf("cutback", function(g)
-        local ps = g.drill.state.pilot
-        return ps.phase == "back" and math.abs(g.player.x - ps.from) >= 25
-    end)
-    demoOf("herd", function(g)          -- a stream landing on the bait side, the ghost in the zone
-        if g.drill.state.phase ~= "stream" or g.player.x < 300 then return false end
-        for _, b in ipairs(g.bullets) do
-            if b.y > 420 then return true end
-        end
-        return false
-    end)
-    demoOf("lanes", function(g)
-        local st = g.drill.state
-        return st.switches >= 1 and st.pilot.there and g.tick - st.since >= 170
-    end, 1, 9.0)                        -- the first switch comes 8.5 s in
-    demoOf("combo", established)
-    demoOf("rain", established)
-    demoOf("lookahead", function(g)
-        local e = g.drill.state.emitter
-        return e ~= nil and e.warn and math.abs(g.player.x - 240) < 40
-    end)
-    -- Attack drills at level 2: priority while a big ship flashes with the
-    -- ghost under it, firing. Then one bomb demonstration (a second one
-    -- would skip the tutorial card, and with it the demonstration): frozen
-    -- as an open wall falls with the ghost on its way to the gap, then
-    -- just after the ghost bombs a closed wall, the shockwave half-way.
-    -- The first two walls are one open, one closed, in either order.
-    demoOf("priority", function(g)
-        local big = g.drill.state.big
-        return big ~= nil and not big.e.dead and big.e.warn and math.abs(g.player.x - big.e.x) < 2 and #g.shots >= 9
-    end)
     local function bombDemo() return require("src.scenes.drill").demoGame end
     at(function()
         require("src.scenes").switch("drill", { drill = "bomb", level = 2, source = "free", returnTo = "drills" })
@@ -346,11 +398,7 @@ function SCENARIOS.drill()
     unfreeze()
     freezeWhen(function()
         local g = bombDemo()
-        if not g or g.phase ~= "run" then return false end
-        for _, f in ipairs(g.fx) do
-            if f.kind == "bomb" and f.life <= 24 then return true end
-        end
-        return false
+        return g ~= nil and bombed(g)
     end)
     wait(10.0) shot("demo-bomb-l2-bombed")
     unfreeze()
@@ -366,29 +414,7 @@ function SCENARIOS.readme()
     set("rotation", 0)
     wait(1.0)
     at(function()
-        local Input = require("src.input")
-        local Drill = require("src.scenes.drill")
-        local direction, isDown = Input.direction, Input.isDown
-        local inp = { dx = 0, dy = 0, fire = false, focus = false, bomb = false }
-        local planned = nil     -- tick the autopilot last planned for: once per tick
-        local function plan()
-            local g = Drill.runGame
-            if Drill.phase ~= "run" or not (g and g.drill and g.drill.state) then return false end
-            if planned ~= g.tick then
-                planned = g.tick
-                inp.dx, inp.dy, inp.fire, inp.focus, inp.bomb = 0, 0, false, false, false
-                Drill.def.pilot(g, g.drill.state, inp)
-            end
-            return true
-        end
-        Input.direction = function()
-            if plan() then return inp.dx, inp.dy end
-            return direction()
-        end
-        Input.isDown = function(action)
-            if plan() and (action == "fire" or action == "focus") then return inp[action] end
-            return isDown(action)
-        end
+        pilotPlays()
         require("src.scenes").switch("drill", { drill = "combo", level = 2, source = "free", returnTo = "drills", tutorial = false })
     end)
     freezeWhen(function()
@@ -825,6 +851,208 @@ function SCENARIOS.all()
     tap("tab")
     go("freeplay", { open = "remap", returnTo = "settings" })
     views("remap", FULL)
+    tap("escape")
+    wait(0.5)
+    quit()
+end
+
+-- The screenshots of the website (site/): every screen its documentation
+-- shows, upright, in English, French and Japanese. `npm run shots` in site/
+-- runs this scenario and converts its pictures (site/scripts/shots.mjs
+-- names them from "<name>-<lang>-r<rotation>"). First one drill from its
+-- tutorial card to its result card, on an empty history; then an attempt in
+-- progress and the demonstration of every drill; then, with a seeded
+-- history (in memory only), the menus, the progress screen, the daily
+-- session and its exam, and free play with records for the four profiles.
+function SCENARIOS.site()
+    local TRIO = { { "en", 0 }, { "fr", 0 }, { "ja", 0 } }
+    local function go(name, args)
+        at(function() require("src.scenes").switch(name, args) end)
+        wait(0.4)
+    end
+    local function drillScene() return require("src.scenes.drill") end
+    local function trio(name) views(name, TRIO) end
+    set("rotation", 0) set("difficulty", 2) set("glow", "high") set("seed", 1) set("mode", "session")
+    wait(5.0)                                       -- past the "gamepad connected" notice, if one is plugged in
+    at(pilotPlays)
+
+    -- Precision tap, level 1: tutorial card, demonstration, pause, result
+    -- card (the run cut short with an A against a usual score of 75, as in
+    -- the drill scenario; the attempt earns the first badge).
+    go("drill", { drill = "tap", level = 1, source = "free", returnTo = "drills" })
+    trio("drill-tutorial")
+    tap("return")
+    wait(2.5) trio("demo-tap")
+    tap("return")
+    wait(5.0)                                       -- countdown, then two seconds of the attempt
+    tap("escape")
+    wait(0.3) trio("drill-pause")
+    tap("escape")
+    at(function()
+        local Progress = require("src.progress")
+        for _, score in ipairs({ 70, 75, 78 }) do
+            Progress.data.attempts[#Progress.data.attempts + 1] = { t = Progress.clock(), d = "tap", l = 1, s = score,
+                h = 0, p = require("src.profiles").data.active, src = "free", m = {} }
+        end
+        local g = drillScene().runGame
+        g.drill.state.gates, g.drill.state.overshoots = 40, 0
+        g.tick = g.total - 30
+    end)
+    wait(2.5) trio("drill-result")
+    tap("escape")
+
+    -- An attempt in progress: static and aimed, level 2, as in the README.
+    go("drill", { drill = "combo", level = 2, source = "free", returnTo = "drills", tutorial = false })
+    freezeWhen(function()
+        local d = drillScene()
+        return d.phase == "run" and d.runGame ~= nil and d.runGame.tick >= 620
+    end)
+    wait(16.0) trio("drill-run")
+    tap("escape") tap("up") tap("return")           -- pause, quit the drill
+    wait(0.5)
+
+    -- The demonstration of every other drill.
+    for _, moment in ipairs(DEMO_MOMENTS) do demoOf(moment, trio) end
+    demoOf({ "bomb", 2, 0, bombed }, trio, 12.0)
+
+    -- Seeded history; names and free-play records for the four profiles.
+    at(seedHistory)
+    at(function()
+        local profiles = require("src.profiles").data.profiles
+        -- { name, patterns: hits, bombs, grazes, kills, waves: cleared, hits, escaped, average }
+        local ROWS = {
+            { "Standard", 4, 1, 38, 49, 8, 3, 6, 5.4 },
+            { "WASD left", 2, 1, 44, 53, 9, 2, 4, 4.9 },
+            { "Thumb fire", 6, 2, 29, 41, 7, 4, 9, 6.1 },
+            { "Split hands", 3, 0, 51, 47, 9, 1, 5, 5.0 },
+        }
+        local TICKS = 60    -- a record keeps its average in ticks
+        for i, r in ipairs(ROWS) do
+            profiles[i].name = r[1]
+            profiles[i].best = {
+                d2_60 = { seed = 1, hits = r[2], bombs = r[3], graze = r[4], kills = r[5], cleared = 0, waves = 0, escaped = 0, avg = 0 },
+                w2_60 = { seed = 1, hits = r[7], bombs = 0, graze = 0, kills = 0, cleared = r[6], waves = r[6] + 2, escaped = r[8], avg = math.floor(r[9] * TICKS + 0.5) },
+            }
+        end
+    end)
+    go("home") trio("home")
+    go("settings") trio("settings")
+    go("drills") trio("library")
+    go("progress") trio("progress-overview")
+    tap("right") tap("right") tap("right")          -- badges, cursor on an earned one
+    wait(0.3) trio("progress-badges")
+    tap("escape")
+    tap("down") tap("return")                       -- precision tap: level 3, 34 attempts
+    wait(0.3) trio("progress-detail")
+    tap("escape")
+
+    -- Daily session: today's plan, then the overview with the exam next.
+    -- The exam alternates from day to day: enemy waves here, whatever the
+    -- day the pictures are taken on. Its run is frozen with a formation on
+    -- screen, and ends on the measures of a decent run.
+    go("daily")
+    at(function() require("src.progress").data.daily.blocks[4].mode = "waves" end)
+    go("daily") trio("daily-overview")
+    at(function()
+        local Daily = require("src.daily")
+        for _, score in ipairs({ 84, 45, 52, 61, 90, 96, 97, 33, 70 }) do Daily.attemptDone(0, score) end
+    end)
+    go("daily") trio("daily-exam-next")
+    local examResult = nil
+    at(function()
+        local block = require("src.progress").data.daily.blocks[4]
+        require("src.scenes").switch("freeplay", { exam = { mode = "waves", level = block.level, seed = block.seed,
+            duration = require("src.daily").examSeconds(block), returnTo = "daily",
+            onDone = function(result) examResult = result end } })
+    end)
+    wait(0.4) trio("exam-ready")
+    tap("return")
+    press("z")
+    freezeWhen(function()
+        local g = require("src.scenes.freeplay").app.game
+        local seen = 0
+        for _, e in ipairs(g.enemies) do
+            if not e.dead and e.y >= 60 then seen = seen + 1 end
+        end
+        return g.phase == "run" and seen >= 3
+    end)
+    wait(6.0) trio("exam-run")
+    release("z")
+    tap("escape")
+    wait(0.3) trio("exam-pause")
+    tap("escape")
+    at(function()
+        local g = require("src.scenes.freeplay").app.game
+        local st = g.stats
+        st.waves, st.cleared, st.escaped, st.hits, st.kills = 9, 8, 2, 1, 54
+        g.wave.active, g.wave.nextAt = false, g.total + 1   -- the wave under way is not counted
+        g.tick = g.total - 30
+    end)
+    wait(1.5) trio("exam-result")
+    tap("return")                                   -- hands the result over
+    at(function()
+        local Grading = require("src.grading")
+        local plan = require("src.progress").data.daily
+        local exam = plan.blocks[4]
+        assert(examResult, "site: the exam did not hand its result over")
+        exam.done, exam.score = true, Grading.exam(examResult)
+        exam.hits, exam.bombs, exam.cleared, exam.waves = examResult.hits, examResult.bombs, examResult.cleared, examResult.waves
+        plan.index, plan.hits = 5, examResult.hits + 1
+        plan.endBelts = {}
+        for k, v in pairs(plan.belts) do plan.endBelts[k] = v end
+        plan.belts.overall, plan.endBelts.overall = 2, 3
+        plan.belts.control, plan.endBelts.control = 3, 4
+        plan.badges = { "regular_1", "streak_3" }
+    end)
+    go("daily", { summary = true }) trio("daily-summary")
+
+    -- Free play, bullet patterns: ready, a session (the same frozen moment
+    -- with glow high, then off, then rotated), the pause menu.
+    go("freeplay") trio("freeplay-ready")
+    tap("return")
+    press("z")
+    wait(1.0) press("left") wait(0.6) release("left")
+    wait(2.0) press("right") wait(0.8) release("right")
+    wait(1.5)
+    freeze()
+    for _, code in ipairs({ "en", "fr", "ja" }) do
+        lang(code) wait(0.15) shot("freeplay-patterns-" .. code .. "-r0")
+        set("glow", "off") wait(0.15) shot("freeplay-glow-off-" .. code .. "-r0")
+        set("glow", "high") set("rotation", 1) wait(0.15) shot("freeplay-tate-" .. code .. "-r1")
+        set("rotation", 0)
+    end
+    lang("en") wait(0.1)
+    unfreeze()
+    release("z")
+    tap("escape")
+    wait(0.3) trio("freeplay-pause")
+    tap("escape")
+
+    -- Enemy waves: a session, its results, the comparison table.
+    set("mode", "waves")
+    go("freeplay")
+    tap("return")
+    press("z")
+    wait(1.5) press("left") wait(0.5) release("left")
+    wait(1.5) press("right") wait(1.0) release("right")
+    wait(1.8) trio("freeplay-waves")
+    release("z")
+    at(function()                                   -- ends on the measures of a decent session
+        local g = require("src.scenes.freeplay").app.game
+        local st = g.stats
+        st.waves, st.cleared, st.escaped, st.hits, st.kills, st.clearTicks = 10, 9, 3, 2, 61, 9 * 282
+        g.wave.active, g.wave.nextAt = false, g.total + 1
+        g.tick = g.total - 30
+    end)
+    wait(1.0) trio("freeplay-results")
+    tap("tab")
+    wait(0.2) trio("freeplay-table")
+    tap("tab")
+    set("mode", "session")
+
+    -- Remap mode.
+    go("freeplay", { open = "remap", returnTo = "settings" })
+    trio("remap")
     tap("escape")
     wait(0.5)
     quit()

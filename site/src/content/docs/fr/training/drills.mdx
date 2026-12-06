@@ -1,0 +1,86 @@
+---
+title: Déroulement d'un exercice
+description: La bibliothèque, la fiche tutoriel, la démonstration du vaisseau fantôme, l'essai et la fiche de résultat - ce qui se passe entre le choix d'un exercice et la lecture de votre score.
+---
+
+import Shot from '@/components/Shot.astro';
+import DrillTable from '@/components/DrillTable.astro';
+
+Un exercice enseigne une technique du genre. Il dure 40 ou 45 secondes, a trois niveaux et se termine par un score de 0 à 100. Il n'y a ni mort ni game over : un impact coûte des points et l'essai continue.
+
+## La bibliothèque
+
+**Exercices**, sur l'écran d'accueil, ouvre la bibliothèque. Les exercices sont regroupés en cinq thèmes ; chaque ligne montre la note que vous tenez, avec le profil de disposition actif, à chacun des trois niveaux.
+
+<Shot name="library" alt="La bibliothèque d'exercices sur le thème Maîtrise de la manette : trois exercices, chacun avec une note pour les niveaux 1, 2 et 3, et sous la liste la description de l'exercice sélectionné.">
+  La bibliothèque, sur le premier de ses cinq thèmes.
+</Shot>
+
+- **Haut** et **Bas** parcourent le sélecteur de thème et les exercices.
+- **Gauche** et **Droite** changent le thème quand le sélecteur est choisi, et le niveau quand un exercice l'est.
+- **Tir** ou **Entrée** lance l'exercice sélectionné au niveau sélectionné.
+
+Le premier exercice que vous n'avez jamais essayé porte la mention **À faire** : il suit l'ordre conseillé, qui va du plus simple exercice de maîtrise à la technique la plus exigeante. Dans une case de note, un tiret veut dire que vous n'avez jamais essayé ce niveau, et un point estompé que vous l'avez essayé sans atteindre de note. [Notes, ceintures et badges](../progress/) explique les lettres.
+
+## La fiche tutoriel
+
+La première fois que vous ouvrez un exercice, une fiche présente la technique en trois lignes courtes : ce qu'elle est, quand s'en servir, et l'erreur fréquente.
+
+<Shot name="drill-tutorial" alt="La fiche tutoriel de Tap de précision, avec trois paragraphes intitulés La technique, Quand s'en servir et L'erreur fréquente." />
+
+**Tir** ou **Entrée** passe à la démonstration ; **Secondaire** ou **Échap** revient à la bibliothèque.
+
+## La démonstration
+
+Un vaisseau fantôme joue l'exercice pendant 15 secondes au plus : vous voyez le geste avant de l'essayer. Pour la plupart des exercices, il joue exactement le parcours qui vous attend.
+
+<Shot name="demo-tap" alt="La démonstration de Tap de précision : le vaisseau fantôme se tient dans une porte verticale étroite, qui se remplit de vert tant qu'il reste immobile.">
+  Le fantôme reste immobile dans une porte jusqu'à ce qu'elle soit franchie.
+</Shot>
+
+**Tir** ou **Entrée** passe la démonstration.
+
+## À vous
+
+Après un compte à rebours 3-2-1, l'essai commence. Le panneau montre le temps restant et les mesures de l'exercice à mesure qu'elles changent.
+
+<Shot name="drill-run" alt="Un essai de Fixe et visé : le vaisseau se tient dans un couloir entre deux éventails de tirs verts pendant que des tirs visés roses descendent ; le panneau indique 34 secondes restantes et aucun impact reçu.">
+  Un essai en cours. Le panneau compte le temps restant, les impacts et la distance parcourue.
+</Shot>
+
+**Pause** ou **Échap** ouvre la liste de pause : reprendre, recommencer depuis le début, régler le niveau des bruitages et de la musique, ou quitter l'exercice. Quitter un essai n'enregistre rien.
+
+<Shot name="drill-pause" alt="La liste de pause d'un exercice : Reprendre, Recommencer, Bruitages, Musique et Quitter l'exercice." />
+
+## La fiche de résultat
+
+Quand le temps est écoulé, la fiche montre votre score et sa note, les mesures qui expliquent le score, et une ligne de conseil choisie d'après ce qui a péché.
+
+<Shot name="drill-result" alt="La fiche de résultat de Tap de précision, niveau 1 : score 88, note A, 13 points au-dessus du score habituel, 42 portes franchies, aucun dépassement, une ligne de conseil et un badge obtenu.">
+  Une fiche de résultat : le score, sa comparaison avec votre score habituel, les mesures, le conseil et un badge obtenu grâce à cet essai.
+</Shot>
+
+À partir du troisième essai à un niveau, la fiche compare le score à votre **score habituel** à ce niveau. Un badge obtenu grâce à l'essai est annoncé sur la fiche.
+
+| Ligne | Ce qu'elle fait |
+|---|---|
+| Recommencer | rejoue le même niveau |
+| Niveau suivant | monte d'un niveau (absente au niveau 3) |
+| Revoir le tutoriel | montre de nouveau la fiche et la démonstration |
+| Retour | revient à la bibliothèque |
+
+## Les niveaux
+
+Chaque exercice a trois niveaux. La technique reste la même ; la marge d'erreur se réduit : des portes plus étroites, des tirs plus rapides, des signaux plus courts. Les trois niveaux sont ouverts dès le départ, et chacun a sa propre note.
+
+## Parcours fixes et parcours aléatoires
+
+La plupart des exercices ont un parcours fixe par niveau : chaque essai à ce niveau est le même. Vous pouvez donc vous mesurer à lui, et la démonstration montre exactement ce qui vous attend.
+
+Quatre exercices portent sur la réaction à ce qu'on ne peut pas connaître d'avance, et tirent un nouveau parcours à chaque essai : *Cible prioritaire*, *Bombe réflexe*, *Pluie de tirs* et *Lire en avance*. Leur démonstration joue un parcours à elle, et un parcours déjà joué ne revient pas.
+
+## Les treize exercices
+
+La colonne « # » donne l'ordre conseillé. Chaque nom mène à la fiche de l'exercice dans [le catalogue](../catalogue/).
+
+<DrillTable catalogue="../catalogue/" />

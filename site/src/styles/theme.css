@@ -1,0 +1,322 @@
+/*
+ * The look of the website, taken from the game: its palette (src/gfx.lua),
+ * pixel type for titles like its pixel-art logo, and the stepped corners of
+ * the logo's frame around every screenshot.
+ */
+
+/* Colours ---------------------------------------------------------------- */
+
+:root {
+	/* The game's palette. */
+	--pd-field: #050812;
+	--pd-panel: #10131f;
+	--pd-line: #3d476b;
+	--pd-player: #73f2ff;
+	--pd-accent: #59d9ff;
+	--pd-aimed: #ff33a6;
+	--pd-gate: #ff5966;
+	--pd-ring: #ffd11a;
+	--pd-fan: #4dff59;
+
+	/* Starlight, dark theme: the playfield at night. */
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #edf2ff;
+	--sl-color-gray-2: #c5cbe0;
+	--sl-color-gray-3: #8f9cbd;
+	--sl-color-gray-4: #56618a;
+	--sl-color-gray-5: #232a40;
+	--sl-color-gray-6: #10131f;
+	--sl-color-black: #050812;
+	--sl-color-accent-low: #0a3445;
+	--sl-color-accent: #59d9ff;
+	--sl-color-accent-high: #b6efff;
+
+	--pd-frame: var(--pd-line);
+	--pd-action-bg: var(--pd-accent);
+	--pd-action-fg: var(--pd-field);
+	--pd-title: 'Pixelify Sans Variable', 'DotGothic16', var(--__sl-font);
+}
+
+/* Japanese titles are set whole in the dot-matrix face, Latin words included. */
+:root[lang='ja'] {
+	--pd-title: 'DotGothic16', var(--__sl-font);
+}
+
+/* Break Japanese titles between phrases, not inside a word. */
+:root[lang='ja'] :is(h1, h2, h3) {
+	word-break: auto-phrase;
+}
+
+:root[data-theme='light'] {
+	/* Starlight, light theme: the same ink on paper. */
+	--sl-color-white: #050812;
+	--sl-color-gray-1: #10131f;
+	--sl-color-gray-2: #232a40;
+	--sl-color-gray-3: #4a557d;
+	--sl-color-gray-4: #7c87ab;
+	--sl-color-gray-5: #c3cae0;
+	--sl-color-gray-6: #e9edf7;
+	--sl-color-gray-7: #f4f6fb;
+	--sl-color-black: #ffffff;
+	--sl-color-accent-low: #cdeffa;
+	--sl-color-accent: #0b6f90;
+	--sl-color-accent-high: #07475c;
+
+	--pd-frame: #232a40;
+	--pd-action-bg: #050812;
+	--pd-action-fg: #ffffff;
+}
+
+/* Titles ----------------------------------------------------------------- */
+
+/* Pixelify Sans for Latin text, DotGothic16 for Japanese: two pixel faces. */
+.site-title,
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top,
+.hero h1,
+.feature h2 {
+	font-family: var(--pd-title);
+	font-weight: 500;
+	letter-spacing: 0;
+	/* The pixel face draws "fi" as one glyph that reads as another letter. */
+	font-variant-ligatures: none;
+}
+
+:root[lang='ja'] :is(.site-title, .sl-markdown-content :is(h1, h2, h3), h1#_top, .hero h1, .feature h2, .hero-action) {
+	font-weight: 400;
+}
+
+.site-title {
+	font-size: 1.375rem;
+}
+
+/* The mark is pixel art: no smoothing when it is scaled. */
+.site-title img,
+.hero-logo {
+	image-rendering: pixelated;
+}
+
+/* Screenshots ------------------------------------------------------------ */
+
+/* The stepped corner of the logo's frame, one step of --pd-step. */
+.screen,
+.screen img {
+	--s: var(--pd-step, 4px);
+	clip-path: polygon(
+		calc(2 * var(--s)) 0, calc(100% - 2 * var(--s)) 0, calc(100% - 2 * var(--s)) var(--s),
+		calc(100% - var(--s)) var(--s), calc(100% - var(--s)) calc(2 * var(--s)), 100% calc(2 * var(--s)),
+		100% calc(100% - 2 * var(--s)), calc(100% - var(--s)) calc(100% - 2 * var(--s)),
+		calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - 2 * var(--s)) calc(100% - var(--s)),
+		calc(100% - 2 * var(--s)) 100%, calc(2 * var(--s)) 100%, calc(2 * var(--s)) calc(100% - var(--s)),
+		var(--s) calc(100% - var(--s)), var(--s) calc(100% - 2 * var(--s)), 0 calc(100% - 2 * var(--s)),
+		0 calc(2 * var(--s)), var(--s) calc(2 * var(--s)), var(--s) var(--s), calc(2 * var(--s)) var(--s)
+	);
+}
+
+.screen {
+	background: var(--pd-frame);
+	padding: 2px;
+}
+
+.screen img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.shot {
+	margin: 1.75rem 0;
+}
+
+.shot.tall {
+	max-width: 26rem;
+}
+
+.shot figcaption {
+	margin-top: 0.5rem;
+	color: var(--sl-color-gray-3);
+	font-size: var(--sl-text-sm);
+	line-height: 1.5;
+}
+
+/* Lists of facts: the drill catalogue and the introduction page ----------- */
+
+.facts,
+.card {
+	margin: 1.25rem 0;
+	padding: 0;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+	gap: 0.75rem 1.5rem;
+	padding: 0.875rem 1rem;
+	border-left: 2px solid var(--sl-color-accent);
+	background: var(--sl-color-gray-6);
+}
+
+.facts dt,
+.card dt {
+	color: var(--sl-color-gray-3);
+	font-size: var(--sl-text-sm);
+}
+
+.facts dd,
+.card dd {
+	margin: 0;
+	color: var(--sl-color-white);
+}
+
+.card > div + div {
+	margin-top: 0.875rem;
+}
+
+.card dd {
+	max-width: 44rem;
+	color: var(--sl-color-gray-1);
+}
+
+.drill {
+	margin-bottom: 3.5rem;
+}
+
+/* A belt's colour beside its name. */
+.belt {
+	display: inline-block;
+	width: 1.75rem;
+	height: 0.5rem;
+	margin-right: 0.625rem;
+	border: 1px solid var(--sl-color-gray-4);
+	vertical-align: middle;
+}
+
+.belt-white { background: #f4f4f4; }
+.belt-yellow { background: #ffd11a; }
+.belt-orange { background: #ff8c26; }
+.belt-green { background: #3fbf52; }
+.belt-blue { background: #3f7fe8; }
+.belt-brown { background: #8a5a33; }
+.belt-black { background: #0a0a0a; }
+
+/* Introduction page ------------------------------------------------------ */
+
+.hero {
+	display: grid;
+	gap: 2.5rem;
+	align-items: center;
+	padding-block: 1.5rem 2rem;
+}
+
+.hero-logo {
+	width: min(100%, 25rem);
+	height: auto;
+	margin-bottom: 1.75rem;
+}
+
+.hero h1 {
+	max-width: 14em;
+	text-wrap: balance;
+	color: var(--sl-color-white);
+	font-size: clamp(2rem, 1.2rem + 3vw, 3rem);
+	line-height: 1.15;
+}
+
+.hero-tagline {
+	max-width: 34rem;
+	margin-top: 1rem;
+	color: var(--sl-color-gray-2);
+	font-size: var(--sl-text-lg);
+	line-height: 1.6;
+}
+
+.hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem 1.25rem;
+	margin-top: 2rem;
+}
+
+.hero-action {
+	padding: 0.75rem 1.125rem;
+	border: 2px solid var(--pd-action-bg);
+	background: var(--pd-action-bg);
+	box-shadow: 4px 4px 0 var(--pd-aimed);
+	color: var(--pd-action-fg);
+	font-family: var(--pd-title);
+	font-size: var(--sl-text-base);
+	font-weight: 500;
+	line-height: 1.2;
+	font-variant-ligatures: none;
+	text-decoration: none;
+	transition: transform 80ms, box-shadow 80ms;
+}
+
+.hero-action:is(.secondary, .minimal) {
+	border-color: var(--pd-frame);
+	background: transparent;
+	box-shadow: none;
+	color: var(--sl-color-white);
+}
+
+.hero-action:hover {
+	transform: translate(2px, 2px);
+	box-shadow: 2px 2px 0 var(--pd-aimed);
+}
+
+.hero-action:is(.secondary, .minimal):hover {
+	transform: none;
+	border-color: var(--sl-color-accent);
+	box-shadow: none;
+}
+
+.hero-action:focus-visible {
+	outline: 2px solid var(--sl-color-white);
+	outline-offset: 3px;
+}
+
+.feature {
+	display: grid;
+	gap: 1.5rem 3rem;
+	align-items: center;
+	margin-block: 4.5rem;
+}
+
+.feature h2 {
+	color: var(--sl-color-white);
+	font-size: var(--sl-text-3xl);
+	line-height: 1.2;
+}
+
+.feature-copy p {
+	max-width: 32rem;
+	margin-top: 1rem;
+	color: var(--sl-color-gray-2);
+	line-height: 1.7;
+}
+
+.feature-copy a {
+	color: var(--sl-color-text-accent);
+}
+
+@media (min-width: 60rem) {
+	.hero {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		gap: 3.5rem;
+		padding-block: 3rem 3.5rem;
+	}
+
+	.feature {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+	}
+
+	.feature.flip .feature-copy {
+		order: 2;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hero-action {
+		transition: none;
+	}
+}

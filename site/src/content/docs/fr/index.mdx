@@ -1,0 +1,48 @@
+---
+title: Pad Dojo
+description: Un banc d'entraînement gratuit pour les joueurs de shoot 'em up sur manette leverless - treize exercices, une séance par jour et un banc pour comparer les dispositions de boutons.
+template: splash
+hero:
+  title: Entraînement au shmup sur votre manette
+  tagline: Treize exercices courts, une séance de dix minutes chaque jour et un banc pour comparer les dispositions de boutons d'une manette leverless. Gratuit, pour Windows, macOS et Linux.
+  image:
+    file: ../../../assets/logo.png
+    alt: Pad Dojo
+  actions:
+    - text: Télécharger et installer
+      link: start/install/
+    - text: Voir les treize exercices
+      link: training/catalogue/
+      variant: secondary
+---
+
+import Feature from '@/components/Feature.astro';
+
+<Feature title="Une technique à la fois" shot="demo-stream" alt="La démonstration de l'exercice Streaming : un vaisseau fantôme glisse lentement vers la gauche pendant qu'une ligne de tirs visés roses tombe juste derrière lui.">
+  <p>Le tap, le streaming, le cutback, la lecture d'un arrosage aléatoire, la bombe réflexe : chaque exercice isole un geste du genre et se joue en 40 ou 45 secondes.</p>
+  <p>Une fiche explique le geste, un vaisseau fantôme le montre, puis c'est à vous. Vous obtenez un score sur 100, une note et une ligne de conseil sur ce qu'il faut changer.</p>
+  <p><a href="training/drills/">Déroulement d'un exercice</a></p>
+</Feature>
+
+<Feature title="Dix minutes, choisies pour vous" shot="daily-overview" alt="L'écran de la séance du jour : quatre blocs nommés Échauffement, Point faible, Révision et Examen, chacun avec son exercice, son niveau et son nombre d'essais." flip>
+  <p>Chaque jour, le programme prépare quatre blocs à partir de votre historique : un échauffement, l'exercice où vous êtes le plus faible, une révision et un examen d'une minute.</p>
+  <p>Si vous partez au milieu, la séance vous attend là où vous l'avez laissée.</p>
+  <p><a href="training/daily/">La séance du jour</a></p>
+</Feature>
+
+<Feature title="Des progrès qui ne mentent pas" shot="progress-overview" alt="L'écran des progrès : une ceinture pour chacun des cinq thèmes et une note pour chaque exercice à chacun de ses trois niveaux.">
+  <p>Votre note à un exercice est la médiane de vos cinq derniers scores : un coup de chance n'y change rien. Sept ceintures la résument thème par thème, et vingt badges marquent les étapes.</p>
+  <p><a href="training/progress/">Notes, ceintures et badges</a></p>
+</Feature>
+
+<Feature title="Quelle disposition convient à vos mains ?" shot="freeplay-table" alt="Le tableau comparatif du jeu libre : le meilleur résultat de quatre profils de disposition côte à côte, le meilleur en vert." flip>
+  <p>Sur une manette leverless, chaque action peut se placer sur n'importe quel bouton. Le jeu libre garde quatre profils de disposition et rejoue les mêmes vagues à partir de la même graine : leurs résultats se comparent à armes égales.</p>
+  <p><a href="freeplay/bench/">Le banc de dispositions</a></p>
+</Feature>
+
+<dl class="facts not-content">
+  <div><dt>Fonctionne sous</dt><dd>Windows, macOS et Linux</dd></div>
+  <div><dt>Interface en</dt><dd>anglais, français et japonais</dd></div>
+  <div><dt>Se joue avec</dt><dd>n'importe quelle manette, ou le clavier</dd></div>
+  <div><dt>Coûte</dt><dd>rien : logiciel libre, licence BSD à 3 clauses</dd></div>
+</dl>

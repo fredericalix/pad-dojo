@@ -20,6 +20,7 @@ lua tests/run.lua          # full suite, 1 to 4 minutes; prints "N checks passed
 for f in main.lua conf.lua $(find src tests -name '*.lua'); do luac -p "$f"; done   # syntax
 tests/visual.sh <scenario> # real LÖVE on a copy, screenshots in /tmp/paddojo-shots/<scenario>/
 tools/package.sh           # Windows, macOS and Linux packages into dist/ (linux needs x86_64 Linux)
+(cd site && npm run build) # website: data check, pages into site/dist/, link check
 ```
 
 The suite is slow because it plays every drill at every level with autopilots
@@ -79,9 +80,30 @@ test in `tests/test_daily.lua` simulates 33 score profiles over 90 days and
 bounds how long a drill can go without being proposed; keep it green when
 touching the rules, and keep the README section in step.
 
+## Website
+
+`site/` is an Astro and Starlight website: the README has the commands.
+
+- **A page exists in the three languages**, at the same path: English in
+  `site/src/content/docs/`, French in `fr/`, Japanese in `ja/`. The French and
+  Japanese pages are the one place in the repository that is not in English.
+  Change the three together; the build fails on a missing page.
+- **Interface terms quoted in a page are the game's own** (`src/lang/`), in
+  the language of the page: its screenshots are taken in that language.
+- **Links between pages are relative** (`../controller/`), and a link to a
+  heading uses the heading of that language. `npm run build` checks them all.
+- **Drill names, badges, belts and themes come from `src/lang/`**, never typed
+  into a page; `site/src/data/game.ts` is checked against the Lua sources by
+  the build. After changing a drill, a badge or a screen, run the build, and
+  `npm run shots` if a screenshot is now wrong.
+- Screenshots come from the `site` scenario of `tests/visual/driver.lua`,
+  never from a manual capture.
+
 ## Git and releases
 
 - Commit and push only when the owner asks.
 - A push to `main` runs `.github/workflows/build.yml` (tests, then packages
   as artifacts). A tag starting with `v` also publishes a GitHub release.
+- A push to `main` that touches `site/` or the game's strings runs
+  `.github/workflows/site.yml`, which publishes the website on GitHub Pages.
 - `dist/` and `build/` are build output and are ignored.

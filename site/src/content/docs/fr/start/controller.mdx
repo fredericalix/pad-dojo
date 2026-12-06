@@ -1,0 +1,87 @@
+---
+title: Manette et touches
+description: Les manettes prises en charge, l'attribution des dix actions à n'importe quel bouton, les quatre profils de disposition et le jeu au clavier.
+---
+
+import Shot from '@/components/Shot.astro';
+
+## Les manettes prises en charge
+
+Toute manette que votre système voit fonctionne. Une manette qui se présente comme une manette standard (par exemple une manette leverless sous GP2040-CE en mode XInput) est reconnue en « mode manette ». Toute autre est lue en « mode joystick brut » : boutons, croix et axes. Les deux s'attribuent de la même façon.
+
+Vous pouvez brancher une manette pendant que le programme tourne. La débrancher met en pause l'exercice ou la session en cours.
+
+## Lire le panneau
+
+Le bas du panneau nomme votre manette et la façon dont elle a été reconnue, et la ligne **Dernière entrée** montre l'identifiant de la dernière entrée reçue. Appuyez sur un bouton pour voir son nom :
+
+| Identifiant | Signification |
+|---|---|
+| `pad:a`, `pad:dpup`, `pad:leftshoulder` | bouton d'une manette reconnue |
+| `pad:leftx+`, `pad:triggerleft+` | axe ou gâchette d'une manette reconnue |
+| `joy:b3` | bouton 3 d'un joystick brut |
+| `joy:h1u` | croix 1 poussée vers le haut (`u`, `d`, `l`, `r`) |
+| `joy:a2-` | axe 2 poussé dans le sens négatif |
+| `key:space` | touche du clavier |
+
+Si rien n'apparaît quand vous appuyez sur un bouton, le système ne le voit pas : voyez le [Dépannage](../../reference/troubleshooting/#un-bouton-ne-fait-rien).
+
+## Les dix actions
+
+| Action | Ce qu'elle fait |
+|---|---|
+| Haut, Bas, Gauche, Droite | déplacent le vaisseau et la sélection dans les menus |
+| Tir | tire tant qu'il est tenu ; valide dans les menus |
+| Secondaire | ralentit le vaisseau et resserre son tir tant qu'il est tenu (le focus) ; revient en arrière dans les menus |
+| Bombe | efface tous les tirs de l'écran (jeu libre, examen du jour et exercice Bombe réflexe) |
+| Tir auto | active ou désactive le tir automatique (jeu libre et examen du jour) |
+| Pause | ouvre le menu de pause |
+| Redémarrage | lance ou relance une session de jeu libre |
+
+Les dix se réattribuent, directions comprises. C'est tout l'intérêt d'une manette leverless : une direction peut se placer sur n'importe quel bouton.
+
+## Attribuer les touches
+
+Ouvrez **Réglages** et choisissez **Attribuer les touches** (en jeu libre : **F5**, ou la ligne du menu de pause). Le programme demande les dix actions l'une après l'autre et prend la prochaine entrée, quelle qu'elle soit : un bouton, une direction de la croix, un axe ou une touche du clavier.
+
+<Shot name="remap" alt="L'attribution des touches : le programme demande l'entrée de l'action Haut, au-dessus d'un tableau des dix actions avec leurs attributions actuelles à la manette et au clavier.">
+  L'attribution des touches, à la première des dix actions.
+</Shot>
+
+- Une entrée de la manette remplace l'attribution manette de l'action ; une touche du clavier remplace son attribution clavier. Chaque action garde une de chaque.
+- **Tab** passe l'action et garde son attribution actuelle.
+- **Échap** annule sans rien modifier.
+- À la fin, un récapitulatif liste les conflits : la même entrée attribuée à deux actions. **Retour arrière** recommence ; **Entrée**, ou votre nouvelle touche de Tir, enregistre.
+
+Quelques touches sont réservées et ne s'attribuent pas : les touches de fonction, Échap, Entrée, Tab et Retour arrière gardent leur rôle fixe.
+
+## Directions opposées
+
+Si deux directions opposées sont tenues en même temps, la dernière pressée l'emporte.
+
+Tant que les directions restent sur la croix de la manette, c'est son micrologiciel qui tranche entre les directions opposées (le réglage SOCD), avant que le programme ne les voie. Dès que vous les placez sur d'autres boutons, la règle ci-dessus s'applique.
+
+## Quatre profils de disposition
+
+Un profil est un jeu complet d'attributions, avec un nom. Il y en a quatre, appelés F1 à F4, et l'un d'eux est actif : son nom est en haut du panneau.
+
+- Choisissez le profil actif dans les **Réglages**, ou avec **F1** à **F4** en jeu libre.
+- **Renommer le profil** lui donne un nom de 16 caractères au plus, japonais compris. Il faut le clavier pour saisir le nom.
+
+Servez-vous-en pour essayer plusieurs dispositions et les comparer en [jeu libre](../../freeplay/bench/). Les scores d'entraînement retiennent le profil avec lequel ils ont été faits, et l'écran des progrès peut n'en montrer qu'un.
+
+## Jouer au clavier
+
+Sans manette, ces touches fonctionnent dès le premier lancement. Elles sont repérées par leur position sur le clavier, pas par la lettre imprimée dessus ; la colonne AZERTY donne la touche correspondante sur un clavier français.
+
+| Action | QWERTY | AZERTY |
+|---|---|---|
+| Haut, Bas, Gauche, Droite | flèches | flèches |
+| Tir | Z | W |
+| Secondaire | Maj gauche | Maj gauche |
+| Bombe | X | X |
+| Tir auto | C | C |
+| Pause | P | P |
+| Redémarrage | R | R |
+
+Elles se réattribuent comme les entrées de la manette.

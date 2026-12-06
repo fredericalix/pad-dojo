@@ -2,6 +2,10 @@
 """Draws the pixel-art logo of Pad Dojo into docs/images/logo.png.
 
     python3 tools/logo.py [output.png]
+    python3 tools/logo.py --mark [output.png]
+
+With --mark, only the gate and the ship are written, as a square picture for
+small places: site/public/favicon.png, the icon of the website.
 
 The logo is described here, pixel by pixel, on a small grid (WIDTH x HEIGHT
 logical pixels) and written SCALE times larger, so every logical pixel is a
@@ -164,27 +168,37 @@ def draw():
     button(91, 13, PLAYER)
 
 
-def png(path):
+MARK = (4, 4, 36, 36)        # x, y, width, height of the mark: the gate and the ship
+
+
+def png(path, box=None):
+    """Writes the canvas, or its part `box` (x, y, width, height), to `path`."""
+    x0, y0, width, height = box or (0, 0, WIDTH, HEIGHT)
     rows = []
-    for line in canvas:
-        wide = b"".join(bytes(pixel) * SCALE for pixel in line)
+    for line in canvas[y0:y0 + height]:
+        wide = b"".join(bytes(pixel) * SCALE for pixel in line[x0:x0 + width])
         rows.append((b"\x00" + wide) * SCALE)
 
     def chunk(kind, data):
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
 
-    header = struct.pack(">IIBBBBB", WIDTH * SCALE, HEIGHT * SCALE, 8, 6, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width * SCALE, height * SCALE, 8, 6, 0, 0, 0)
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n")
         f.write(chunk(b"IHDR", header))
         f.write(chunk(b"IDAT", zlib.compress(b"".join(rows), 9)))
         f.write(chunk(b"IEND", b""))
+    return width * SCALE, height * SCALE
 
 
 if __name__ == "__main__":
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "docs", "images", "logo.png")
+    args = sys.argv[1:]
+    mark = "--mark" in args
+    args = [a for a in args if a != "--mark"]
+    default = ("site", "public", "favicon.png") if mark else ("docs", "images", "logo.png")
+    out = args[0] if args else os.path.join(root, *default)
     draw()
-    png(out)
-    print("logo: wrote %s (%d x %d)" % (out, WIDTH * SCALE, HEIGHT * SCALE))
+    size = png(out, MARK if mark else None)
+    print("logo: wrote %s (%d x %d)" % (out, size[0], size[1]))

@@ -1,0 +1,114 @@
+---
+title: The thirteen drills
+description: Every drill of Pad Dojo in the recommended order - what the technique is, when to use it, the usual mistake, what is measured and what changes with the level.
+---
+
+import Drill from '@/components/Drill.astro';
+
+The drills are listed in the recommended order, from plain control of the ship to the techniques that combine several skills. Each entry shows the demonstration by the ghost ship and repeats the three lines of the tutorial card.
+
+Pictures show level 2 unless the text says otherwise. [How a drill works](../drills/) describes the screens around an attempt.
+
+## Precision tap
+
+<Drill id="tap" alt="Demonstration of Precision tap at level 1: the ghost ship stands inside a narrow vertical gate that fills with green while it holds still.">
+  A narrow gate appears a short distance from the ship. Stop inside it and hold still for 0.3 seconds: the gate is cleared and another one appears. Entering a gate and leaving it by the far side is an overshoot, which costs points.
+
+  **Levels:** the gate gets narrower.
+</Drill>
+
+## Reach the mark
+
+<Drill id="reach" alt="Demonstration of Reach the mark: the ghost ship sits inside a small round mark near the edge of the playfield while an arc fills around it.">
+  A round mark appears far from the ship. Get inside it and stay for 0.2 seconds. The score counts the marks reached; settling is the time lost between entering a mark and holding it, when the ship slides around instead of stopping.
+
+  **Levels:** the mark shrinks.
+</Drill>
+
+## Tap-dodge
+
+<Drill id="tapdodge" alt="Demonstration of Tap-dodge: two turrets at the top, a short burst of pink bullets passing just beside the ghost ship.">
+  Two turrets take turns. Each one flashes, then fires a short burst along the line aimed at the ship when the first bullet leaves. One small step aside is enough; the distance you travel is measured against a small allowance per burst, so long dashes cost points.
+
+  **Levels:** the bursts get longer (three, four, then five bullets), faster and closer together.
+</Drill>
+
+## Safe lanes
+
+<Drill id="lanes" alt="Demonstration of Safe lanes at level 1: an emitter fires wide arcs of yellow bullets; the ghost ship stands between two of their paths, on one of the faint marks that show the lanes.">
+  One emitter fires a dense, fixed fan. Between its paths are lanes where nothing ever passes. Every few seconds the emitter flashes, stops, and aims the fan again so that one path runs through the ship: let the old bullets pass, then step into the middle of a new lane. Moving more than one short step per shift costs points.
+
+  **Levels:** the paths get closer, the bullets faster and the shifts more frequent. Level 1 marks the middle of each lane with faint ticks (shown here).
+</Drill>
+
+## Streaming
+
+<Drill id="stream" alt="Demonstration of Streaming: one emitter at the top, and a single tidy line of pink bullets coming down just behind the ghost ship as it drifts sideways.">
+  An emitter fires a continuous aimed stream, in spells of four seconds separated by short pauses. Each bullet goes where the ship was when it left, so a slow, steady drift keeps the whole stream in one line behind you. Screen pollution measures how much of the screen your bullets ended up covering.
+
+  **Levels:** the stream gets denser and faster. Level 1 shows a faint marker on the side to start from.
+</Drill>
+
+## Focus switch
+
+<Drill id="focus" alt="Demonstration of Focus switch: rows of yellow bullets cross the playfield, each with one gap; the ghost ship threads the narrow gap of the lowest row.">
+  Rows of bullets fall, each with one gap. The gaps alternate: a wide one far from the last, to reach at full speed, then a narrow one close by, to slip through in focus.
+
+  **Levels:** the rows fall faster and closer together, and the narrow gap narrows.
+</Drill>
+
+## Priority target
+
+<Drill id="priority" alt="Demonstration of Priority target: four small red squares and one big white ship at the top; the ghost ship stands right under the big one and fires a narrow stream at it.">
+  Waves of four small ships and one big one. The big ship flashes, then pours an aimed fan at you: get under it and hold focused fire to destroy it before its first shot. The small ships can wait.
+
+  **Levels:** the waves come faster, the big ship fires sooner, and its fan gets wider and faster.
+</Drill>
+
+## Reflex bomb
+
+<Drill id="bomb" alt="Demonstration of Reflex bomb: a large ring spreads from the ghost ship just after it bombed a wall of bullets that had no gap.">
+  The only drill with bombs, in unlimited supply. An emitter fires single aimed shots to dodge. Every few seconds a line flashes at the top, then a wall of bullets falls across the whole width. Some walls have a gap near you: walk through it. Others have none: bomb at once. A bomb used on a wall that had a gap is wasted and costs points.
+
+  **Levels:** the walls come more often, with a shorter warning, fall faster, and their gap narrows.
+</Drill>
+
+## Cutback
+
+<Drill id="cutback" alt="Demonstration of Cutback: a long line of pink bullets bends toward a faint vertical limit on the right; the ghost ship, below, turns back toward the left through a gap in the line.">
+  The aimed stream never pauses, and two faint lines limit the room you have. Stream toward a limit; before reaching it, flick toward it to pull the stream aside, then reverse through the gap that opens and stream the other way. A clean cutback is a change of direction followed by a crossing of the stream without a hit.
+
+  **Levels:** the stream gets denser and faster, and the limits close in.
+</Drill>
+
+## Bullet rain
+
+<Drill id="rain" alt="Demonstration of Bullet rain: five emitters along the top and yellow bullets scattered over the whole playfield, the ghost ship drifting through an open space.">
+  Five emitters drop small groups of bullets at random angles and speeds. Nothing is aimed and nothing repeats. Only the hits count: read the bullets while they are high and move early and calmly.
+
+  **Levels:** more groups, a wider spread and faster bullets.
+</Drill>
+
+## Static and aimed
+
+<Drill id="combo" alt="Demonstration of Static and aimed: two emitters fire fans of green bullets that fence off lanes, a third fires single pink shots at the ghost ship, which stays inside its lane.">
+  Two emitters fire fixed fans whose paths fence off lanes, while a third fires single aimed shots. Stay in your lane and dodge each aimed shot with a small step inside it. As in Tap-dodge, the distance travelled is measured against an allowance per shot.
+
+  **Levels:** the fans get faster, and the aimed shots faster and more frequent.
+</Drill>
+
+## Look ahead
+
+<Drill id="lookahead" alt="Demonstration of Look ahead: an emitter flashes at the top of the right half of the playfield while the ghost ship is already crossing to the left half.">
+  An emitter appears over one half of the screen and flashes, then drops a solid wall across that half. The wall is too fast to dodge once it falls: cross to the other half while the emitter is still flashing. A wall met early is one you were already clear of when it was fired.
+
+  **Levels:** the emitters come more often, flash for a shorter time, and their wall falls faster.
+</Drill>
+
+## Herding
+
+<Drill id="herd" alt="Demonstration of Herding: a narrow fan of green bullets lands on the left of a marked zone while the ghost ship stands inside the zone, on the right.">
+  A zone is marked on the playfield: that is where you want to be. The emitter flashes, locks its aim on the ship, and pours a short stream along that line. Stand outside the zone when it locks (the bait), then slip into the zone while the stream lands where you were; go back out to bait the next one. Time in the zone only counts for a stream that was baited.
+
+  **Levels:** the cycle gets shorter, the flash before the lock shorter, and the bullets faster.
+</Drill>

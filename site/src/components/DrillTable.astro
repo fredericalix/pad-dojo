@@ -1,0 +1,51 @@
+---
+// The thirteen drills, theme by theme as in the library, each linked to its
+// entry in the catalogue. `catalogue` is the relative link to that page.
+import { DRILLS, THEMES } from '@/data/game';
+import { anchor, langOf, t } from '@/lib/lang';
+
+interface Props {
+	catalogue: string;
+}
+
+const { catalogue } = Astro.props;
+const lang = langOf(Astro.currentLocale);
+const HEAD = {
+	en: ['#', 'Theme', 'Drill', 'Length', 'What it trains'],
+	fr: ['#', 'Thème', 'Exercice', 'Durée', 'Ce qu’il travaille'],
+	ja: ['#', 'テーマ', 'ドリル', '時間', '身につく技'],
+}[lang];
+
+const rows = THEMES.flatMap((theme) =>
+	DRILLS.map((drill, index) => ({ drill, order: index + 1 }))
+		.filter(({ drill }) => drill.theme === theme)
+		.map(({ drill, order }) => {
+			const name = t(lang, `drill.${drill.id}.name`);
+			return {
+				order,
+				theme: t(lang, `theme.${theme}`),
+				name,
+				href: `${catalogue}#${anchor(name)}`,
+				length: lang === 'ja' ? `${drill.seconds}秒` : `${drill.seconds} s`,
+				what: t(lang, `drill.${drill.id}.what`),
+			};
+		})
+);
+---
+
+<table>
+	<thead>
+		<tr>{HEAD.map((label) => <th>{label}</th>)}</tr>
+	</thead>
+	<tbody>
+		{rows.map((row) => (
+			<tr>
+				<td>{row.order}</td>
+				<td>{row.theme}</td>
+				<td><a href={row.href}>{row.name}</a></td>
+				<td style="white-space: nowrap">{row.length}</td>
+				<td>{row.what}</td>
+			</tr>
+		))}
+	</tbody>
+</table>

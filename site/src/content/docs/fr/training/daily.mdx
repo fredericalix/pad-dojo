@@ -1,0 +1,72 @@
+---
+title: Séance du jour
+description: Quatre blocs choisis chaque jour d'après votre historique - un échauffement, votre point faible, une révision et un examen d'une minute - et la façon dont chacun est choisi.
+---
+
+import Shot from '@/components/Shot.astro';
+
+Une fois par jour, le programme prépare une séance d'une dizaine de minutes à partir de votre historique : trois exercices et un examen. Vous ne choisissez pas quoi travailler ; le plan cherche ce qui vous aidera le plus.
+
+<Shot name="daily-overview" alt="La séance du jour à son début : quatre blocs nommés Échauffement, Point faible, Révision et Examen, le premier prêt à commencer, avec l'exercice, le niveau et le nombre d'essais de chacun.">
+  Le plan du jour. La fiche sous la liste décrit le bloc qui vient ensuite.
+</Shot>
+
+## Les quatre blocs
+
+| Bloc | Ce que c'est |
+|---|---|
+| Échauffement | un exercice de *Maîtrise de la manette*, différent chaque jour : Tap de précision, Droit sur la cible, Bascule focus |
+| Point faible | l'exercice que vous avez le plus besoin de travailler |
+| Révision | un exercice à découvrir, ou un exercice que vous connaissez et n'avez pas joué depuis un moment |
+| Examen | une partie de jeu libre de 60 secondes |
+
+Les trois exercices sont toujours trois exercices différents, et chacun est joué **trois fois**.
+
+### Quel exercice est votre point faible
+
+Le plan regarde votre score habituel à chaque exercice, au niveau que vous travaillez :
+
+1. Parmi les exercices dont le score habituel est sous 60, il prend celui que vous avez pratiqué il y a le plus longtemps : les exercices faibles passent ainsi à tour de rôle.
+2. Si aucun n'est sous 60, il prend le prochain exercice à découvrir : un exercice jamais essayé, dans l'ordre conseillé, puis un exercice passé à un niveau que vous n'avez pas encore joué trois fois.
+3. Sinon, il prend l'exercice au score habituel le plus bas.
+
+### Ce qu'est la révision
+
+Après un exercice faible, la révision est le prochain exercice à découvrir tant qu'il en reste un : un exercice faible ne retarde jamais la découverte. Sinon, c'est celui que vous avez pratiqué il y a le plus longtemps parmi les exercices que vous tenez à 60 ou plus.
+
+### À quel niveau
+
+Chaque exercice est joué au niveau le plus bas où votre score habituel manque ou est sous 80. Une fois les trois niveaux à 80 ou plus, il est joué au niveau 3.
+
+## Jouer les blocs
+
+**Tir** ou **Entrée** lance le bloc suivant. Chaque essai est enregistré dès qu'il se termine. Entre deux essais, la fiche de résultat propose **Retour à la séance** : le bloc reprendra plus tard à son essai suivant.
+
+**Secondaire** ou **Échap**, sur la vue d'ensemble, revient au dojo ; la séance est gardée. Une séance commencée tard le soir peut se finir le lendemain. Une séance inachevée d'un jour précédent est remplacée par le plan du jour.
+
+## L'examen
+
+Le dernier bloc est une partie de jeu libre à votre difficulté de jeu libre : motifs de projectiles un jour, vagues d'ennemis le lendemain, avec une graine qui change chaque jour.
+
+<Shot name="exam-run" alt="L'examen du jour en cours en mode Vagues d'ennemis : un vaisseau blindé tire des tirs visés pendant que le joueur riposte, et une marque Examen figure dans le coin de l'aire de jeu.">
+  L'examen en cours. La marque dans le coin le distingue d'une session ordinaire de jeu libre.
+</Shot>
+
+| Mode | Score, entre 0 et 100 |
+|---|---|
+| Motifs de projectiles | 100, moins 12 par impact et 4 par bombe |
+| Vagues d'ennemis | le pourcentage de vagues nettoyées, moins 8 par impact |
+
+Le menu de pause de l'examen permet de l'abandonner, ce qui n'enregistre rien : le bloc reste à faire. La touche de langue (F12) ne fait rien pendant l'examen.
+
+<Shot name="exam-result" alt="La fiche de résultat de l'examen : le score et sa note, les vagues nettoyées et les impacts reçus, et un rappel du calcul du score." />
+
+## Le bilan
+
+Quand l'examen est terminé, le bilan montre les notes du jour, les ceintures qui ont changé et les badges obtenus pendant la séance.
+
+<Shot name="daily-summary" alt="Le bilan d'une séance terminée : les scores et la note de chacun des quatre blocs, deux ceintures qui ont monté et deux badges obtenus.">
+  La fin d'une séance : trois scores et une note par exercice, le score de l'examen, les changements de ceinture et les nouveaux badges.
+</Shot>
+
+Sur l'écran d'accueil, la ligne **Séance du jour** indique ensuite *terminée* jusqu'au lendemain.

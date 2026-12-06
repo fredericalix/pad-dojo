@@ -1,0 +1,27 @@
+---
+// A screenshot of the game in the language of the page, with its caption.
+//   <Shot name="home" alt="What the picture shows">Optional caption</Shot>
+import { Image } from 'astro:assets';
+import { langOf } from '@/lib/lang';
+import { shot } from '@/lib/shots';
+
+interface Props {
+	/** File name in src/assets/shots/<lang>/, without ".webp". */
+	name: string;
+	/** What the picture shows, for readers who cannot see it. */
+	alt: string;
+	/** "tall" for a rotated (TATE) screen, shown narrower. */
+	shape?: 'wide' | 'tall';
+}
+
+const { name, alt, shape = 'wide' } = Astro.props;
+const image = shot(langOf(Astro.currentLocale), name);
+const caption = Astro.slots.has('default');
+---
+
+<figure class:list={['shot', 'not-content', shape]}>
+	<div class="screen">
+		<Image src={image} alt={alt} widths={[480, 800, image.width]} sizes="(min-width: 50rem) 44rem, 100vw" />
+	</div>
+	{caption && <figcaption><slot /></figcaption>}
+</figure>

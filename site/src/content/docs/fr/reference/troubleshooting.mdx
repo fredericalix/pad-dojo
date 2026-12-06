@@ -1,0 +1,95 @@
+---
+title: Dépannage
+description: Que faire quand le programme ne démarre pas, qu'un bouton ne fait rien, qu'il n'y a pas de son ou que la progression n'est pas enregistrée.
+---
+
+## Le programme ne démarre pas
+
+### Windows affiche un avertissement bleu
+
+Les paquets ne sont pas signés. Sur l'avertissement SmartScreen, choisissez **Informations complémentaires**, puis **Exécuter quand même**.
+
+Si `PadDojo.exe` signale un fichier manquant, il a été sorti de son dossier : gardez-le à côté des fichiers avec lesquels il a été décompressé.
+
+### macOS refuse d'ouvrir l'application
+
+Ouvrez **Réglages Système**, puis **Confidentialité et sécurité**, descendez jusqu'au message qui concerne Pad Dojo et choisissez **Ouvrir quand même**. macOS ne le demande qu'une fois.
+
+### L'AppImage ne démarre pas
+
+Vérifiez que le fichier a le droit d'être exécuté :
+
+```sh
+chmod +x pad-dojo-<version>-linux-x86_64.AppImage
+```
+
+Sur un système sans FUSE, une AppImage ne peut pas se monter elle-même. Demandez-lui de se décompresser à la place :
+
+```sh
+./pad-dojo-<version>-linux-x86_64.AppImage --appimage-extract-and-run
+```
+
+L'AppImage est faite pour les ordinateurs x86_64. Sur un autre type d'ordinateur, installez LÖVE 11.5 et utilisez le fichier `.love`.
+
+## Manette
+
+### Un bouton ne fait rien
+
+Appuyez dessus et regardez **Dernière entrée**, en bas du panneau.
+
+- **Un identifiant apparaît** (`pad:x`, `joy:b3`...) : le programme reçoit le bouton, mais aucune action ne lui est attribuée. Attribuez-le dans **Réglages**, **Attribuer les touches**.
+- **Rien n'apparaît** : c'est le système lui-même qui ne voit pas le bouton. Vérifiez le câble, le mode de la manette (une manette leverless en a souvent plusieurs : choisissez XInput ou le mode PC), et essayez un autre port USB.
+
+### La manette est en mode joystick brut
+
+C'est normal. Le programme lit alors les boutons, la croix et les axes par leur numéro, et ils s'attribuent comme n'importe quelle autre entrée.
+
+### Deux directions opposées se comportent bizarrement
+
+Avec les directions sur la croix, c'est le réglage SOCD de la manette qui décide de ce que valent Gauche et Droite pressées ensemble. Avec les directions attribuées à d'autres boutons, la dernière pressée l'emporte. Voyez [Manette et touches](../../start/controller/#directions-opposées).
+
+### Les touches F ne font rien
+
+Sur beaucoup de portables, les touches F demandent la touche **Fn**. Tout ce qu'elles font figure aussi dans les réglages et dans le menu de pause du jeu libre.
+
+**F12** est désactivée exprès pendant l'examen du jour et tant que le tableau comparatif est ouvert.
+
+## Son et image
+
+### Il n'y a pas de son
+
+Vérifiez les lignes **Bruitages** et **Musique** des réglages : chacune peut être réglée sur silence. Si l'ordinateur n'a pas de sortie audio, le programme tourne en silence et rien d'autre ne change.
+
+Une musique qui reste muette sur certains écrans seulement veut dire qu'un fichier de musique manque au programme ; le reste n'est pas touché.
+
+### Le halo lumineux affiche « indisponible »
+
+La carte graphique n'a pas pu fournir ce que l'effet demande. Le jeu tourne sans lui et se joue de la même façon.
+
+### Le japonais n'est pas proposé
+
+Le japonais a besoin de la police fournie avec le programme. Si son fichier a été retiré, la langue n'est simplement pas proposée.
+
+## Progression
+
+### Une ligne rouge dit que la progression n'est pas enregistrée
+
+Le panneau l'affiche pour l'une de ces trois raisons :
+
+| La ligne dit | Ce qui s'est passé | Que faire |
+|---|---|---|
+| son fichier vient d'une version plus récente | `progress.lua` a été écrit par un Pad Dojo plus récent | mettez le programme à jour ; rien n'est écrasé en attendant |
+| son fichier est illisible | le fichier est abîmé et aucune copie de secours n'a pu le remplacer | quittez, et regardez les fichiers décrits dans [Fichiers de sauvegarde](../save-files/) |
+| la dernière écriture a échoué | le disque a refusé l'écriture | libérez de la place ou vérifiez les droits du dossier ; le prochain enregistrement réussi efface la ligne |
+
+### Ma progression a disparu après le passage à un paquet
+
+Un paquet et le programme lancé avec LÖVE gardent leurs fichiers dans deux dossiers différents. Copiez les fichiers de l'un à l'autre : [Fichiers de sauvegarde](../save-files/#où-sont-les-fichiers).
+
+### Je veux repartir de zéro
+
+Voyez [Repartir de zéro](../save-files/#repartir-de-zéro).
+
+## Autre chose
+
+Signalez un problème, ou posez une question, sur le [suivi des tickets](https://github.com/fredericalix/pad-dojo/issues) du projet. Précisez votre système, le paquet utilisé et, si le problème concerne une manette, ce que montre la ligne **Dernière entrée**.

@@ -1,0 +1,43 @@
+---
+title: Save files
+description: Where Pad Dojo keeps your settings and your training history on each system, how the history is protected, and how to move or reset it.
+---
+
+Everything is saved automatically: there is no save button. The files are in a folder of your user account, outside the program, so updating or deleting the program leaves them alone.
+
+## Where the files are
+
+A package and the program run with LÖVE use two different folders:
+
+| System | Package | Run with LÖVE (`.love` file or source) |
+|---|---|---|
+| Windows | `%APPDATA%\shmup-training` | `%APPDATA%\LOVE\shmup-training` |
+| macOS | `~/Library/Application Support/shmup-training` | `~/Library/Application Support/LOVE/shmup-training` |
+| Linux | `~/.local/share/shmup-training` | `~/.local/share/love/shmup-training` |
+
+To carry your progress from one to the other, or to another computer, copy the files of the folder while the program is closed.
+
+## What the files hold
+
+| File | Content |
+|---|---|
+| `save.lua` | the four profiles and their bindings, the settings, the free-play records |
+| `progress.lua` | the training history: every drill attempt and daily exam (the last 5000 are kept), the tutorials read, the badges, the training time per day, and today's daily session |
+| `progress.bak.lua` | the previous valid `progress.lua`, copied before each save |
+| `progress.bad.lua` | a `progress.lua` that could not be read, set aside before it is replaced |
+
+## How the history is protected
+
+- Before each save, the valid file on disk is copied to `progress.bak.lua`. If `progress.lua` is missing or unreadable at launch, the backup is loaded: an interrupted write costs at most the last change.
+- An unreadable `progress.lua` is copied to `progress.bad.lua` before anything replaces it. When no backup can stand in for it, a notice at launch says so.
+- A file written by a newer version of Pad Dojo is never overwritten. That launch runs without saving: progress is kept in memory until you quit, and a notice says so.
+- While progress is not being saved, a red line in the panel says so on every screen, until a save succeeds.
+
+## Starting afresh
+
+Close the program first.
+
+- Delete `save.lua` to reset the profiles, the bindings, the settings and the free-play records.
+- Delete the three `progress` files to reset the training history: grades, belts, badges and streak.
+
+To erase only the free-play records of one profile, use **Clear profile records** in the [settings](../settings/).

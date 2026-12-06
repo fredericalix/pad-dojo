@@ -1,0 +1,43 @@
+---
+title: Fichiers de sauvegarde
+description: Où Pad Dojo garde vos réglages et votre historique d'entraînement sur chaque système, comment l'historique est protégé, et comment le déplacer ou le remettre à zéro.
+---
+
+Tout est enregistré automatiquement : il n'y a pas de bouton de sauvegarde. Les fichiers sont dans un dossier de votre compte utilisateur, hors du programme : mettre à jour ou supprimer le programme n'y touche pas.
+
+## Où sont les fichiers
+
+Un paquet et le programme lancé avec LÖVE utilisent deux dossiers différents :
+
+| Système | Paquet | Lancé avec LÖVE (fichier `.love` ou code source) |
+|---|---|---|
+| Windows | `%APPDATA%\shmup-training` | `%APPDATA%\LOVE\shmup-training` |
+| macOS | `~/Library/Application Support/shmup-training` | `~/Library/Application Support/LOVE/shmup-training` |
+| Linux | `~/.local/share/shmup-training` | `~/.local/share/love/shmup-training` |
+
+Pour emporter votre progression de l'un à l'autre, ou vers un autre ordinateur, copiez les fichiers du dossier pendant que le programme est fermé.
+
+## Ce que contiennent les fichiers
+
+| Fichier | Contenu |
+|---|---|
+| `save.lua` | les quatre profils et leurs attributions, les réglages, les records de jeu libre |
+| `progress.lua` | l'historique d'entraînement : chaque essai d'exercice et chaque examen du jour (les 5000 derniers sont gardés), les tutoriels lus, les badges, le temps d'entraînement par jour et la séance du jour en cours |
+| `progress.bak.lua` | le précédent `progress.lua` valide, copié avant chaque enregistrement |
+| `progress.bad.lua` | un `progress.lua` qui n'a pas pu être lu, mis de côté avant d'être remplacé |
+
+## Comment l'historique est protégé
+
+- Avant chaque enregistrement, le fichier valide présent sur le disque est copié dans `progress.bak.lua`. Si `progress.lua` manque ou est illisible au lancement, la copie de secours est chargée : une écriture interrompue coûte au plus le dernier changement.
+- Un `progress.lua` illisible est copié dans `progress.bad.lua` avant que quoi que ce soit ne le remplace. Quand aucune copie de secours ne peut le remplacer, un message le dit au lancement.
+- Un fichier écrit par une version plus récente de Pad Dojo n'est jamais écrasé. Ce lancement se fait sans enregistrement : la progression est gardée en mémoire jusqu'à la fermeture, et un message le dit.
+- Tant que la progression n'est pas enregistrée, une ligne rouge du panneau le signale sur tous les écrans, jusqu'à ce qu'un enregistrement réussisse.
+
+## Repartir de zéro
+
+Fermez d'abord le programme.
+
+- Supprimez `save.lua` pour remettre à zéro les profils, les attributions, les réglages et les records de jeu libre.
+- Supprimez les trois fichiers `progress` pour remettre à zéro l'historique d'entraînement : notes, ceintures, badges et série.
+
+Pour n'effacer que les records de jeu libre d'un profil, utilisez **Effacer les records du profil** dans les [réglages](../settings/).

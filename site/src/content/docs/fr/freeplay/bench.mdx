@@ -1,0 +1,95 @@
+---
+title: Le banc de dispositions
+description: Le jeu libre - des sessions chronométrées de motifs de projectiles ou de vagues d'ennemis, rejouées à partir de la même graine, pour comparer jusqu'à quatre dispositions de boutons à armes égales.
+---
+
+import Shot from '@/components/Shot.astro';
+
+Le jeu libre est un petit shoot 'em up vertical fait pour une seule question : quelle disposition de boutons convient à vos mains ? Il garde quatre profils de disposition, joue des sessions chronométrées, et rejoue exactement la même session pour chacun d'eux.
+
+<Shot name="freeplay-ready" alt="Le jeu libre avant une session : le vaisseau seul sur l'aire de jeu, sous une fiche intitulée Entraînement libre qui donne les touches pour lancer une session et changer de mode.">
+  Avant une session, vous pouvez vous déplacer et tirer librement, pour prendre en main une disposition.
+</Shot>
+
+## Une session
+
+**Redémarrage** ou **Entrée** lance une session chronométrée de 60 ou 120 secondes. **Redémarrage** la relance à tout moment.
+
+<Shot name="freeplay-patterns" alt="Une session de motifs de projectiles : un gros vaisseau et un losange tirent des anneaux de tirs jaunes et verts, et le vaisseau du joueur répond par un flot de tirs.">
+  Une session de motifs de projectiles, en difficulté Normal.
+</Shot>
+
+- Il n'y a ni mort ni game over. Un impact ajoute un à un compteur et rend le vaisseau invulnérable un instant.
+- Vous avez trois bombes par session. Une bombe efface tous les tirs de l'écran ; la suivante est prête 1,5 seconde plus tard.
+- **Tir auto** active ou désactive le tir automatique.
+
+À la fin, la fiche montre les impacts reçus, les bombes utilisées, les frôlements et les ennemis détruits, et dit si c'est le meilleur résultat du profil.
+
+## Même graine, même session
+
+Une session est entièrement tirée de sa **graine** : la même graine, le même mode et la même difficulté donnent exactement la même séquence, au tir près. C'est ce qui rend deux dispositions comparables : jouez la même graine avec chacune.
+
+**F9** tire une nouvelle graine ; les réglages et le menu de pause la montrent et permettent de la changer.
+
+## Deux modes
+
+**Retour arrière**, hors session, ou la ligne **Mode** du menu de pause, passe d'un type de session à l'autre.
+
+### Motifs de projectiles
+
+Le mode d'origine, surtout fait d'esquive : des ennemis s'installent et tirent des motifs de tirs visés, d'anneaux et d'éventails.
+
+Les résultats sont classés par impacts (le moins possible), puis par bombes (le moins possible), puis par ennemis détruits, puis par frôlements (le plus possible).
+
+### Vagues d'ennemis
+
+Des formations de vaisseaux se suivent. La vague suivante part dès que la précédente est détruite ou a quitté l'écran : plus vite vous nettoyez, plus vous rencontrez de vagues dans le temps imparti.
+
+<Shot name="freeplay-waves" alt="Une session de vagues d'ennemis : deux colonnes de vaisseaux rouges de part et d'autre de l'aire de jeu et le vaisseau du joueur qui tire vers le haut ; le panneau compte les vagues nettoyées et les vaisseaux échappés.">
+  La vague 2 d'une session. Une vague est nettoyée quand aucun de ses vaisseaux ne s'est échappé.
+</Shot>
+
+Chaque formation travaille un geste :
+
+| Formation | Ce qu'elle travaille |
+|---|---|
+| Colonne | s'aligner vite sous une file de vaisseaux |
+| Ligne | balayer toute la largeur en tirant |
+| V | viser la pointe, puis les ailes |
+| Croisement | intercepter des vaisseaux qui foncent d'un bord à l'autre |
+| Piqué | esquiver : les losanges clignotent, puis foncent sur vous |
+| Tenaille | nettoyer un bord, puis traverser l'écran vers l'autre |
+| Blindé | tenir le tir resserré (focus) sur un gros vaisseau avant qu'il ne parte |
+
+Les sept premières vagues passent par les sept formations ; les suivantes sont tirées de la graine. La vitesse augmente de 2 % par vague. En Facile, seuls les vaisseaux blindés tirent ; en Normal et en Difficile, certains vaisseaux lâchent un ou deux tirs visés.
+
+<Shot name="freeplay-results" alt="La fin d'une session de vagues d'ennemis : 9 vagues nettoyées sur 10, 4,7 secondes par vague en moyenne, 3 ennemis échappés, 2 impacts reçus, et une ligne qui annonce le meilleur résultat du profil." />
+
+Les résultats sont classés par vagues nettoyées (le plus possible), puis par impacts, puis par ennemis échappés (le moins possible). Les records de ce mode sont gardés à part de ceux des motifs de projectiles.
+
+## Comparer des dispositions
+
+Chacun des quatre profils garde son meilleur résultat, par mode, par difficulté et par durée de session. **Tab** ouvre le tableau comparatif du mode en cours.
+
+<Shot name="freeplay-table" alt="Le tableau comparatif des vagues d'ennemis, sessions de 60 secondes : sous Facile, Normal et Difficile, une ligne pour chacun des quatre profils avec ses vagues nettoyées, ses impacts, ses ennemis échappés et son temps moyen ; le meilleur profil en Normal est en vert.">
+  Les quatre profils côte à côte. Le meilleur de chaque difficulté est en vert.
+</Shot>
+
+Le tableau montre aussi la graine sur laquelle chaque record a été fait : deux résultats ne se comparent que s'ils la partagent.
+
+Une façon de se servir du banc :
+
+1. Attribuez une disposition à chaque profil que vous voulez essayer ([Manette et touches](../../start/controller/)).
+2. Gardez une graine, un mode et une difficulté.
+3. Jouez quelques sessions avec chaque profil, sur plusieurs jours : une nouvelle disposition a besoin de temps avant de montrer ce qu'elle vaut.
+4. Lisez le tableau.
+
+**Effacer les records du profil**, dans les réglages et le menu de pause, efface les records de jeu libre du profil actif. La progression d'entraînement n'est pas touchée.
+
+## Le menu de pause
+
+**Pause** ou **Échap** ouvre le menu de pause, qui contient tous les réglages du jeu libre. Il se conduit à la manette, ce qui aide sur un portable dont les touches F demandent la touche Fn.
+
+<Shot name="freeplay-pause" alt="Le menu de pause du jeu libre : dix-sept lignes, de Reprendre et Redémarrer la session à Profil, Mode, Difficulté, Durée de session, Graine, Rotation de l'écran, Langue, Bruitages, Musique, Tableau comparatif et Retour au dojo." />
+
+**Retour au dojo** revient à l'écran d'accueil. Les raccourcis clavier du jeu libre sont listés dans [Touches du clavier](../../reference/keys/).

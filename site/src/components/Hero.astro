@@ -1,0 +1,38 @@
+---
+// The top of the introduction page, in place of Starlight's hero: the logo,
+// the headline and the two actions on one side, the game itself on the
+// other. It reads the page's `hero` frontmatter like the component it
+// replaces (title, tagline, image, actions); action links are relative.
+import { Image } from 'astro:assets';
+import { langOf } from '@/lib/lang';
+import { shot } from '@/lib/shots';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, image, actions = [] } = data.hero || {};
+const logo = image && 'file' in image ? image : undefined;
+const lang = langOf(Astro.currentLocale);
+const screen = shot(lang, 'drill-run');
+const SCREEN_ALT = {
+	en: 'A drill in progress: the ship weaves between two fans of green bullets while pink aimed shots follow it; the panel beside the playfield shows the time left and the state of every button.',
+	fr: 'Un exercice en cours : le vaisseau se faufile entre deux éventails de tirs verts pendant que des tirs visés roses le suivent ; le panneau à côté du terrain affiche le temps restant et l’état de chaque touche.',
+	ja: 'ドリルのプレイ中の画面。緑の扇弾の間で、自機がピンクの自機狙い弾を避けている。プレイ画面の横のパネルには残り時間と各ボタンの状態が表示されている。',
+}[lang];
+---
+
+<div class="hero not-content">
+	<div class="hero-copy">
+		{logo && <Image class="hero-logo" src={logo.file} alt={logo.alt || ''} width={400} loading="eager" />}
+		<h1 id="_top" data-page-title>{title}</h1>
+		{tagline && <p class="hero-tagline">{tagline}</p>}
+		{actions.length > 0 && (
+			<p class="hero-actions">
+				{actions.map(({ link, text, variant }) => (
+					<a class:list={['hero-action', variant]} href={link}>{text}</a>
+				))}
+			</p>
+		)}
+	</div>
+	<div class="screen hero-screen">
+		<Image src={screen} alt={SCREEN_ALT} widths={[640, 960, screen.width]} sizes="(min-width: 60rem) 36rem, 100vw" loading="eager" fetchpriority="high" />
+	</div>
+</div>

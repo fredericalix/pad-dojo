@@ -1,0 +1,23 @@
+---
+// The seven belts and the share of the points each one starts at.
+import { BELTS } from '@/data/game';
+import { langOf, t } from '@/lib/lang';
+
+const lang = langOf(Astro.currentLocale);
+const HEAD = { en: ['Belt', 'From'], fr: ['Ceinture', 'À partir de'], ja: ['帯', 'ポイントの割合'] }[lang];
+const percent = (n: number) => (lang === 'fr' ? `${n} %` : lang === 'ja' ? `${n}%以上` : `${n}%`);
+---
+
+<table>
+	<thead>
+		<tr>{HEAD.map((label) => <th>{label}</th>)}</tr>
+	</thead>
+	<tbody>
+		{BELTS.map(({ id, from }) => (
+			<tr>
+				<td><span class={`belt belt-${id}`} aria-hidden="true"></span>{t(lang, `belt.${id}`)}</td>
+				<td>{percent(from)}</td>
+			</tr>
+		))}
+	</tbody>
+</table>

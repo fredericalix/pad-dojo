@@ -1,0 +1,64 @@
+---
+title: Installation
+description: Télécharger Pad Dojo pour Windows, macOS ou Linux, et passer l'avertissement qu'un programme non signé affiche à son premier lancement.
+---
+
+Pad Dojo est gratuit et ne demande aucun compte. Un paquet prêt à l'emploi contient tout : il n'y a rien d'autre à installer.
+
+## Télécharger
+
+Prenez le fichier qui correspond à votre système dans la [dernière version](https://github.com/fredericalix/pad-dojo/releases/latest) publiée sur GitHub.
+
+| Système | Fichier |
+|---|---|
+| Windows 64 bits | `pad-dojo-<version>-windows-x64.zip` |
+| macOS, Intel et Apple silicon | `pad-dojo-<version>-macos.zip` |
+| Linux x86_64 | `pad-dojo-<version>-linux-x86_64.AppImage` |
+| Tout système avec LÖVE 11.5 | `pad-dojo-<version>.love` |
+
+Les paquets ne sont pas signés : chaque système vous demande donc de confirmer le premier lancement. Les étapes ci-dessous disent comment.
+
+## Windows
+
+1. Décompressez le fichier et gardez le dossier entier : `PadDojo.exe` a besoin des fichiers qui l'accompagnent.
+2. Lancez `PadDojo.exe`.
+3. Sur l'avertissement SmartScreen, choisissez **Informations complémentaires**, puis **Exécuter quand même**.
+
+## macOS
+
+1. Décompressez le fichier, puis ouvrez `Pad Dojo.app`. macOS refuse de l'ouvrir.
+2. Ouvrez **Réglages Système**, allez dans **Confidentialité et sécurité** et descendez jusqu'au message qui concerne Pad Dojo.
+3. Choisissez **Ouvrir quand même** et confirmez.
+
+macOS ne le demande qu'une fois. La même application fonctionne sur les Mac Intel et Apple silicon.
+
+## Linux
+
+```sh
+chmod +x pad-dojo-<version>-linux-x86_64.AppImage
+./pad-dojo-<version>-linux-x86_64.AppImage
+```
+
+Si le programme ne démarre pas, voyez le [Dépannage](../../reference/troubleshooting/#lappimage-ne-démarre-pas).
+
+## Avec LÖVE
+
+Si [LÖVE](https://love2d.org) 11.5 est déjà installé, le fichier `.love` est le téléchargement le plus léger :
+
+```sh
+love pad-dojo-<version>.love
+```
+
+Vous pouvez aussi lancer le programme depuis son code source : le [README](https://github.com/fredericalix/pad-dojo#from-the-project-folder) du projet (en anglais) explique comment sur chaque système.
+
+## Mettre à jour
+
+Téléchargez le nouveau paquet et remplacez l'ancien. Vos réglages et votre progression sont gardés hors du programme, dans un dossier de votre compte utilisateur : une mise à jour n'y touche pas.
+
+:::note
+Un paquet et le fichier `.love` lancé avec LÖVE gardent leurs sauvegardes dans deux dossiers différents. Si vous passez de l'un à l'autre, copiez les fichiers : voyez [Fichiers de sauvegarde](../../reference/save-files/).
+:::
+
+## Ensuite
+
+[Premiers pas](../first-steps/) : l'écran d'accueil, les menus et votre premier exercice.

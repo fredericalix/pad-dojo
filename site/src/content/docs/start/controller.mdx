@@ -1,0 +1,87 @@
+---
+title: Controller and bindings
+description: Which controllers work, how to bind the ten actions to any button, the four layout profiles, and the keyboard fallback.
+---
+
+import Shot from '@/components/Shot.astro';
+
+## Which controllers work
+
+Any controller your system sees works. A controller that presents itself as a standard gamepad (for example a leverless controller running GP2040-CE in XInput mode) is recognised as a gamepad. Any other one is read as a raw joystick: buttons, hat and axes. Both can be bound in the same way.
+
+You can plug a controller in while the program runs. Unplugging it pauses the drill or the session under way.
+
+## Reading the panel
+
+The bottom of the panel names your controller and how it was recognised, and the **Last raw input** line shows the identifier of the last input received. Press a button to see its name:
+
+| Identifier | Meaning |
+|---|---|
+| `pad:a`, `pad:dpup`, `pad:leftshoulder` | button of a recognised gamepad |
+| `pad:leftx+`, `pad:triggerleft+` | axis or trigger of a recognised gamepad |
+| `joy:b3` | button 3 of a raw joystick |
+| `joy:h1u` | hat 1 pushed up (`u`, `d`, `l`, `r`) |
+| `joy:a2-` | axis 2 pushed in the negative direction |
+| `key:space` | keyboard key |
+
+If nothing appears when you press a button, the system does not see it: see [Troubleshooting](../../reference/troubleshooting/#a-button-does-nothing).
+
+## The ten actions
+
+| Action | What it does |
+|---|---|
+| Up, Down, Left, Right | move the ship, and move through the menus |
+| Fire | shoots while held; confirms in the menus |
+| Focus | slows the ship and narrows its shot while held; goes back in the menus |
+| Bomb | clears every bullet on the screen (free play, the daily exam and the Reflex bomb drill) |
+| Autofire | switches automatic fire on or off (free play and the daily exam) |
+| Pause | opens the pause menu |
+| Restart | starts or restarts a free-play session |
+
+All ten can be rebound, directions included. That is the point of a leverless controller: a direction can sit on any button.
+
+## Binding the buttons
+
+Open **Settings** and choose **Remap inputs** (in free play: **F5**, or the row of the pause menu). The program asks for the ten actions one after the other and takes the next input, whatever it is: a button, a hat direction, an axis or a keyboard key.
+
+<Shot name="remap" alt="Remap mode: the program asks for the input of the action Up, above a table of the ten actions with their current gamepad and keyboard bindings.">
+  Remap mode, asking for the first of the ten actions.
+</Shot>
+
+- A controller input replaces the controller binding of the action; a keyboard key replaces its keyboard binding. Each action keeps one of each.
+- **Tab** skips the action and keeps its current binding.
+- **Esc** cancels and changes nothing.
+- At the end, a summary lists the conflicts: the same input bound to two actions. **Backspace** starts over; **Enter**, or your new Fire input, saves.
+
+A few keys are reserved and cannot be bound: the function keys, Esc, Enter, Tab and Backspace keep their fixed role.
+
+## Opposite directions
+
+If two opposite directions are held at the same time, the last one pressed wins.
+
+While the directions stay on the D-pad of the controller, its firmware resolves opposite directions itself (the SOCD setting) before the program sees them. Once you place them on other buttons, the rule above applies.
+
+## Four layout profiles
+
+A profile is a complete set of bindings with a name. There are four, called F1 to F4, and one of them is active: its name is at the top of the panel.
+
+- Choose the active profile in **Settings**, or with **F1** to **F4** in free play.
+- **Rename profile** gives it a name of up to 16 characters, Japanese included. Typing the name needs the keyboard.
+
+Use them to try several layouts and compare them in [free play](../../freeplay/bench/). Training scores remember the profile they were made with, and the progress screen can show one profile alone.
+
+## Playing on the keyboard
+
+Without a controller, these keys work from the first launch. They are identified by their position on the keyboard, not by the letter printed on them; the AZERTY column gives the matching key on a French keyboard.
+
+| Action | QWERTY | AZERTY |
+|---|---|---|
+| Up, Down, Left, Right | arrow keys | arrow keys |
+| Fire | Z | W |
+| Focus | Left Shift | Left Shift |
+| Bomb | X | X |
+| Autofire | C | C |
+| Pause | P | P |
+| Restart | R | R |
+
+They can be rebound like the controller inputs.

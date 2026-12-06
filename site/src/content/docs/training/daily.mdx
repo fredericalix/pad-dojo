@@ -1,0 +1,72 @@
+---
+title: Daily session
+description: Four blocks picked every day from your own history - a warm-up, your weak point, a review and a one-minute exam - and how each one is chosen.
+---
+
+import Shot from '@/components/Shot.astro';
+
+Once a day, the program plans a session of about ten minutes from your history: three drills and an exam. You do not choose what to practise; the plan looks for what will help most.
+
+<Shot name="daily-overview" alt="The daily session at its start: four blocks named Warm-up, Weak point, Review and Exam, the first one ready to start, with the drill, level and number of attempts of each.">
+  Today's plan. The card under the list describes the block that comes next.
+</Shot>
+
+## The four blocks
+
+| Block | What it is |
+|---|---|
+| Warm-up | a *Pad control* drill, a different one each day: Precision tap, Reach the mark, Focus switch |
+| Weak point | the drill you most need to work on |
+| Review | a drill to discover, or one you know and have not played for a while |
+| Exam | one 60-second run of free play |
+
+The three drills are always three different ones, and each is played **three times**.
+
+### Which drill is your weak point
+
+The plan looks at your usual score on each drill, at the level you are working on:
+
+1. Among the drills whose usual score is under 60, it takes the one you practised least recently, so that weak drills take turns.
+2. If none is under 60, it takes the next drill to discover: one you never tried, in the recommended order, then one that moved up to a level you have not played three times yet.
+3. Otherwise, it takes the drill with the lowest usual score.
+
+### What the review is
+
+After a weak drill, the review is the next drill to discover while there is one: a weak drill never holds discovery back. Otherwise it is the least recently practised of the drills you hold at 60 or more.
+
+### Which level
+
+Each drill is played at the lowest level where your usual score is missing or under 80. Once all three levels are at 80 or more, it is played at level 3.
+
+## Playing the blocks
+
+**Fire** or **Enter** starts the next block. Each attempt is saved as soon as it ends. Between two attempts, the result card offers **Back to the session**: the block resumes later at its next attempt.
+
+**Focus** or **Esc** on the overview goes back to the dojo; the session is kept. A session started late in the evening can be finished the next day. An unfinished session from an earlier day is replaced by the plan of the day.
+
+## The exam
+
+The last block is one run of free play at your free-play difficulty: bullet patterns one day, enemy waves the next, with a seed that changes every day.
+
+<Shot name="exam-run" alt="The daily exam under way in enemy waves mode: an armoured ship fires aimed shots while the player shoots back, and a marker saying Exam sits in the corner of the playfield.">
+  The exam under way. The marker in the corner tells it apart from an ordinary free-play session.
+</Shot>
+
+| Mode | Score, between 0 and 100 |
+|---|---|
+| Bullet patterns | 100, minus 12 per hit and 4 per bomb |
+| Enemy waves | the share of waves cleared, minus 8 per hit |
+
+The pause menu of the exam can abandon it, which records nothing: the block stays to be done. The language key (F12) does nothing during the exam.
+
+<Shot name="exam-result" alt="The result card of the exam: the score and its grade, the waves cleared and the hits taken, and a reminder of how the score is computed." />
+
+## The summary
+
+When the exam is over, the summary shows the grades of the day, the belts that changed and the badges earned during the session.
+
+<Shot name="daily-summary" alt="The summary of a finished session: the scores and grade of each of the four blocks, two belts that went up, and two badges earned.">
+  The end of a session: three scores and a grade per drill, the exam's score, belt changes and new badges.
+</Shot>
+
+On the home screen, the **Daily session** row then says *done* until the next day.

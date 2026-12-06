@@ -1,0 +1,22 @@
+---
+// The twenty badges and how each one is earned, in the game's own words.
+import { BADGES } from '@/data/game';
+import { langOf, t } from '@/lib/lang';
+
+const lang = langOf(Astro.currentLocale);
+const HEAD = { en: ['Badge', 'How to earn it'], fr: ['Badge', 'Comment l’obtenir'], ja: ['バッジ', '獲得条件'] }[lang];
+---
+
+<table>
+	<thead>
+		<tr>{HEAD.map((label) => <th>{label}</th>)}</tr>
+	</thead>
+	<tbody>
+		{BADGES.map((id) => (
+			<tr>
+				<td style="white-space: nowrap">{t(lang, `badge.${id}.name`)}</td>
+				<td>{t(lang, `badge.${id}.how`)}</td>
+			</tr>
+		))}
+	</tbody>
+</table>

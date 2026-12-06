@@ -1,0 +1,71 @@
+---
+title: Settings
+description: Every row of the settings screen - profiles, difficulty, screen rotation for vertical monitors, glow, sound effects, music, language and fullscreen.
+---
+
+import Shot from '@/components/Shot.astro';
+
+**Settings**, on the home screen, holds everything that can be changed. **Up** and **Down** choose a row, **Left** and **Right** change its value, **Fire** or **Enter** opens the rows that lead to another screen. Every change is saved at once.
+
+<Shot name="settings" alt="The settings screen: thirteen rows, from Profile and Remap inputs to Glow, Sound effects, Music, Language, Fullscreen and Clear profile records." />
+
+| Row | Values |
+|---|---|
+| Profile | the active layout profile, F1 to F4 |
+| Remap inputs | opens remap mode: see [Controller and bindings](../../start/controller/#binding-the-buttons) |
+| Rename profile | up to 16 characters, Japanese included |
+| Difficulty | Easy, Normal or Hard, for free play and the daily exam |
+| Session length | 60 or 120 seconds, for free play |
+| Seed | the seed of free play |
+| Screen rotation (TATE) | none, 90° clockwise or 90° counter-clockwise |
+| Glow | off, low or high |
+| Sound effects | off, low, medium or high |
+| Music | off, low, medium or high |
+| Language | English, French or Japanese |
+| Fullscreen | on or off |
+| Clear profile records | erases the free-play records of the active profile; training progress is kept |
+
+Difficulty, session length and seed do not change the drills: a drill only depends on its level.
+
+## Screen rotation
+
+Many shoot 'em ups are played on a monitor turned on its side (*tate*). **Screen rotation** turns the picture by a quarter turn, one way or the other, to match the way your monitor is turned. Rotated, the panel moves under the playfield.
+
+<Shot name="freeplay-tate" shape="tall" alt="Free play on a rotated screen: the playfield fills the top of a tall picture and the panel sits under it.">
+  A rotated screen, as it looks on a monitor turned on its side.
+</Shot>
+
+## Glow
+
+The playfield can be given a glow: a soft halo around the bright shapes, a darker edge around the field, and a shockwave when a bomb goes off.
+
+- **High**, the default, uses two halos, one wide and one fine.
+- **Low** uses the wide one only.
+- **Off** draws the playfield directly.
+
+<Shot name="freeplay-patterns" alt="A bullet-pattern session with glow set to high: every bullet and ship has a soft halo.">
+  Glow set to high.
+</Shot>
+
+<Shot name="freeplay-glow-off" alt="The same moment of the same session with glow off: the shapes are drawn flat, without halo.">
+  The same moment with glow off.
+</Shot>
+
+Text is never blurred, and the game plays exactly the same with glow off. If the graphics card cannot provide the effect, the row shows *unavailable* and the game runs without it.
+
+## Sound
+
+Sound effects and music each have their own level: off, low, medium (the default) or high. Both rows are also in every pause menu, so you can change them without leaving a drill, a session or the exam.
+
+- **Sound effects** are computed by the program, in the manner of 8-bit sound chips: your shots, an enemy destroyed, a hit taken, a bomb, a graze, a chime when a drill counts a success, the countdown, the end of an attempt and the menus.
+- **Music** changes with the screen: one track for the menus, one for the drills, one for free play and one for the daily exam. It is lowered while the game is paused.
+
+Sound never changes a run: the game plays and scores the same with sound on or off.
+
+## Language
+
+The interface exists in English, French and Japanese. **F12** switches from anywhere, except during the daily exam.
+
+## Fullscreen
+
+**F11** switches from anywhere. The window can also be resized freely: the picture scales to fit it.
