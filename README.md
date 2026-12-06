@@ -113,8 +113,9 @@ then a 3-2-1 countdown and the attempt. The result card offers Retry, Next
 level, Replay the tutorial and Back. Most drills use a fixed seed per level,
 so the demonstration shows the very layout you are about to face; Priority
 target, Reflex bomb, Bullet rain and Look ahead draw a new one at every attempt
-(the count goes on from one visit and one launch to the next, so a layout does
-not come back), and their demonstration plays a layout of its own.
+(numbered from the attempts already recorded, so a recorded layout does not
+come back, from one visit or launch to the next), and their demonstration plays
+a layout of its own.
 Only Reflex bomb gives bombs (unlimited); the other drills give none.
 
 ## Grades and belts
@@ -200,16 +201,16 @@ finished the next day; an older unfinished one is replaced by today's plan).
 1. **Warm-up**: a Pad control drill, rotating from day to day (Precision tap,
    Reach the mark, Focus switch).
 2. **Weak point**: among the drills whose usual score at their level is under
-   60, the one with the lowest grade (no grade before C), then the least
-   recently practised, so that several weak drills take turns. With no such
-   drill, the next drill to discover: a drill never tried (in the recommended
-   order), then a drill promoted to a level it has not played three times yet
-   (the least recently practised first). Otherwise the drill with the lowest
-   usual score (ties: the least recently practised).
+   60, the least recently practised (on a tie, the lower usual score), so that
+   weak drills take turns. With no such drill, the next drill to discover: a
+   drill never tried (in the recommended order), then a drill promoted to a
+   level it has not played three times yet (the least recently practised
+   first). Otherwise the drill with the lowest usual score (ties: the least
+   recently practised).
 3. **Review**: after a weak drill, the next drill to discover while there is
    one (a weak drill never holds discovery back). Otherwise the least recently
    practised drill whose usual score at its highest level with one is 60 or
-   more; failing that, the most recently practised drill; failing that, the
+   more; failing that, the least recently practised drill; failing that, the
    next drill in the recommended order.
 4. **Exam**: one 60-second free-play run at your free-play difficulty, bullet
    patterns one day and enemy waves the next, with a seed that changes every

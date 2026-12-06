@@ -139,9 +139,9 @@ Settings so it no longer depends on F11.
 Each drill lasts 30 to 60 s, has three levels, and uses a fixed seed so every
 attempt is the same exercise. Four drills are the exception: Bullet rain, Look
 ahead, Priority target and Reflex bomb change their seed on every attempt so
-they cannot be memorised. The seed comes from the number of attempts already
-recorded for the drill plus the attempt number of the visit, so it moves on
-across visits and launches; their demonstration uses a seed no attempt uses.
+they cannot be memorised. Each run's seed comes from the number of attempts
+already recorded for the drill (plus one), so a recorded layout never comes
+back, across visits and launches; their demonstration uses a seed no run uses.
 
 | Theme | Drill | What happens | What is measured |
 |---|---|---|---|
@@ -276,15 +276,15 @@ session across midnight); an older one is replaced by today's plan.
 
 1. **Warm-up**: one pad-control drill, rotating from day to day.
 2. **Weak point**: among the drills whose usual score at their level is under
-   60, the lowest usual grade (none before C), then the least recently
-   practised, so that several weak drills take turns. With no such drill, the
-   next drill to discover: one never tried, in the recommended order, then one
-   promoted to a level it has not played three times yet, least recently
-   practised first. Failing that, the lowest usual score.
+   60, the least recently practised (on a tie, the lower usual score), so that
+   weak drills take turns. With no such drill, the next drill to discover: one
+   never tried, in the recommended order, then one promoted to a level it has
+   not played three times yet, least recently practised first. Failing that,
+   the lowest usual score.
 3. **Review**: after a weak drill, the next drill to discover while there is
    one, so a weak drill never holds discovery back. Otherwise the least
    recently practised drill already at B or better at its highest level with a
-   usual score; failing that, the most recently practised one.
+   usual score; failing that, the least recently practised one.
 4. **Exam**: one 60 s free-play run. Bullet patterns one day, enemy waves the
    next. It uses the difficulty set for free play and a seed derived from the
    date.
